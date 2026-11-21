@@ -235,8 +235,57 @@ export function generateOpaqueQrCodeId(qrMap = {}) {
     return `kkid_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`.slice(0, 25);
 }
 
+// ---------------------------------------------------------------------------
+// Demo people (Pitch Mode fictional students) are only shown to demo users.
+// Real signed-in users only see real accounts from Firestore.
+// ---------------------------------------------------------------------------
+let demoPeopleEnabled = false;
+
+/** Called by SocialWalletContext with the signed-in user type (true for demo/pitch users). */
+export function setSocialDemoMode(enabled) {
+    demoPeopleEnabled = Boolean(enabled);
+}
+
+export function isSocialDemoMode() {
+    return demoPeopleEnabled;
+}
+
+const PITCH_DEMO_USER_IDS = new Set(PITCH_DEMO_USERS.map((u) => u.id));
+
+/** True for fictional demo accounts (Pitch Mode students and the instant-demo student). */
+export function isDemoPersonId(userId) {
+    const id = String(userId || '');
+    return PITCH_DEMO_USER_IDS.has(id) || id.startsWith('demo-') || id.startsWith('demo_');
+}
+
+function isDemoProfile(profile) {
+    return Boolean(profile && (profile.isPitchDemo || isDemoPersonId(profile.id)));
+}
+
+function withoutDemoProfiles(map) {
+    if (demoPeopleEnabled || !map || typeof map !== 'object') return map;
+    const clean = {};
+    for (const [id, profile] of Object.entries(map)) {
+        if (!isDemoProfile(profile) && !isDemoPersonId(id)) clean[id] = profile;
+    }
+    return clean;
+}
+
+function involvesDemoPerson(entry, idKeys) {
+    if (!entry) return false;
+    if (entry.isPitchDemo) return true;
+    if (Array.isArray(entry.users) && entry.users.some(isDemoPersonId)) return true;
+    return idKeys.some((k) => isDemoPersonId(entry[k]));
+}
+
+function withoutDemoEntries(list, idKeys) {
+    if (demoPeopleEnabled || !Array.isArray(list)) return list;
+    return list.filter((entry) => !involvesDemoPerson(entry, idKeys));
+}
+
 function getInitialProfilesMap() {
     const map = {};
+    if (!demoPeopleEnabled) return map;
     for (const demoUser of PITCH_DEMO_USERS) {
         map[demoUser.id] = stripFinancialFieldsFromProfile({
             ...demoUser,
@@ -251,7 +300,7 @@ function getInitialProfilesMap() {
 }
 
 function getQrCodesMap() {
-    const profiles = readStore(STORAGE_KEYS.PROFILES, getInitialProfilesMap);
+    const profiles = withoutDemoProfiles(readStore(STORAGE_KEYS.PROFILES, getInitialProfilesMap));
     const storedQr = readStore(STORAGE_KEYS.QR_CODES, {});
     const merged = { ...storedQr };
     for (const profile of Object.values(profiles)) {
@@ -311,7 +360,7 @@ function resolveOrAssignQrCodeIdForUser(userId, preferredQrCodeId = null, profil
 }
 
 function getHandlesMap() {
-    const profiles = readStore(STORAGE_KEYS.PROFILES, getInitialProfilesMap);
+    const profiles = withoutDemoProfiles(readStore(STORAGE_KEYS.PROFILES, getInitialProfilesMap));
     const storedHandles = readStore(STORAGE_KEYS.HANDLES, {});
     const merged = { ...storedHandles };
     for (const profile of Object.values(profiles)) {
@@ -327,7 +376,11 @@ function saveHandlesMap(handlesMap) {
 }
 
 export function getAllPublicProfilesMap() {
-    const map = readStore(STORAGE_KEYS.PROFILES, getInitialProfilesMap);
+    const stored = readStore(STORAGE_KEYS.PROFILES, getInitialProfilesMap);
+    if (!demoPeopleEnabled) {
+        return withoutDemoProfiles(stored);
+    }
+    const map = stored;
     let mutated = false;
     for (const demoUser of PITCH_DEMO_USERS) {
         if (!map[demoUser.id]) {
@@ -1059,16 +1112,23 @@ export async function fetchPublicProfileFromFirestore(userIdOrHandle) {
 /**
  * Synchronizes all public student profiles from Firestore into memory.
  */
-export async function syncPublicProfilesFromFirestore() {
+export async function syncPublicProfilesFromFirestore({ keepUserId = null } = {}) {
     if (!db) return getAllPublicProfilesMap();
     try {
         const snap = await getDocs(collection(db, 'publicProfiles'));
-        const profiles = getAllPublicProfilesMap();
+        const cached = getAllPublicProfilesMap();
+        // For real users, Firestore is the source of truth: drop cached profiles of accounts
+        // that no longer exist (deleted users, old test accounts). Keep the viewer's own profile.
+        const profiles = demoPeopleEnabled ? cached : {};
+        if (!demoPeopleEnabled && keepUserId && cached[keepUserId]) {
+            profiles[keepUserId] = cached[keepUserId];
+        }
         snap.forEach((docSnap) => {
             const data = docSnap.data();
             if (data && (data.id || docSnap.id)) {
                 const uid = data.id || docSnap.id;
-                profiles[uid] = stripFinancialFieldsFromProfile({ ...profiles[uid], ...data, id: uid });
+                if (!demoPeopleEnabled && isDemoPersonId(uid)) return;
+                profiles[uid] = stripFinancialFieldsFromProfile({ ...cached[uid], ...data, id: uid });
             }
         });
         recomputeAllSocialCounts(profiles);
@@ -1255,11 +1315,13 @@ export function getFriendshipDocId(userAId, userBId) {
 }
 
 export function getFriendshipsList() {
-    return readStore(STORAGE_KEYS.FRIENDSHIPS, () => generatePitchFriendships());
+    const list = readStore(STORAGE_KEYS.FRIENDSHIPS, () => (demoPeopleEnabled ? generatePitchFriendships() : []));
+    return withoutDemoEntries(list, ['userA', 'userB']);
 }
 
 export function getFriendRequestsList() {
-    return readStore(STORAGE_KEYS.FRIEND_REQUESTS, () => generatePitchFriendRequests());
+    const list = readStore(STORAGE_KEYS.FRIEND_REQUESTS, () => (demoPeopleEnabled ? generatePitchFriendRequests() : []));
+    return withoutDemoEntries(list, ['senderId', 'receiverId']);
 }
 
 export function getFriendIds(userId) {
@@ -2068,7 +2130,8 @@ export function subscribeToUserFriendships(userId, onUpdate) {
 // ---------------------------------------------------------------------------
 
 export function getFollowsList() {
-    return readStore(STORAGE_KEYS.FOLLOWS, () => generatePitchFollows());
+    const list = readStore(STORAGE_KEYS.FOLLOWS, () => (demoPeopleEnabled ? generatePitchFollows() : []));
+    return withoutDemoEntries(list, ['followerId', 'followingId']);
 }
 
 export function getFollowingIds(followerId) {
@@ -2363,7 +2426,7 @@ export async function reportUserOrContent({ reporterId, targetUserId = null, tar
 // ---------------------------------------------------------------------------
 
 export function getAllNotifications() {
-    return readStore(STORAGE_KEYS.NOTIFICATIONS, []);
+    return withoutDemoEntries(readStore(STORAGE_KEYS.NOTIFICATIONS, []), ['actorId', 'recipientId', 'relatedId']);
 }
 
 export function getUserNotifications(userId) {
@@ -2475,6 +2538,8 @@ export function markAllNotificationsRead(userId) {
 // ---------------------------------------------------------------------------
 
 export function seedPitchSocialData(seedNotifications = []) {
+    // Seeding Pitch Mode only happens for demo sessions
+    demoPeopleEnabled = true;
     const profiles = {};
     for (const demoUser of PITCH_DEMO_USERS) {
         profiles[demoUser.id] = stripFinancialFieldsFromProfile({

@@ -5,6 +5,7 @@ import {
     setDoc,
     updateDoc,
     query,
+    where,
     orderBy,
     limit as firestoreLimit,
     onSnapshot,
@@ -38,7 +39,9 @@ import {
     getFriendshipDocId,
     areFriends,
     isBlockedBetween,
-    normalizePrivacySettings
+    normalizePrivacySettings,
+    isDemoPersonId,
+    isSocialDemoMode
 } from './socialService.js';
 
 const MESSENGER_STORAGE_KEYS = {
@@ -364,8 +367,11 @@ export function getUserConversations(userId, { searchQuery = '', includeEmptyFri
     const convMap = getAllConversationsMap();
     const q = String(searchQuery || '').trim().toLowerCase();
 
+    const hideDemoPeople = !isSocialDemoMode();
     const list = Object.values(convMap)
         .filter((conv) => Array.isArray(conv.participants) && conv.participants.includes(userId))
+        // Real users never see chats with fictional demo students
+        .filter((conv) => !hideDemoPeople || !conv.participants.some(isDemoPersonId))
         .map((conv) => {
             const unreadCount = Number(conv.unreadCounts?.[userId] || 0);
             let typingUsers = [];
@@ -463,6 +469,55 @@ export function subscribeToUserConversations(userId, callback) {
     return () => {
         set.delete(callback);
     };
+}
+
+/**
+ * Keeps this browser's conversation list in sync with Firestore for a signed-in user,
+ * so chats started by other users (or on another device) show up in Messages.
+ * Firestore rules only return conversations where the user is a participant.
+ */
+export function subscribeToCloudConversations(userId) {
+    if (!db || !userId) return () => {};
+    try {
+        const q = query(collection(db, 'conversations'), where('participants', 'array-contains', String(userId)));
+        return onSnapshot(
+            q,
+            (snap) => {
+                const convMap = getAllConversationsMap();
+                const touchedParticipants = new Set();
+                let changed = false;
+                snap.docChanges().forEach((change) => {
+                    const data = change.doc.data();
+                    const id = change.doc.id;
+                    if (change.type === 'removed') {
+                        if (convMap[id]) {
+                            delete convMap[id];
+                            changed = true;
+                        }
+                        return;
+                    }
+                    if (!data || !Array.isArray(data.participants)) return;
+                    const existing = convMap[id];
+                    const cloudTime = data.updatedAt || data.lastMessageAt || '';
+                    const localTime = existing?.updatedAt || existing?.lastMessageAt || '';
+                    // Keep the newer copy so a local send isn't overwritten by an older snapshot
+                    if (!existing || String(cloudTime).localeCompare(String(localTime)) >= 0) {
+                        convMap[id] = { ...(existing || {}), ...data, id };
+                        changed = true;
+                        data.participants.forEach((p) => touchedParticipants.add(p));
+                    }
+                });
+                if (changed) {
+                    saveAllConversationsMap(convMap);
+                    touchedParticipants.add(String(userId));
+                    touchedParticipants.forEach((uid) => notifyUserInboxSubscribers(uid));
+                }
+            },
+            () => {}
+        );
+    } catch {
+        return () => {};
+    }
 }
 
 // ---------------------------------------------------------------------------

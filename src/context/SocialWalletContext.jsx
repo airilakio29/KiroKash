@@ -51,6 +51,7 @@ import {
     seedPitchSocialData,
     resetPitchSocialData,
     isPitchModeLoaded,
+    setSocialDemoMode,
     ensureUserQrCode,
     encodePersonalQrCode,
     extractQrIdentifierFromPayload,
@@ -92,6 +93,7 @@ import {
     getUserConversations,
     getTotalUnreadMessageCount,
     subscribeToUserConversations,
+    subscribeToCloudConversations,
     setUserPresence
 } from '../services/messengerService';
 import {
@@ -138,6 +140,10 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         reloadFinanceFromStorage
     } = useFinance() || {};
     const userId = user?.id;
+
+    // Fictional demo students are only visible in demo sessions. Set during render
+    // (idempotent module flag) so every child reads the right people list on first paint.
+    setSocialDemoMode(Boolean(user?.isDemoUser));
 
     const [publicProfile, setPublicProfile] = useState(null);
     const [followingIds, setFollowingIds] = useState([]);
@@ -336,9 +342,10 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
 
     // Live real-time Firestore listeners for real users across separate devices/browsers
     useEffect(() => {
-        if (!userId || user?.isPitchDemo) return;
+        // Demo sessions are not signed in to Firebase and only use fictional people
+        if (!userId || user?.isDemoUser) return;
 
-        syncPublicProfilesFromFirestore()
+        syncPublicProfilesFromFirestore({ keepUserId: userId })
             .then(() => {
                 setFriendSuggestions(getFriendSuggestions(userId, { limit: 12 }));
                 setSocialGraphVersion((v) => v + 1);
@@ -383,6 +390,9 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
             setSocialGraphVersion((v) => v + 1);
         });
 
+        // Chats started by other users or on another device (inbox subscribers are notified)
+        const unsubConversations = subscribeToCloudConversations(userId);
+
         const unsubFriendships = subscribeToUserFriendships(userId, (liveFriends) => {
             if (Array.isArray(liveFriends)) {
                 setFriendsList(liveFriends);
@@ -399,8 +409,9 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
             if (unsubRequests) unsubRequests();
             if (unsubFriendReqs) unsubFriendReqs();
             if (unsubFriendships) unsubFriendships();
+            if (unsubConversations) unsubConversations();
         };
-    }, [userId, user?.isPitchDemo, updateAccount]);
+    }, [userId, user?.isDemoUser, updateAccount]);
 
     // Social & Connect actions
     const sendFriendRequest = useCallback(async (targetUserId, options = {}) => {
