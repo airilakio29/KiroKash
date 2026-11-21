@@ -39,9 +39,12 @@ export default function ExploreFilters({
   currentLocation = LOCATION_PRESETS[0],
   onLocationChange,
   onUseCurrentLocation,
-  isLocating = false
+  isLocating = false,
+  onSearchLocation,
+  isSearchingLocation = false
 }) {
   const [isMobilePanelOpen, setIsMobilePanelOpen] = useState(false);
+  const [locationQuery, setLocationQuery] = useState('');
 
   // Check if any non-default filter is applied
   const isFiltered =
@@ -102,7 +105,7 @@ export default function ExploreFilters({
                 </option>
               ))}
               {currentLocation?.id === 'custom' && (
-                <option value="custom">📍 Custom / Current Location</option>
+                <option value="custom">📍 {currentLocation.name || 'Custom / Current Location'}</option>
               )}
             </select>
           </div>
@@ -122,6 +125,39 @@ export default function ExploreFilters({
             </button>
           )}
         </div>
+
+        {/* Search any area (geocoded with OpenStreetMap Nominatim on submit) */}
+        {onSearchLocation && (
+          <form
+            className="explore-location-search"
+            style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flex: '1 1 260px', minWidth: 0 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (locationQuery.trim().length >= 2) onSearchLocation(locationQuery.trim());
+            }}
+            role="search"
+          >
+            <input
+              type="text"
+              className="form-control"
+              style={{ height: '42px', fontSize: '0.85rem', flex: 1, minWidth: 0 }}
+              placeholder="Search any area (e.g. Bangsar, USM Penang)"
+              value={locationQuery}
+              onChange={(e) => setLocationQuery(e.target.value)}
+              aria-label="Search for a location"
+              title="Location search by OpenStreetMap Nominatim"
+            />
+            <button
+              type="submit"
+              className="btn btn-secondary"
+              style={{ height: '42px', padding: '0 0.85rem' }}
+              disabled={isSearchingLocation || locationQuery.trim().length < 2}
+            >
+              <MapPin size={14} />
+              <span className="hide-mobile">{isSearchingLocation ? 'Finding...' : 'Go'}</span>
+            </button>
+          </form>
+        )}
 
         {/* Mobile Toggle Button */}
         <button
@@ -204,7 +240,7 @@ export default function ExploreFilters({
               onClick={onHasVoucherToggle}
               aria-pressed={hasVoucher}
             >
-              🎟️ Verified Partner Deals
+              🎟️ Has Deals
             </button>
 
             <button

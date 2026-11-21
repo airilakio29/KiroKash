@@ -191,7 +191,7 @@ export default function ExploreMap({
         <div class="popup-header">
           <div style="min-width: 0;">
             <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem; flex-wrap: wrap;">
-              <span class="popup-area-badge">${cafe.area || 'Ipoh'}</span>
+              <span class="popup-area-badge">${cafe.area || 'Nearby'}</span>
               ${partnerBadgeHtml}
             </div>
             <div class="popup-title">${cafe.name}</div>

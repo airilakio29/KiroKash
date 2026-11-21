@@ -524,18 +524,19 @@ export function normalizeOsmElement(element, userLat = DEFAULT_LOCATION.latitude
   if (!name) return null;
 
   const category = mapOsmCategory(tags);
-  const area = tags['addr:suburb'] || tags['addr:district'] || tags['addr:city'] || tags['addr:street'] || 'Ipoh';
+  // Places can be anywhere, so never assume a city or state that OSM doesn't list.
+  const area = tags['addr:suburb'] || tags['addr:district'] || tags['addr:city'] || tags['addr:street'] || 'Nearby';
 
   const addressParts = [
     tags['addr:housenumber'],
     tags['addr:street'],
     tags['addr:suburb'],
     tags['addr:postcode'],
-    tags['addr:city'] || 'Ipoh',
-    tags['addr:state'] || 'Perak'
+    tags['addr:city'],
+    tags['addr:state']
   ].filter(Boolean);
 
-  const address = addressParts.length > 0 ? addressParts.join(', ') : `${name}, ${area}, Perak`;
+  const address = addressParts.length > 0 ? addressParts.join(', ') : null;
 
   const hasWifi = tags.internet_access === 'wlan' || tags.internet_access === 'yes' || tags.wifi === 'yes' || tags['internet_access:fee'] === 'no';
   const hasStudySeating = tags.study === 'yes' || tags.workspace === 'yes' || (category === 'Study Cafe');
@@ -561,6 +562,7 @@ export function normalizeOsmElement(element, userLat = DEFAULT_LOCATION.latitude
     osmId: element.id,
     osmType: element.type,
     name,
+    brand: tags.brand || null,
     area,
     latitude: Number(lat),
     longitude: Number(lon),
@@ -593,7 +595,10 @@ export async function fetchRealNearbyBusinesses({
   latitude = DEFAULT_LOCATION.latitude,
   longitude = DEFAULT_LOCATION.longitude,
   radiusMeters = DEFAULT_SEARCH_RADIUS_METERS,
-  forceRefresh = false
+  forceRefresh = false,
+  // Demo/tests keep the Ipoh sample list as a last resort. Real users searching
+  // elsewhere get an empty list instead of Ipoh places.
+  allowRegionalFallback = true
 } = {}) {
   const cacheKey = `${CACHE_PREFIX}${latitude.toFixed(3)}_${longitude.toFixed(3)}_${radiusMeters}`;
 
@@ -671,5 +676,6 @@ export async function fetchRealNearbyBusinesses({
     distanceKm: calculateDistanceKm(latitude, longitude, item.latitude, item.longitude)
   })).filter((item) => item.distanceKm <= (radiusMeters / 1000) * 1.5); // within generous radius
 
+  if (!allowRegionalFallback) return fallbackList;
   return fallbackList.length > 0 ? fallbackList : VERIFIED_OSM_FALLBACK_DATA;
 }

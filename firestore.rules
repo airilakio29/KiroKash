@@ -263,6 +263,62 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 8b. Explore crawler cache (Cloud Functions only, via Admin SDK)
+    // =========================================================================
+    match /exploreCache/{docId} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // 8c. Community deal suggestions (pending until reviewed in the console)
+    // Approved ones are served by the exploreDeals function, without submittedBy.
+    // =========================================================================
+    match /dealSubmissions/{submissionId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'submittedBy', 'status', 'placeId', 'placeName', 'latitude', 'longitude',
+          'cellKey', 'title', 'discountValue', 'terms', 'code', 'sourceUrl',
+          'expiryDate', 'createdAt'
+        ])
+        && request.resource.data.submittedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.placeId is string
+        && request.resource.data.placeId.size() >= 1
+        && request.resource.data.placeId.size() <= 80
+        && request.resource.data.placeName is string
+        && request.resource.data.placeName.size() >= 1
+        && request.resource.data.placeName.size() <= 120
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.cellKey is string
+        && request.resource.data.cellKey.matches('^-?[0-9]+_-?[0-9]+$')
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.discountValue is string
+        && request.resource.data.discountValue.size() >= 1
+        && request.resource.data.discountValue.size() <= 40
+        && request.resource.data.terms is string
+        && request.resource.data.terms.size() <= 600
+        && (request.resource.data.code == null
+          || (request.resource.data.code is string && request.resource.data.code.size() <= 30))
+        && (request.resource.data.sourceUrl == null
+          || (request.resource.data.sourceUrl is string
+            && request.resource.data.sourceUrl.size() <= 300
+            && request.resource.data.sourceUrl.matches('^https://.+')))
+        && (request.resource.data.expiryDate == null
+          || (request.resource.data.expiryDate is string
+            && request.resource.data.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && request.resource.data.createdAt is string;
+      allow read: if isSignedIn() && resource.data.submittedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
     // 9. Demo KampusKash Wallets (Private Owner Read, Bounded Atomic Updates)
     // =========================================================================
     match /wallets/{userId} {

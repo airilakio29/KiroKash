@@ -21,6 +21,8 @@ export const IPOH_CENTER = {
 /**
  * Fetch list of verified KampusKash partner cafes.
  * Guaranteed 100% backward compatible for tests and partner deals.
+ * Demo mode only: the partner cafés and MOCK_VOUCHERS are fictional. Real users
+ * get crawled places/deals via exploreCrawlerService.js.
  */
 export async function getCafes(options = {}) {
   const {
@@ -158,8 +160,12 @@ export function filterAndSortCafes(cafes = [], options = {}, vouchers = []) {
     userLng = IPOH_CENTER.longitude
   } = options;
 
+  // Chain deals list every matching outlet in cafeIds; place deals use cafeId.
   const voucherCafeIdSet = new Set(
-    vouchers.filter((v) => v.status !== 'expired').map((v) => v.cafeId)
+    vouchers
+      .filter((v) => v.status !== 'expired')
+      .flatMap((v) => [v.cafeId, ...(Array.isArray(v.cafeIds) ? v.cafeIds : [])])
+      .filter(Boolean)
   );
 
   const query = searchQuery.trim().toLowerCase();

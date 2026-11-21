@@ -13,8 +13,10 @@ import {
   Copy,
   ExternalLink,
   Utensils,
-  Sparkles
+  Sparkles,
+  Lightbulb
 } from 'lucide-react';
+import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
 
 export default function CafeDetailsModal({
   cafe,
@@ -27,11 +29,12 @@ export default function CafeDetailsModal({
   onCopyVoucherCode,
   onSaveVoucher,
   isVoucherSaved,
-  onNavigateToBudgets
+  onNavigateToBudgets,
+  onSuggestDeal
 }) {
   if (!isOpen || !cafe) return null;
 
-  const cafeVouchers = vouchers.filter((v) => v.cafeId === cafe.id);
+  const cafeVouchers = vouchers.filter((v) => dealAppliesToPlace(v, cafe));
   const isPartner = Boolean(cafe.isPartner);
   const hasBudgetListed = cafe.minBudget != null;
 
@@ -57,7 +60,7 @@ export default function CafeDetailsModal({
         <div className="cafe-modal-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-              <span className="cafe-area-tag">{cafe.area || 'Ipoh'}</span>
+              <span className="cafe-area-tag">{cafe.area || 'Nearby'}</span>
               <span className="cafe-category-tag">{cafe.category}</span>
               {isPartner ? (
                 <span
@@ -316,20 +319,38 @@ export default function CafeDetailsModal({
                         <strong style={{ fontSize: '0.88rem', color: 'var(--text-main)' }}>{v.title}</strong>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Min spend: RM {v.minSpend} • {v.terms}
+                        {v.minSpend != null && <>Min spend: RM {v.minSpend} • </>}
+                        {v.description || v.terms}
                       </div>
+                      {v.sourceName && (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: '0.2rem' }}>
+                          Source: {v.sourceName}
+                        </div>
+                      )}
                     </div>
 
                     {!isExpired && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => onCopyVoucherCode(v.code)}
-                          title="Copy voucher promo code"
-                        >
-                          <Copy size={12} /> {v.code}
-                        </button>
+                        {v.code ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => onCopyVoucherCode(v.code)}
+                            title="Copy voucher promo code"
+                          >
+                            <Copy size={12} /> {v.code}
+                          </button>
+                        ) : v.sourceUrl ? (
+                          <a
+                            href={v.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-secondary btn-sm"
+                            title="Open the deal on the original website"
+                          >
+                            View deal <ExternalLink size={12} />
+                          </a>
+                        ) : null}
                         <button
                           type="button"
                           className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-secondary'}`}
@@ -344,6 +365,16 @@ export default function CafeDetailsModal({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {onSuggestDeal && (
+          <div style={{ marginBottom: '1.25rem', fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Lightbulb size={15} color="var(--primary-light)" />
+            <span>Know a student deal here?</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSuggestDeal(cafe)}>
+              Suggest a deal
+            </button>
           </div>
         )}
 

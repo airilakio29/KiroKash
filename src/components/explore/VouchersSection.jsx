@@ -7,8 +7,10 @@ import {
   BookmarkCheck,
   Clock,
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  ExternalLink
 } from 'lucide-react';
+import { formatDealExpiry } from '../../services/exploreCrawlerService';
 
 export default function VouchersSection({
   vouchers = [],
@@ -16,7 +18,10 @@ export default function VouchersSection({
   onCopyCode,
   onToggleSave,
   onSelectCafe,
-  copiedCode
+  copiedCode,
+  isLoading = false,
+  title = 'Campus Student Vouchers & Perks',
+  subtitle = 'Exclusive cafe discounts, buy-1-free-1 deals, and cashback perks for student budgets in Ipoh.'
 }) {
   const [filterTab, setFilterTab] = useState('all'); // 'all', 'active', 'saved'
 
@@ -42,11 +47,11 @@ export default function VouchersSection({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
               <Sparkles size={18} color="var(--gold-sparkle)" />
               <h3 id="vouchers-heading" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                Campus Student Vouchers & Perks
+                {title}
               </h3>
             </div>
             <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-              Exclusive cafe discounts, buy-1-free-1 deals, and cashback perks for student budgets in Ipoh.
+              {subtitle}
             </p>
           </div>
 
@@ -77,7 +82,12 @@ export default function VouchersSection({
         </div>
 
         {/* Empty State for Filter Tab */}
-        {displayedVouchers.length === 0 ? (
+        {isLoading && vouchers.length === 0 ? (
+          <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }} role="status">
+            <Ticket size={32} color="var(--primary-light)" style={{ opacity: 0.5, marginBottom: '0.6rem' }} />
+            <p style={{ fontSize: '0.88rem' }}>Checking restaurant websites for current deals…</p>
+          </div>
+        ) : displayedVouchers.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
             <Ticket size={36} color="var(--primary-light)" style={{ opacity: 0.5, marginBottom: '0.75rem' }} />
             <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.35rem' }}>
@@ -104,14 +114,21 @@ export default function VouchersSection({
                 >
                   {/* Top Bar */}
                   <div className="voucher-card-top">
-                    <button
-                      type="button"
-                      className="voucher-cafe-link"
-                      onClick={() => onSelectCafe(voucher.cafeId)}
-                      title={`Find ${voucher.cafeName} on map`}
-                    >
-                      📍 {voucher.cafeName}
-                    </button>
+                    {voucher.cafeId ? (
+                      <button
+                        type="button"
+                        className="voucher-cafe-link"
+                        onClick={() => onSelectCafe(voucher.cafeId)}
+                        title={`Find ${voucher.cafeName} on map`}
+                      >
+                        📍 {voucher.cafeName}
+                        {voucher.nearestOutletKm != null && ` · ${voucher.nearestOutletKm} km`}
+                      </button>
+                    ) : (
+                      <span className="voucher-cafe-link" style={{ cursor: 'default', opacity: 0.75 }} title="No outlet of this brand found on the map near you">
+                        🏷️ {voucher.brand || voucher.cafeName} · no outlet nearby
+                      </span>
+                    )}
 
                     <button
                       type="button"
@@ -129,44 +146,67 @@ export default function VouchersSection({
                     <span className={`voucher-value-badge ${isExpiringSoon ? 'expiring' : isExpired ? 'muted' : 'active'}`}>
                       {voucher.discountValue}
                     </span>
-                    <span className="voucher-min-spend">
-                      Min spend: RM {Number(voucher.minSpend).toFixed(2)}
-                    </span>
+                    {voucher.minSpend != null && (
+                      <span className="voucher-min-spend">
+                        Min spend: RM {Number(voucher.minSpend).toFixed(2)}
+                      </span>
+                    )}
                   </div>
 
                   {/* Title */}
                   <h4 className="voucher-title">{voucher.title}</h4>
 
-                  {/* Terms */}
-                  <p className="voucher-terms">{voucher.terms}</p>
+                  {/* Terms (crawled deals show a short excerpt; full terms are on the source page) */}
+                  <p className="voucher-terms">{voucher.description || voucher.terms}</p>
+
+                  {voucher.sourceName && (
+                    <p style={{ fontSize: '0.72rem', color: 'var(--text-light)', margin: '0 0 0.5rem' }}>
+                      Source: {voucher.sourceName}
+                      {voucher.source === 'crawler' && ' · check the brand site for full terms'}
+                    </p>
+                  )}
 
                   {/* Bottom Bar: Promo Code & Expiry */}
                   <div className="voucher-card-footer">
-                    <div className="voucher-code-wrapper">
-                      <span className="voucher-code-text">{voucher.code}</span>
-                      <button
-                        type="button"
-                        className={`voucher-copy-btn ${isCopied ? 'copied' : ''}`}
-                        onClick={() => onCopyCode(voucher.code)}
-                        disabled={isExpired}
-                        aria-label={`Copy code ${voucher.code}`}
-                        title="Copy code to clipboard"
+                    {voucher.code ? (
+                      <div className="voucher-code-wrapper">
+                        <span className="voucher-code-text">{voucher.code}</span>
+                        <button
+                          type="button"
+                          className={`voucher-copy-btn ${isCopied ? 'copied' : ''}`}
+                          onClick={() => onCopyCode(voucher.code)}
+                          disabled={isExpired}
+                          aria-label={`Copy code ${voucher.code}`}
+                          title="Copy code to clipboard"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check size={12} /> Copied!
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} /> Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ) : voucher.sourceUrl ? (
+                      <a
+                        href={voucher.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary btn-sm"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}
                       >
-                        {isCopied ? (
-                          <>
-                            <Check size={12} /> Copied!
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={12} /> Copy
-                          </>
-                        )}
-                      </button>
-                    </div>
+                        View deal <ExternalLink size={12} />
+                      </a>
+                    ) : (
+                      <span className="voucher-code-text">No code needed</span>
+                    )}
 
                     <div className={`voucher-expiry-label ${isExpiringSoon ? 'expiring' : isExpired ? 'expired' : ''}`}>
                       <Clock size={12} />
-                      <span>{voucher.expiryCountdown || voucher.expiryDate}</span>
+                      <span>{formatDealExpiry(voucher)}</span>
                     </div>
                   </div>
                 </div>

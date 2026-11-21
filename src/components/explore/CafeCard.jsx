@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Star, Wifi, BookOpen, Ticket, AlertCircle, CheckCircle2, ArrowRight, PlusCircle, ExternalLink, Sparkles } from 'lucide-react';
+import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
 
 export default function CafeCard({
   cafe,
@@ -23,7 +24,7 @@ export default function CafeCard({
     }
   }, [isSelected]);
 
-  const cafeVouchers = vouchers.filter((v) => v.cafeId === cafe.id && v.status !== 'expired');
+  const cafeVouchers = vouchers.filter((v) => dealAppliesToPlace(v, cafe) && v.status !== 'expired');
   const hasVoucher = cafeVouchers.length > 0;
   const isPartner = Boolean(cafe.isPartner);
 
@@ -54,7 +55,7 @@ export default function CafeCard({
       <div className="cafe-card-header">
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
-            <span className="cafe-area-tag">{cafe.area || 'Ipoh'}</span>
+            <span className="cafe-area-tag">{cafe.area || 'Nearby'}</span>
             <span className="cafe-category-tag">{cafe.category}</span>
             {isPartner ? (
               <span

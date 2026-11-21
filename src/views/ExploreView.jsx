@@ -15,7 +15,11 @@ import CafeCard from '../components/explore/CafeCard';
 import CafeDetailsModal from '../components/explore/CafeDetailsModal';
 import VouchersSection from '../components/explore/VouchersSection';
 import MapView from '../components/explore/MapView';
+import DealSuggestionModal from '../components/explore/DealSuggestionModal';
 import { USE_STATIC_MAP, DEFAULT_LOCATION } from '../config/mapConfig';
+import { auth } from '../firebase';
+import { loadCrawledPlaces, loadCrawledDeals, attachDealsToPlaces } from '../services/exploreCrawlerService';
+import { searchLocation } from '../services/geocodeService';
 import { MapPin, Sparkles, CheckCircle2, RotateCcw, AlertTriangle, Coffee } from 'lucide-react';
 
 // Lazy load Map component to preserve initial page load performance
@@ -33,6 +37,9 @@ function MapLoadingSkeleton() {
 export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets, onNavigateToCommunity }) {
   const { user } = useAuth();
   const userId = user?.id;
+  // Demo/pitch users keep the sample partner cafés and vouchers. Everyone else
+  // gets crawled real places and deals for wherever they search.
+  const isDemo = Boolean(user?.isDemoUser);
   const { budgets, categories, transactions } = useFinance();
 
   // Active Search Location
@@ -41,9 +48,12 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
 
   // Async data states
   const [cafes, setCafes] = useState([]);
-  const [vouchers, setVouchers] = useState([]);
+  const [rawDeals, setRawDeals] = useState([]);
   const [savedVoucherIds, setSavedVoucherIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [dealsLoading, setDealsLoading] = useState(true);
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [suggestPlace, setSuggestPlace] = useState(null);
   const [fetchError, setFetchError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
 
@@ -70,23 +80,22 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     }, 2800);
   };
 
-  // Fetch real OSM merchants and partner vouchers for active location
+  // Load places and deals for the active location. They load independently so
+  // places show up even while the deal crawler is still checking websites.
   useEffect(() => {
     let isMounted = true;
-    async function loadData() {
+    const { latitude, longitude } = currentLocation;
+    const getIdToken = auth?.currentUser ? () => auth.currentUser.getIdToken(false) : null;
+
+    async function loadPlaces() {
       try {
         setIsLoading(true);
         setFetchError(null);
-        const [loadedCafes, loadedVouchers] = await Promise.all([
-          getExplorePlaces({
-            latitude: currentLocation.latitude,
-            longitude: currentLocation.longitude
-          }),
-          getVouchers()
-        ]);
+        const loadedCafes = isDemo
+          ? await getExplorePlaces({ latitude, longitude })
+          : await loadCrawledPlaces({ latitude, longitude, getIdToken });
         if (isMounted) {
           setCafes(loadedCafes);
-          setVouchers(loadedVouchers);
           if (userId) {
             setSavedVoucherIds(getSavedVoucherIds(userId));
           }
@@ -102,11 +111,47 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         }
       }
     }
-    loadData();
+
+    async function loadDeals() {
+      setDealsLoading(true);
+      try {
+        const loadedDeals = isDemo
+          ? await getVouchers()
+          : await loadCrawledDeals({ latitude, longitude, getIdToken });
+        if (isMounted) setRawDeals(loadedDeals);
+      } catch (err) {
+        console.warn('Explore deals load error', err);
+        if (isMounted) setRawDeals([]);
+      } finally {
+        if (isMounted) setDealsLoading(false);
+      }
+    }
+
+    loadPlaces();
+    loadDeals();
     return () => {
       isMounted = false;
     };
-  }, [userId, currentLocation, retryCount]);
+  }, [userId, isDemo, currentLocation, retryCount]);
+
+  // Chain promotions are linked to matching outlets among the loaded places.
+  const vouchers = useMemo(
+    () => (isDemo ? rawDeals : attachDealsToPlaces(rawDeals, cafes, currentLocation)),
+    [isDemo, rawDeals, cafes, currentLocation]
+  );
+
+  const handleSearchLocation = async (queryText) => {
+    setIsSearchingLocation(true);
+    try {
+      const found = await searchLocation(queryText);
+      setCurrentLocation(found);
+      showToast(`Showing places near ${found.name} 📍`);
+    } catch (err) {
+      showToast(err?.message || 'Could not find that location.');
+    } finally {
+      setIsSearchingLocation(false);
+    }
+  };
 
   const handleRetryLoad = () => {
     setRetryCount((c) => c + 1);
@@ -246,7 +291,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
       amount: typicalAmount,
       categoryId: expenseCatId,
       type: 'expense',
-      note: `Visited ${cafe.name} (${cafe.area || 'Ipoh'})`
+      note: cafe.area && cafe.area !== 'Nearby' ? `Visited ${cafe.name} (${cafe.area})` : `Visited ${cafe.name}`
     });
   };
 
@@ -326,6 +371,8 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         onLocationChange={setCurrentLocation}
         onUseCurrentLocation={handleUseCurrentLocation}
         isLocating={isLocating}
+        onSearchLocation={handleSearchLocation}
+        isSearchingLocation={isSearchingLocation}
       />
 
       {/* Main Split Area: Interactive Map on one side, Scrollable Venue List on the other */}
@@ -465,6 +512,11 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
           scrollTarget.scrollTo({ top: 380, behavior: 'smooth' });
         }}
         copiedCode={copiedCode}
+        isLoading={dealsLoading}
+        {...(isDemo ? {} : {
+          title: 'Deals Near You',
+          subtitle: 'Current promotions from restaurant websites, linked to outlets near your search, plus deals suggested by students.'
+        })}
       />
 
       {/* Cafe Details Modal */}
@@ -484,6 +536,19 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         onSaveVoucher={handleToggleSaveVoucher}
         isVoucherSaved={(vId) => savedVoucherIds.includes(vId)}
         onNavigateToBudgets={onNavigateToBudgets}
+        onSuggestDeal={!isDemo && userId ? (place) => {
+          setDetailsModalCafe(null);
+          setSuggestPlace(place);
+        } : undefined}
+      />
+
+      <DealSuggestionModal
+        key={suggestPlace?.id || 'none'}
+        place={suggestPlace}
+        userId={userId}
+        isOpen={Boolean(suggestPlace)}
+        onClose={() => setSuggestPlace(null)}
+        onSubmitted={() => showToast('Thanks! Your deal will appear after review.')}
       />
     </div>
   );
