@@ -571,6 +571,7 @@ export function FinanceProvider({ children }) {
     const updated = [...categories, cat];
     setCategories(updated);
     persistUserData(updated, transactions, budgets, savingsGoals, accounts);
+    return cat;
   }, [categories, transactions, budgets, savingsGoals, accounts, persistUserData]);
 
   const deleteCategory = useCallback((id) => {

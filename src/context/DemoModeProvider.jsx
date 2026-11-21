@@ -245,6 +245,7 @@ export function DemoModeProvider({ children, isTourActive, onExitTour }) {
       color: newCat.color || '#52B788'
     };
     setDemoData(prev => prev ? { ...prev, categories: [...prev.categories, cat] } : null);
+    return cat;
   }, []);
 
   const deleteDemoCategory = useCallback((id) => {

@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { X, Repeat, Loader2 } from 'lucide-react';
+import CategoryCombobox from './CategoryCombobox';
+import { buildQuickCategory } from '../utils/categoryUtils';
 
 export default function TransactionModal({ isOpen, onClose, initialData = null }) {
-  const { categories, accounts, addTransaction, updateTransaction } = useFinance();
+  const { categories, accounts, addTransaction, updateTransaction, addCategory } = useFinance();
   const { showSuccess, showError } = useToast();
 
   const [type, setType] = useState('expense');
@@ -22,7 +24,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
   // Reset form when modal opens/closes or initialData changes
   useEffect(() => {
     if (initialData) {
-      setType(initialData.type || 'expense');
+      setType(initialData.type === 'income' ? 'income' : 'expense');
       setTitle(initialData.title || '');
       setAmount(initialData.amount != null ? String(initialData.amount) : '');
       setCategoryId(initialData.categoryId || '');
@@ -62,7 +64,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
       setError('Please enter a valid amount greater than RM 0');
       return;
     }
-    const selectedCatId = categoryId || (filteredCategories[0] ? filteredCategories[0].id : '');
+    const selectedCatId = filteredCategories.some(c => c.id === categoryId) ? categoryId : '';
     if (!selectedCatId) {
       setError('Please select a category');
       return;
@@ -201,20 +203,20 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
 
           {/* Category Dropdown */}
           <div className="form-group">
-            <label className="form-label">Category</label>
-            <select
-              data-tour="transaction-category"
-              className="form-control"
+            <label className="form-label" htmlFor="tx-category">Category</label>
+            <CategoryCombobox
+              id="tx-category"
+              dataTour="transaction-category"
+              categories={filteredCategories}
               value={categoryId}
-              onChange={e => setCategoryId(e.target.value)}
-            >
-              <option value="">Select Category...</option>
-              {filteredCategories.map(cat => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              onChange={setCategoryId}
+              placeholder="Type or select a category..."
+              onCreate={(name) => {
+                const created = addCategory ? addCategory(buildQuickCategory(name, type, categories.length)) : null;
+                if (created) showSuccess(`Category "${created.name}" added`);
+                return created;
+              }}
+            />
           </div>
 
           {/* Account Dropdown */}
@@ -229,7 +231,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
               <option value="">No Account (Unassigned)</option>
               {accounts.map(acc => (
                 <option key={acc.accountId} value={acc.accountId}>
-                  {acc.accountName}{acc.institution ? ` — ${acc.institution}` : ''}
+                  {acc.accountName}{acc.institution ? ` â€” ${acc.institution}` : ''}
                 </option>
               ))}
             </select>

@@ -199,7 +199,9 @@ function AppLayout({
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
 
   const handleOpenAddTransaction = (prefill = null) => {
-    setEditingTransaction(prefill);
+    // Buttons wired as onClick={onOpenAddTransaction} pass a click event; that is not prefill data
+    const isPrefill = prefill && typeof prefill === 'object' && !prefill.nativeEvent && !(prefill instanceof Event);
+    setEditingTransaction(isPrefill ? prefill : null);
     setIsTransactionModalOpen(true);
   };
 

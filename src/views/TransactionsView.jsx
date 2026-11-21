@@ -7,6 +7,7 @@ import { filterTransactions } from '../services/transactionService';
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
 import EmptyState from '../components/EmptyState';
+import CategoryCombobox from '../components/CategoryCombobox';
 import { TransactionsSkeleton } from '../components/Skeleton';
 import {
   Search,
@@ -235,17 +236,14 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
           >
             <div>
               <label className="form-label" style={{ fontSize: '0.74rem' }}>Category</label>
-              <select
-                className="form-control"
-                style={{ minHeight: '40px' }}
+              <CategoryCombobox
+                categories={categories}
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-              >
-                <option value="">All Categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+                onChange={setSelectedCategory}
+                emptyOptionLabel="All Categories"
+                placeholder="All Categories"
+                style={{ minHeight: '40px' }}
+              />
             </div>
 
             <div>

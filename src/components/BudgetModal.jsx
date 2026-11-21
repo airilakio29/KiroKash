@@ -4,9 +4,11 @@ import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { validateBudget } from '../services/budgetService';
 import { X, Loader2 } from 'lucide-react';
+import CategoryCombobox from './CategoryCombobox';
+import { buildQuickCategory } from '../utils/categoryUtils';
 
 export default function BudgetModal({ isOpen, onClose, initialData = null }) {
-  const { categories, budgets, upsertBudget } = useFinance();
+  const { categories, budgets, upsertBudget, addCategory } = useFinance();
   const { showSuccess, showError } = useToast();
 
   const [categoryId, setCategoryId] = useState('');
@@ -75,23 +77,25 @@ export default function BudgetModal({ isOpen, onClose, initialData = null }) {
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="form-label" htmlFor="budget-category">Expense Category</label>
-            <select
+            <CategoryCombobox
               id="budget-category"
-              className="form-control"
+              categories={expenseCategories}
               value={categoryId}
-              onChange={e => setCategoryId(e.target.value)}
+              onChange={setCategoryId}
               disabled={Boolean(initialData)}
-            >
-              <option value="">Select Category...</option>
-              {expenseCategories.map(cat => {
+              placeholder="Type or select a category..."
+              renderSuffix={(cat) => {
                 const existing = budgets.find(b => b.categoryId === cat.id);
-                return (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name} {existing && (!initialData || initialData.categoryId !== cat.id) ? `(Current: RM ${existing.monthlyLimit})` : ''}
-                  </option>
-                );
-              })}
-            </select>
+                return existing && (!initialData || initialData.categoryId !== cat.id)
+                  ? ` (Current: RM ${existing.monthlyLimit})`
+                  : '';
+              }}
+              onCreate={(name) => {
+                const created = addCategory ? addCategory(buildQuickCategory(name, 'expense', categories.length)) : null;
+                if (created) showSuccess(`Category "${created.name}" added`);
+                return created;
+              }}
+            />
           </div>
 
           <div className="form-group">
