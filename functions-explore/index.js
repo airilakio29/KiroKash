@@ -1,20 +1,37 @@
 /**
- * KampusKash Explore — on-demand crawler (separate "explore" functions codebase).
+ * KampusKash Explore — crawler functions (separate "explore" functions codebase).
  *
- * No scheduler, so idle areas cost nothing.
- * Places: OpenStreetMap/Overpass, cached per ~3 km grid cell for 30 days.
- * Deals: chain promotion pages (robots.txt respected), cached for 24 hours,
- * plus community deal suggestions approved in Firestore (dealSubmissions).
+ * Places: Geoapify Places API when GEOAPIFY_API_KEY is set (about 1 s), else
+ *   OpenStreetMap/Overpass. Cached per ~3 km grid cell for 30 days.
+ * Deals: chain promotion pages (robots.txt respected), refreshed daily by a
+ *   scheduled job so users never wait for the crawl.
+ * Popular campus areas are pre-crawled daily (only stale cells are refreshed).
  *
  * Deploy: npx firebase deploy --only functions:explore --project kampuskash-82b7c
+ * Geoapify key: npx firebase functions:secrets:set GEOAPIFY_API_KEY --project kampuskash-82b7c
+ *   (the value "unset" disables Geoapify; redeploy after changing it)
  */
 
 import { onRequest } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { defineSecret } from 'firebase-functions/params';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
-import { handleExplorePlaces, handleExploreDeals } from './src/exploreHandlers.js';
+import { handleExplorePlaces, handleExploreDeals, refreshDeals, prewarmPlaces, DEALS_TTL_MS } from './src/exploreHandlers.js';
 import { createFirestoreStore } from './src/crawlCache.js';
+import { CAMPUS_AREAS } from './src/campusAreas.js';
+
+const geoapifyApiKey = defineSecret('GEOAPIFY_API_KEY');
+
+function readGeoapifyKey() {
+  try {
+    const value = String(geoapifyApiKey.value() || '').trim();
+    return value.length >= 16 && value !== 'unset' ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 let deps = null;
 function getExploreDeps() {
@@ -23,6 +40,7 @@ function getExploreDeps() {
   const db = getFirestore();
   deps = {
     store: createFirestoreStore(db, 'exploreCache'),
+    geoapifyKey: readGeoapifyKey,
     verifyIdToken: (token) => getAuth().verifyIdToken(token),
     listApprovedSubmissions: async (cellKeys) => {
       const snap = await db
@@ -37,19 +55,59 @@ function getExploreDeps() {
   return deps;
 }
 
-const options = {
+const region = 'asia-southeast1';
+
+const httpOptions = {
   cors: true,
-  region: 'asia-southeast1',
+  region,
   memory: '256MiB',
   timeoutSeconds: 150,
   maxInstances: 3,
-  concurrency: 40
+  // One warm instance avoids a few seconds of cold start on the first visit
+  // after a quiet period. This is the only part of Explore with a fixed
+  // monthly cost; set to 0 to remove it.
+  minInstances: 1,
+  concurrency: 40,
+  secrets: [geoapifyApiKey]
 };
 
-export const explorePlaces = onRequest(options, async (req, res) => {
+export const explorePlaces = onRequest(httpOptions, async (req, res) => {
   await handleExplorePlaces(req, res, getExploreDeps());
 });
 
-export const exploreDeals = onRequest(options, async (req, res) => {
+export const exploreDeals = onRequest({ ...httpOptions, secrets: [] }, async (req, res) => {
   await handleExploreDeals(req, res, getExploreDeps());
 });
+
+/** Daily deal refresh, so no user ever waits for the deal crawl. */
+export const refreshExploreDeals = onSchedule(
+  {
+    schedule: 'every day 05:00',
+    timeZone: 'Asia/Kuala_Lumpur',
+    region,
+    memory: '256MiB',
+    timeoutSeconds: 300,
+    retryCount: 1
+  },
+  async () => {
+    const result = await refreshDeals(getExploreDeps(), { ttlMs: DEALS_TTL_MS });
+    console.log(`[refreshExploreDeals] state=${result.state} deals=${result.data?.deals?.length ?? 0}`,
+      JSON.stringify(result.data?.sources || []));
+  }
+);
+
+/** Daily pre-crawl of popular campus areas; only missing/stale cells are fetched. */
+export const prewarmExplorePlaces = onSchedule(
+  {
+    schedule: 'every day 04:00',
+    timeZone: 'Asia/Kuala_Lumpur',
+    region,
+    memory: '256MiB',
+    timeoutSeconds: 540,
+    secrets: [geoapifyApiKey]
+  },
+  async () => {
+    const report = await prewarmPlaces(getExploreDeps(), CAMPUS_AREAS, { budgetMs: 420_000 });
+    console.log('[prewarmExplorePlaces]', JSON.stringify(report));
+  }
+);

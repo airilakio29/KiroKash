@@ -133,7 +133,13 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         setFetchError(null);
         const loadedCafes = isDemo
           ? await getExplorePlaces({ latitude, longitude })
-          : await loadCrawledPlaces({ latitude, longitude, getIdToken });
+          : await loadCrawledPlaces({
+            latitude,
+            longitude,
+            getIdToken,
+            // Cached areas show instantly; newer server data replaces them quietly.
+            onUpdate: (fresh) => { if (isMounted) setCafes(fresh); }
+          });
         if (isMounted) {
           setCafes(loadedCafes);
           if (userId) {
@@ -157,7 +163,12 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
       try {
         const loadedDeals = isDemo
           ? await getVouchers()
-          : await loadCrawledDeals({ latitude, longitude, getIdToken });
+          : await loadCrawledDeals({
+            latitude,
+            longitude,
+            getIdToken,
+            onUpdate: (fresh) => { if (isMounted) setRawDeals(fresh); }
+          });
         if (isMounted) setRawDeals(loadedDeals);
       } catch (err) {
         console.warn('Explore deals load error', err);
@@ -579,6 +590,13 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
           </div>
         </div>
       </div>
+
+      {cafes.some((c) => c.dataSource === 'geoapify') && (
+        <p style={{ fontSize: '0.72rem', color: 'var(--text-light)', margin: '-0.5rem 0 1rem', textAlign: 'right' }}>
+          Place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors ·{' '}
+          <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Powered by Geoapify</a>
+        </p>
+      )}
 
       {/* Vouchers and Deals Section Below the Map (Requirement 7) */}
       <VouchersSection

@@ -6,6 +6,10 @@
 
 import { distanceMeters } from './geoCell.js';
 import { CRAWLER_USER_AGENT } from './politeFetch.js';
+import { KEPT_TAGS, MAX_PLACES_PER_CELL } from './placeShape.js';
+import { fetchGeoapifyPlaces } from './geoapify.js';
+
+export { MAX_PLACES_PER_CELL };
 
 // Public Overpass servers are often at capacity; overpass-api.de answers "busy"
 // within ~1 s, so it goes first and the slower mirrors follow.
@@ -14,18 +18,6 @@ export const OVERPASS_ENDPOINTS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
-];
-
-export const MAX_PLACES_PER_CELL = 500;
-
-// Only tags the client reads. Keeps each cell document well under 1 MiB.
-const KEPT_TAGS = [
-  'name', 'name:en', 'name:ms', 'brand', 'operator',
-  'amenity', 'shop', 'cuisine',
-  'study', 'workspace', 'internet_access', 'internet_access:fee', 'wifi',
-  'halal', 'diet:halal', 'opening_hours',
-  'addr:housenumber', 'addr:street', 'addr:suburb', 'addr:district',
-  'addr:city', 'addr:postcode', 'addr:state'
 ];
 
 /** A global bbox filter is cheaper for Overpass than around:radius. */
@@ -57,17 +49,42 @@ export function compactElement(el) {
   };
 }
 
+const sortNearest = (elements, latitude, longitude) =>
+  elements
+    .map((el) => ({ el, d: distanceMeters(latitude, longitude, el.lat, el.lon) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, MAX_PLACES_PER_CELL)
+    .map(({ el }) => el);
+
 /**
- * Fetches and compacts places inside `box`, nearest to (latitude, longitude) first.
+ * Fetches places inside `box`, nearest to (latitude, longitude) first.
+ * Uses Geoapify (about 1 s) when a key is configured, otherwise or on failure
+ * the public Overpass servers (20-100 s when busy).
  */
 export async function crawlPlaces({
   latitude,
   longitude,
   box,
+  geoapifyKey = null,
   fetchImpl = globalThis.fetch,
   endpoints = OVERPASS_ENDPOINTS,
   timeoutMs = 28000
 }) {
+  if (geoapifyKey) {
+    try {
+      const elements = await fetchGeoapifyPlaces({ apiKey: geoapifyKey, latitude, longitude, box, fetchImpl });
+      if (elements.length > 0) {
+        return { elements: sortNearest(elements, latitude, longitude), endpoint: 'geoapify' };
+      }
+      // An empty answer may be a sparse area or a data gap; let Overpass confirm.
+    } catch (err) {
+      console.warn(`[places] Geoapify failed, falling back to Overpass: ${err.message}`);
+    }
+  }
+  return crawlPlacesFromOverpass({ latitude, longitude, box, fetchImpl, endpoints, timeoutMs });
+}
+
+async function crawlPlacesFromOverpass({ latitude, longitude, box, fetchImpl, endpoints, timeoutMs }) {
   const query = buildCellOverpassQuery(box);
   let lastError = null;
 
@@ -94,13 +111,7 @@ export async function crawlPlaces({
         lastError = new Error(`Overpass returned no elements at ${endpoint}`);
         continue;
       }
-      const elements = json.elements
-        .map(compactElement)
-        .filter(Boolean)
-        .map((el) => ({ el, d: distanceMeters(latitude, longitude, el.lat, el.lon) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, MAX_PLACES_PER_CELL)
-        .map(({ el }) => el);
+      const elements = sortNearest(json.elements.map(compactElement).filter(Boolean), latitude, longitude);
       return { elements, endpoint };
     } catch (err) {
       lastError = err;

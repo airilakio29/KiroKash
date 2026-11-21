@@ -1,9 +1,10 @@
 /**
  * Client for the Explore crawler Cloud Functions (functions-explore/).
  *
- * - Places: crawled from OpenStreetMap per ~3 km grid cell, cached 30 days.
- * - Deals: chain promotions from brand websites (cached 24 h) plus approved
- *   community suggestions near the search point.
+ * - Places: OpenStreetMap data (via Geoapify or Overpass) per ~3 km grid cell,
+ *   cached 30 days on the server and on this device.
+ * - Deals: chain promotions from brand websites (refreshed daily on the
+ *   server) plus approved community suggestions near the search point.
  *
  * If the functions are unreachable (not deployed, offline, first crawl still
  * running) places fall back to a direct Overpass request from the browser.
@@ -58,33 +59,105 @@ async function getFromCrawler(path, { latitude, longitude, getIdToken, timeoutMs
   }
 }
 
+// ---------------------------------------------------------------------------
+// On-device cache: the last few areas and the deal list, so revisits render
+// instantly while a background request checks for newer data.
+// ---------------------------------------------------------------------------
+const DEVICE_CACHE_KEY = 'kk_explore_cache_v1';
+const MAX_CACHED_CELLS = 6;
+const DEVICE_PLACES_MAX_AGE_MS = 30 * 24 * 3600 * 1000;
+const DEVICE_DEALS_MAX_AGE_MS = 3 * 24 * 3600 * 1000;
+
+function readDeviceCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DEVICE_CACHE_KEY) || 'null');
+    if (parsed && typeof parsed === 'object') {
+      return { places: parsed.places || {}, deals: parsed.deals || null };
+    }
+  } catch {
+    // unavailable or corrupt; start fresh
+  }
+  return { places: {}, deals: null };
+}
+
+function writeDeviceCache(cache) {
+  try {
+    localStorage.setItem(DEVICE_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Quota exceeded: keep only the newest area and try once more.
+    try {
+      const newest = Object.entries(cache.places).sort((a, b) => b[1].savedAt - a[1].savedAt)[0];
+      localStorage.setItem(DEVICE_CACHE_KEY, JSON.stringify({
+        places: newest ? { [newest[0]]: newest[1] } : {},
+        deals: cache.deals
+      }));
+    } catch {
+      // storage disabled; caching is optional
+    }
+  }
+}
+
+function saveCellToDevice(cellKey, entry) {
+  const cache = readDeviceCache();
+  cache.places[cellKey] = { ...entry, savedAt: Date.now() };
+  const keys = Object.keys(cache.places).sort((a, b) => cache.places[b].savedAt - cache.places[a].savedAt);
+  for (const old of keys.slice(MAX_CACHED_CELLS)) delete cache.places[old];
+  writeDeviceCache(cache);
+}
+
+function toPlaces(elements, dataSource, latitude, longitude) {
+  return elements
+    .map((el) => normalizeOsmElement(el, latitude, longitude))
+    .filter(Boolean)
+    .map((p) => ({ ...p, source: 'openstreetmap', crawled: true, dataSource }));
+}
+
 async function fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs }) {
   const { status, body } = await getFromCrawler('explorePlaces', { latitude, longitude, getIdToken, timeoutMs });
   if (status !== 200 || !Array.isArray(body.elements) || body.elements.length === 0) {
     throw new Error(`Crawler places unavailable (HTTP ${status}${body.state ? `, ${body.state}` : ''})`);
   }
-  return body.elements
-    .map((el) => normalizeOsmElement(el, latitude, longitude))
-    .filter(Boolean)
-    .map((p) => ({ ...p, source: 'openstreetmap', crawled: true }));
+  const entry = {
+    fetchedAt: body.fetchedAt || null,
+    dataSource: body.source || 'overpass',
+    elements: body.elements
+  };
+  saveCellToDevice(body.cellKey || getCellKey(latitude, longitude), entry);
+  return { entry, places: toPlaces(entry.elements, entry.dataSource, latitude, longitude) };
 }
 
 /**
- * Loads real places around any point. Asks the crawler first; if it has not
- * answered after `directFallbackAfterMs`, a direct Overpass request runs in
- * parallel and whichever returns places first wins.
+ * Loads real places around any point.
+ * - If this device has the area cached, returns it at once and refreshes in
+ *   the background, calling `onUpdate(places)` only when the server has newer data.
+ * - Otherwise asks the crawler; if it has not answered after
+ *   `directFallbackAfterMs`, a direct Overpass request runs in parallel and
+ *   whichever returns places first wins.
  */
 export async function loadCrawledPlaces({
   latitude,
   longitude,
   getIdToken,
+  onUpdate,
   // A first crawl of a new area can take a minute when public Overpass servers are busy.
   crawlerTimeoutMs = 90000,
   directFallbackAfterMs = 8000
 }) {
+  const cellKey = getCellKey(latitude, longitude);
+  const cached = readDeviceCache().places[cellKey];
+  if (cached && Array.isArray(cached.elements) && cached.elements.length > 0 &&
+      Date.now() - (cached.savedAt || 0) < DEVICE_PLACES_MAX_AGE_MS) {
+    fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs: crawlerTimeoutMs })
+      .then(({ entry, places }) => {
+        if (entry.fetchedAt !== cached.fetchedAt && typeof onUpdate === 'function') onUpdate(places);
+      })
+      .catch(() => {});
+    return toPlaces(cached.elements, cached.dataSource, latitude, longitude);
+  }
+
   let crawlerSucceeded = false;
   const crawler = fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs: crawlerTimeoutMs })
-    .then((places) => {
+    .then(({ places }) => {
       crawlerSucceeded = true;
       return places;
     });
@@ -106,15 +179,58 @@ export async function loadCrawledPlaces({
   }
 }
 
-/** Fetches chain + community deals. Returns [] when the crawler is unavailable. */
-export async function loadCrawledDeals({ latitude, longitude, getIdToken, timeoutMs = 60000 }) {
+const withStatus = (deals) =>
+  deals
+    .map((d) => ({ ...d, status: computeDealStatus(d.expiryDate) }))
+    .filter((d) => d.status !== 'expired');
+
+async function fetchDealsFromCrawler({ latitude, longitude, getIdToken, timeoutMs }) {
+  const { status, body } = await getFromCrawler('exploreDeals', { latitude, longitude, getIdToken, timeoutMs });
+  if (status !== 200) throw new Error(`Deals unavailable (HTTP ${status})`);
+  const chain = Array.isArray(body.deals) ? body.deals : [];
+  const community = Array.isArray(body.communityDeals) ? body.communityDeals : [];
+  const cellKey = getCellKey(latitude, longitude);
+
+  const cache = readDeviceCache();
+  const prevCommunity = cache.deals?.community || {};
+  cache.deals = {
+    fetchedAt: body.fetchedAt || null,
+    savedAt: Date.now(),
+    chain,
+    // Community deals are per area; keep the few most recent areas.
+    community: Object.fromEntries(
+      [[cellKey, community], ...Object.entries(prevCommunity).filter(([k]) => k !== cellKey)].slice(0, MAX_CACHED_CELLS)
+    )
+  };
+  writeDeviceCache(cache);
+  return { fetchedAt: body.fetchedAt || null, deals: [...community, ...chain] };
+}
+
+/**
+ * Fetches chain + community deals. Returns cached deals at once when this
+ * device has them (then refreshes in the background and calls `onUpdate`
+ * if anything changed). Returns [] when the crawler is unavailable.
+ */
+export async function loadCrawledDeals({ latitude, longitude, getIdToken, onUpdate, timeoutMs = 60000 }) {
   if (!getExploreApiBase() || typeof getIdToken !== 'function') return [];
+  const cellKey = getCellKey(latitude, longitude);
+  const cached = readDeviceCache().deals;
+
+  if (cached && Array.isArray(cached.chain) && Date.now() - (cached.savedAt || 0) < DEVICE_DEALS_MAX_AGE_MS) {
+    const cachedDeals = [...(cached.community?.[cellKey] || []), ...cached.chain];
+    const signature = (list) => list.map((d) => d.id).join('|');
+    fetchDealsFromCrawler({ latitude, longitude, getIdToken, timeoutMs })
+      .then(({ fetchedAt, deals }) => {
+        const changed = fetchedAt !== cached.fetchedAt || signature(deals) !== signature(cachedDeals);
+        if (changed && typeof onUpdate === 'function') onUpdate(withStatus(deals));
+      })
+      .catch(() => {});
+    return withStatus(cachedDeals);
+  }
+
   try {
-    const { status, body } = await getFromCrawler('exploreDeals', { latitude, longitude, getIdToken, timeoutMs });
-    if (status !== 200) return [];
-    const chain = Array.isArray(body.deals) ? body.deals : [];
-    const community = Array.isArray(body.communityDeals) ? body.communityDeals : [];
-    return [...community, ...chain].map((d) => ({ ...d, status: computeDealStatus(d.expiryDate) }));
+    const { deals } = await fetchDealsFromCrawler({ latitude, longitude, getIdToken, timeoutMs });
+    return withStatus(deals);
   } catch (err) {
     console.warn('[Explore] Deals unavailable:', err?.message || err);
     return [];
