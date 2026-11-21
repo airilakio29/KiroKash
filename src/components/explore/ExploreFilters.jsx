@@ -41,7 +41,9 @@ export default function ExploreFilters({
   onUseCurrentLocation,
   isLocating = false,
   onSearchLocation,
-  isSearchingLocation = false
+  isSearchingLocation = false,
+  // Demo mode resets the location to the default preset; real users keep theirs.
+  resetIncludesLocation = true
 }) {
   const [isMobilePanelOpen, setIsMobilePanelOpen] = useState(false);
   const [locationQuery, setLocationQuery] = useState('');
@@ -54,7 +56,7 @@ export default function ExploreFilters({
     hasVoucher ||
     studyFriendly ||
     sortBy !== 'rating' ||
-    currentLocation?.id !== LOCATION_PRESETS[0].id;
+    (resetIncludesLocation && currentLocation?.id !== LOCATION_PRESETS[0].id);
 
   return (
     <div className="explore-filters-card card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
@@ -90,7 +92,7 @@ export default function ExploreFilters({
             <select
               className="form-control"
               style={{ paddingLeft: '2rem', width: '100%', minWidth: 0, height: '42px', fontSize: '0.85rem', textOverflow: 'ellipsis' }}
-              value={currentLocation?.id || 'custom'}
+              value={currentLocation ? (currentLocation.id || 'custom') : ''}
               onChange={(e) => {
                 const found = LOCATION_PRESETS.find((p) => p.id === e.target.value);
                 if (found && onLocationChange) {
@@ -99,6 +101,9 @@ export default function ExploreFilters({
               }}
               aria-label="Select search location"
             >
+              {!currentLocation && (
+                <option value="" disabled>📍 Pick a campus area</option>
+              )}
               {LOCATION_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
                   📍 {p.name}
@@ -116,7 +121,7 @@ export default function ExploreFilters({
               type="button"
               className="btn btn-secondary"
               style={{ height: '42px', padding: '0 0.85rem' }}
-              onClick={onUseCurrentLocation}
+              onClick={() => onUseCurrentLocation()}
               disabled={isLocating}
               title="Use your real device location via browser GPS"
             >

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { calculateBudgetStatus } from '../services/budgetService';
@@ -20,7 +20,33 @@ import { USE_STATIC_MAP, DEFAULT_LOCATION } from '../config/mapConfig';
 import { auth } from '../firebase';
 import { loadCrawledPlaces, loadCrawledDeals, attachDealsToPlaces } from '../services/exploreCrawlerService';
 import { searchLocation } from '../services/geocodeService';
-import { MapPin, Sparkles, CheckCircle2, RotateCcw, AlertTriangle, Coffee } from 'lucide-react';
+import { MapPin, CheckCircle2, RotateCcw, AlertTriangle, Coffee, Navigation } from 'lucide-react';
+
+const LAST_LOCATION_KEY_PREFIX = 'kk_explore_last_location_';
+
+function readLastLocation(userId) {
+  if (!userId || typeof localStorage === 'undefined') return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(`${LAST_LOCATION_KEY_PREFIX}${userId}`) || 'null');
+    if (parsed && Number.isFinite(parsed.latitude) && Number.isFinite(parsed.longitude)) return parsed;
+  } catch {
+    // ignore corrupt entries
+  }
+  return null;
+}
+
+function saveLastLocation(userId, location) {
+  if (!userId || !location || typeof localStorage === 'undefined') return;
+  try {
+    const { id, name, area, latitude, longitude, zoom } = location;
+    localStorage.setItem(
+      `${LAST_LOCATION_KEY_PREFIX}${userId}`,
+      JSON.stringify({ id, name, area, latitude, longitude, zoom })
+    );
+  } catch {
+    // storage full or disabled; not critical
+  }
+}
 
 // Lazy load Map component to preserve initial page load performance
 const ExploreMap = lazy(() => import('../components/explore/ExploreMap'));
@@ -42,9 +68,13 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
   const isDemo = Boolean(user?.isDemoUser);
   const { budgets, categories, transactions } = useFinance();
 
-  // Active Search Location
-  const [currentLocation, setCurrentLocation] = useState(DEFAULT_LOCATION);
+  // Active Search Location. Demo users start in Ipoh (the sample data is there).
+  // Real users start at their last searched location, or none until GPS/search.
+  const [currentLocation, setCurrentLocation] = useState(() =>
+    isDemo ? DEFAULT_LOCATION : readLastLocation(userId)
+  );
   const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState(null);
 
   // Async data states
   const [cafes, setCafes] = useState([]);
@@ -84,6 +114,15 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
   // places show up even while the deal crawler is still checking websites.
   useEffect(() => {
     let isMounted = true;
+    if (!currentLocation) {
+      // Nothing to load until the user picks a place or allows GPS.
+      setCafes([]);
+      setRawDeals([]);
+      setIsLoading(false);
+      setDealsLoading(false);
+      return undefined;
+    }
+    if (!isDemo) saveLastLocation(userId, currentLocation);
     const { latitude, longitude } = currentLocation;
     const getIdToken = auth?.currentUser ? () => auth.currentUser.getIdToken(false) : null;
 
@@ -158,12 +197,14 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
   };
 
   // GPS Device Geolocation
-  const handleUseCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      showToast('Geolocation is not supported on this browser.');
+  const handleUseCurrentLocation = ({ silent = false } = {}) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('Location is not available in this browser. Search for an area instead.');
+      if (!silent) showToast('Geolocation is not supported on this browser.');
       return;
     }
     setIsLocating(true);
+    setLocationError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
@@ -176,16 +217,29 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
           longitude,
           zoom: 15
         });
-        showToast('Updated location to your current GPS coordinates 📍');
+        if (!silent) showToast('Updated location to your current GPS coordinates 📍');
       },
       (err) => {
         setIsLocating(false);
         console.warn('Geolocation error', err);
-        showToast('Could not access device location. Using default location.');
+        const message = err?.code === 1
+          ? 'Location access is blocked. Allow it in your browser settings, or search for an area.'
+          : 'Could not get your location. Try again or search for an area.';
+        setLocationError(message);
+        if (!silent) showToast(message);
       },
-      { timeout: 10000, enableHighAccuracy: true }
+      { timeout: 10000, enableHighAccuracy: true, maximumAge: 5 * 60 * 1000 }
     );
   };
+
+  // First visit for a real user: ask for GPS once instead of defaulting to Ipoh.
+  const askedForGpsRef = useRef(false);
+  useEffect(() => {
+    if (isDemo || currentLocation || askedForGpsRef.current) return;
+    askedForGpsRef.current = true;
+    handleUseCurrentLocation({ silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo, currentLocation]);
 
   // Food Budget Calculation (Requirement 4 & 7.1)
   const foodCategory = useMemo(() => {
@@ -223,8 +277,8 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         hasVoucher,
         studyFriendly,
         sortBy,
-        userLat: currentLocation.latitude,
-        userLng: currentLocation.longitude
+        userLat: currentLocation?.latitude,
+        userLng: currentLocation?.longitude
       },
       vouchers
     );
@@ -238,7 +292,8 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     setHasVoucher(false);
     setStudyFriendly(false);
     setSortBy('rating');
-    setCurrentLocation(DEFAULT_LOCATION);
+    // Real users keep their chosen place; only demo mode resets to Ipoh.
+    if (isDemo) setCurrentLocation(DEFAULT_LOCATION);
   };
 
   // Toggle Save Voucher (Requirement 6.3 & 7)
@@ -309,7 +364,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
           <h2 className="explore-main-title" style={{ margin: 0 }}>
-            Explore {currentLocation?.area || 'Nearby'}
+            {currentLocation ? `Explore ${currentLocation.area || 'Nearby'}` : 'Explore'}
           </h2>
           <span
             className="explore-sample-badge"
@@ -326,7 +381,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
       </div>
 
       {/* Top Summary Cards or Loading Skeleton (never flash 0 Places / 0 Deals while loading) */}
-      {isLoading ? (
+      {!currentLocation ? null : isLoading ? (
         <div
           aria-label="Loading explore summary"
           style={{
@@ -373,8 +428,28 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         isLocating={isLocating}
         onSearchLocation={handleSearchLocation}
         isSearchingLocation={isSearchingLocation}
+        resetIncludesLocation={isDemo}
       />
 
+      {!currentLocation ? (
+        <div className="card explore-empty-state" style={{ padding: '2.5rem 1.25rem', textAlign: 'center', marginBottom: '2rem' }} role="status">
+          <Navigation size={34} color="var(--primary-light)" style={{ opacity: 0.6, marginBottom: '0.6rem' }} className={isLocating ? 'spin' : ''} />
+          <h4 style={{ margin: '0 0 0.4rem' }}>
+            {isLocating ? 'Finding your location…' : 'Where do you want to explore?'}
+          </h4>
+          <p style={{ margin: '0 auto 1rem', maxWidth: '420px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+            {isLocating
+              ? 'Allow location access in your browser to see food places and deals near you.'
+              : locationError || 'Use your location or search for any area above, like a campus, town or mall.'}
+          </p>
+          {!isLocating && (
+            <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={() => handleUseCurrentLocation()}>
+              <Navigation size={14} /> Use my location
+            </button>
+          )}
+        </div>
+      ) : (
+      <>
       {/* Main Split Area: Interactive Map on one side, Scrollable Venue List on the other */}
       <div className="explore-split-layout">
         {/* Map Column */}
@@ -518,6 +593,8 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
           subtitle: 'Current promotions from restaurant websites, linked to outlets near your search, plus deals suggested by students.'
         })}
       />
+      </>
+      )}
 
       {/* Cafe Details Modal */}
       <CafeDetailsModal

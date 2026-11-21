@@ -374,7 +374,7 @@ function AppLayout({
       case 'community': return `${SPOT_FEED_NAME} (Student Spots)`;
       case 'connect': return `KampusKash ${CONNECT_SECTION_NAME} — Friends & Profiles`;
       case 'messages': return `KampusKash ${MESSAGES_SECTION_NAME} — Real-Time Messenger`;
-      case 'explore': return 'Explore Ipoh';
+      case 'explore': return user?.isDemoUser ? 'Explore Ipoh' : 'Explore Food & Deals';
       case 'reports': return 'Reports & Analytics';
       case 'settings': return 'App Settings & Backup';
       case 'profile': return 'Student Profile & Customization';
