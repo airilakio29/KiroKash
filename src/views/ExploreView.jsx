@@ -16,6 +16,7 @@ import CafeDetailsModal from '../components/explore/CafeDetailsModal';
 import VouchersSection from '../components/explore/VouchersSection';
 import MapView from '../components/explore/MapView';
 import DealSuggestionModal from '../components/explore/DealSuggestionModal';
+import ExploreLoader, { SkeletonLine } from '../components/explore/ExploreLoader';
 import { USE_STATIC_MAP, DEFAULT_LOCATION } from '../config/mapConfig';
 import { auth } from '../firebase';
 import { loadCrawledPlaces, loadCrawledDeals, attachDealsToPlaces } from '../services/exploreCrawlerService';
@@ -395,10 +396,10 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
             <div
               key={idx}
               className="card"
-              style={{ height: '78px', opacity: 0.65, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.45rem' }}
+              style={{ height: '78px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.45rem' }}
             >
-              <div style={{ width: '55%', height: '12px', borderRadius: '6px', background: 'var(--border-light)' }} />
-              <div style={{ width: '40%', height: '20px', borderRadius: '6px', background: 'var(--border-light)' }} />
+              <SkeletonLine width="55%" height={12} />
+              <SkeletonLine width="40%" height={20} />
             </div>
           ))}
         </div>
@@ -432,20 +433,24 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
       />
 
       {!currentLocation ? (
-        <div className="card explore-empty-state" style={{ padding: '2.5rem 1.25rem', textAlign: 'center', marginBottom: '2rem' }} role="status">
-          <Navigation size={34} color="var(--primary-light)" style={{ opacity: 0.6, marginBottom: '0.6rem' }} className={isLocating ? 'spin' : ''} />
-          <h4 style={{ margin: '0 0 0.4rem' }}>
-            {isLocating ? 'Finding your location…' : 'Where do you want to explore?'}
-          </h4>
-          <p style={{ margin: '0 auto 1rem', maxWidth: '420px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-            {isLocating
-              ? 'Allow location access in your browser to see food places and deals near you.'
-              : locationError || 'Use your location or search for any area above, like a campus, town or mall.'}
-          </p>
-          {!isLocating && (
-            <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={() => handleUseCurrentLocation()}>
-              <Navigation size={14} /> Use my location
-            </button>
+        <div className="card explore-empty-state" style={{ padding: '2.5rem 1.25rem', textAlign: 'center', marginBottom: '2rem' }}>
+          {isLocating || isSearchingLocation ? (
+            <ExploreLoader
+              icon={Navigation}
+              messages={isSearchingLocation ? ['Looking up that area'] : ['Finding your location']}
+              hint={isSearchingLocation ? null : 'Allow location access in your browser to see food places and deals near you.'}
+            />
+          ) : (
+            <>
+              <Navigation size={34} color="var(--primary-light)" style={{ opacity: 0.6, marginBottom: '0.6rem' }} />
+              <h4 style={{ margin: '0 0 0.4rem' }}>Where do you want to explore?</h4>
+              <p style={{ margin: '0 auto 1rem', maxWidth: '420px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                {locationError || 'Use your location or search for any area above, like a campus, town or mall.'}
+              </p>
+              <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={() => handleUseCurrentLocation()}>
+                <Navigation size={14} /> Use my location
+              </button>
+            </>
           )}
         </div>
       ) : (
@@ -463,7 +468,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
                 </h3>
               </div>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                {filteredCafes.length} markers showing
+                {isLoading ? <><span className="explore-inline-spinner" /> Loading map pins</> : `${filteredCafes.length} markers showing`}
               </span>
             </div>
 
@@ -498,7 +503,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
                 <span>Nearby Food & Dining</span>
               </h3>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                {filteredCafes.length} results
+                {isLoading ? <span className="explore-inline-spinner" aria-label="Loading" /> : `${filteredCafes.length} results`}
               </span>
             </div>
 
@@ -506,22 +511,22 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
             <div className="cafe-list-scrollable">
               {isLoading ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '0.5rem 0' }}>
+                  <ExploreLoader
+                    key={`${currentLocation.latitude},${currentLocation.longitude}`}
+                    messages={[
+                      `Finding food places near ${currentLocation.area && currentLocation.area !== 'Nearby' ? currentLocation.area : 'you'}`,
+                      'Checking cafés, restaurants and stalls on the map',
+                      'Still working. The first search in a new area takes longer',
+                      'Almost there'
+                    ]}
+                    intervalMs={6000}
+                    hint="Areas other students have searched load in a second."
+                  />
                   {[0, 1, 2].map((idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        padding: '0.9rem',
-                        borderRadius: '12px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-card-subtle)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.5rem'
-                      }}
-                    >
-                      <div style={{ width: '65%', height: '14px', borderRadius: '6px', background: 'var(--border-light)' }} />
-                      <div style={{ width: '45%', height: '11px', borderRadius: '6px', background: 'var(--border-light)' }} />
-                      <div style={{ width: '80%', height: '11px', borderRadius: '6px', background: 'var(--border-light)' }} />
+                    <div key={idx} className="explore-skeleton-card" style={{ animationDelay: `${idx * 0.12}s` }}>
+                      <SkeletonLine width="65%" height={14} />
+                      <SkeletonLine width="45%" />
+                      <SkeletonLine width="80%" />
                     </div>
                   ))}
                 </div>

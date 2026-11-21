@@ -1321,6 +1321,171 @@ textarea,
   }
 }
 
+/* Generic rotating icon helper (used by GPS / submit buttons) */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+/* ---------- Explore loading states ---------- */
+.explore-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 1.75rem 1rem 1.25rem;
+  text-align: center;
+}
+
+.explore-loader-radar {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+}
+
+.explore-loader-radar::before,
+.explore-loader-radar::after,
+.explore-loader-radar .explore-loader-ring {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--primary-light, #A78BFA);
+  opacity: 0;
+  animation: exploreRadar 2.4s ease-out infinite;
+}
+
+.explore-loader-radar::after {
+  animation-delay: 0.8s;
+}
+
+.explore-loader-radar .explore-loader-ring {
+  animation-delay: 1.6s;
+}
+
+.explore-loader-pin {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary, #7C3AED), var(--primary-light, #A78BFA));
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.35);
+  animation: exploreBob 1.6s ease-in-out infinite;
+}
+
+.explore-loader-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  min-height: 1.3em;
+  animation: exploreTextIn 0.45s ease-out;
+}
+
+.explore-loader-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  max-width: 320px;
+}
+
+.explore-loader-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.explore-loader-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: exploreDot 1.2s ease-in-out infinite;
+}
+
+.explore-loader-dots span:nth-child(2) { animation-delay: 0.15s; }
+.explore-loader-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+.explore-loader.compact {
+  flex-direction: row;
+  padding: 0.25rem 0;
+  gap: 0.5rem;
+}
+
+.explore-loader.compact .explore-loader-text {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Small inline spinner for headers and pills */
+.explore-inline-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(168, 85, 247, 0.25);
+  border-top-color: var(--primary-light, #A855F7);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  vertical-align: -2px;
+}
+
+/* Skeleton block with a light sweep that works on light and dark themes */
+.explore-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--border-light);
+  border-radius: 6px;
+}
+
+.explore-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: exploreSweep 1.5s ease-in-out infinite;
+}
+
+.explore-skeleton-card {
+  padding: 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-card-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  animation: exploreTextIn 0.4s ease-out both;
+}
+
+@keyframes exploreRadar {
+  0% { transform: scale(0.45); opacity: 0.75; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes exploreBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes exploreDot {
+  0%, 80%, 100% { transform: scale(0.5); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes exploreSweep {
+  100% { transform: translateX(100%); }
+}
+
+@keyframes exploreTextIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .skeleton-text {
   font-size: 0.88rem;
   color: var(--text-muted);

@@ -11,6 +11,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { formatDealExpiry } from '../../services/exploreCrawlerService';
+import ExploreLoader, { SkeletonLine } from './ExploreLoader';
 
 export default function VouchersSection({
   vouchers = [],
@@ -83,9 +84,22 @@ export default function VouchersSection({
 
         {/* Empty State for Filter Tab */}
         {isLoading && vouchers.length === 0 ? (
-          <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }} role="status">
-            <Ticket size={32} color="var(--primary-light)" style={{ opacity: 0.5, marginBottom: '0.6rem' }} />
-            <p style={{ fontSize: '0.88rem' }}>Checking restaurant websites for current deals…</p>
+          <div style={{ padding: '1rem 0 0.5rem' }}>
+            <ExploreLoader
+              icon={Ticket}
+              messages={['Checking restaurant websites for current deals', 'Reading promotion pages', 'Matching deals to outlets near you']}
+              intervalMs={5000}
+            />
+            <div className="vouchers-grid" style={{ marginTop: '0.75rem' }} aria-hidden="true">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="explore-skeleton-card" style={{ animationDelay: `${idx * 0.12}s`, minHeight: '150px' }}>
+                  <SkeletonLine width="40%" height={12} />
+                  <SkeletonLine width="30%" height={22} />
+                  <SkeletonLine width="85%" height={14} />
+                  <SkeletonLine width="70%" />
+                </div>
+              ))}
+            </div>
           </div>
         ) : displayedVouchers.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>

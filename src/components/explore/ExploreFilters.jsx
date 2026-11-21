@@ -158,7 +158,7 @@ export default function ExploreFilters({
               style={{ height: '42px', padding: '0 0.85rem' }}
               disabled={isSearchingLocation || locationQuery.trim().length < 2}
             >
-              <MapPin size={14} />
+              {isSearchingLocation ? <span className="explore-inline-spinner" aria-hidden="true" /> : <MapPin size={14} />}
               <span className="hide-mobile">{isSearchingLocation ? 'Finding...' : 'Go'}</span>
             </button>
           </form>
