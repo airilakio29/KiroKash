@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
-import { ACCOUNT_TYPE_ICONS } from '../services/accountService';
+import { ACCOUNT_TYPE_ICONS, KAMPUSKASH_ACCOUNT_ID } from '../services/accountService';
 import { formatRM } from '../utils/formatCurrency';
 import {
   PlusCircle,
@@ -40,6 +40,8 @@ export default function DashboardView({
     const accountIds = new Set(accounts.map((a) => a.accountId));
     return transactions.reduce((sum, t) => {
       if (t.accountId && accountIds.has(t.accountId)) return sum;
+      // Demo wallet (Pay) money is not part of a real user's balance
+      if (t.accountId === KAMPUSKASH_ACCOUNT_ID) return sum;
       const amount = Number(t.amount || 0);
       if (t.type === 'income') return sum + amount;
       if (t.type === 'expense') return sum - amount;

@@ -106,6 +106,26 @@ export function ensureKampusKashAccount(accounts = [], migratedBalance = null) {
 }
 
 /**
+ * True if the account is the built-in KampusKash demo wallet account.
+ */
+export function isKampusKashAccount(account) {
+  return Boolean(
+    account &&
+      (account.accountId === KAMPUSKASH_ACCOUNT_ID ||
+        account.accountType === KAMPUSKASH_ACCOUNT_TYPE ||
+        account.isKampusKash === true)
+  );
+}
+
+/**
+ * Removes the built-in KampusKash demo account. Real (signed-in) users only see
+ * accounts they added themselves; the demo wallet stays available in Pay.
+ */
+export function removeKampusKashAccount(accounts = []) {
+  return Array.isArray(accounts) ? accounts.filter((a) => a && !isKampusKashAccount(a)) : [];
+}
+
+/**
  * Create a new account object with proper defaults.
  */
 export function createAccount({ accountName, institution, accountType, balance, currency = 'RM' }) {

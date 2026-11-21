@@ -10,6 +10,7 @@ import {
 import {
   calculateTotalAccountBalance,
   ensureKampusKashAccount,
+  removeKampusKashAccount,
   KAMPUSKASH_ACCOUNT_ID,
   KAMPUSKASH_ACCOUNT_TYPE
 } from '../services/accountService';
@@ -66,9 +67,20 @@ function ensureWalletTransferCategory(catList = []) {
   return list;
 }
 
+/**
+ * Demo and pitch users get the built-in KampusKash demo account in their account list.
+ * Real users only have the accounts they add themselves (any stored KampusKash entry is dropped).
+ */
+function resolveAccounts(list, uid, isDemoUser) {
+  if (!isDemoUser) return removeKampusKashAccount(list);
+  const walletBal = uid ? getUserWallet(uid)?.balance ?? null : null;
+  return ensureKampusKashAccount(list, walletBal);
+}
+
 export function FinanceProvider({ children }) {
   const { user, updateUserProfile } = useAuth();
   const userId = user?.id;
+  const isDemoUser = Boolean(user?.isDemoUser);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -106,10 +118,9 @@ export function FinanceProvider({ children }) {
     try {
       const saved = localStorage.getItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`);
       const parsed = saved ? JSON.parse(saved) : [];
-      const walletBal = userId ? getUserWallet(userId)?.balance : null;
-      return ensureKampusKashAccount(parsed, walletBal);
+      return resolveAccounts(parsed, userId, isDemoUser);
     } catch {
-      return ensureKampusKashAccount([], null);
+      return resolveAccounts([], null, isDemoUser);
     }
   });
 
@@ -160,8 +171,7 @@ export function FinanceProvider({ children }) {
       setSavingsGoals(savedSav ? JSON.parse(savedSav) : []);
 
       const savedAcc = localStorage.getItem(`${STORAGE_KEYS.ACCOUNTS}_${targetUid}`);
-      const walletBal = getUserWallet(targetUid)?.balance ?? null;
-      setAccounts(ensureKampusKashAccount(savedAcc ? JSON.parse(savedAcc) : [], walletBal));
+      setAccounts(resolveAccounts(savedAcc ? JSON.parse(savedAcc) : [], targetUid, isDemoUser));
 
       const savedTut = localStorage.getItem(`${STORAGE_KEYS.TUTORIAL}_${targetUid}`);
       const savedOnb = localStorage.getItem(`${ONBOARDING_KEY_PREFIX}${targetUid}`);
@@ -174,7 +184,7 @@ export function FinanceProvider({ children }) {
     } catch {
       // ignore storage errors
     }
-  }, [userId]);
+  }, [userId, isDemoUser]);
 
   // Reload local user finance data whenever userId changes (e.g. Pitch Mode account switching)
   useEffect(() => {
@@ -216,8 +226,8 @@ export function FinanceProvider({ children }) {
         if (data.budgets) setBudgets(data.budgets);
         if (data.savingsGoals) setSavingsGoals(data.savingsGoals);
         if (Array.isArray(data.accounts)) {
-          const walletBal = getUserWallet(userId)?.balance ?? null;
-          setAccounts(ensureKampusKashAccount(data.accounts, walletBal));
+          // This listener only runs for real (non-demo) users
+          setAccounts(removeKampusKashAccount(data.accounts));
         }
 
         // Synchronize onboarding & tutorial status
@@ -426,6 +436,8 @@ export function FinanceProvider({ children }) {
   }, [accounts, categories, transactions, budgets, savingsGoals, persistUserData]);
 
   const updateAccount = useCallback((accountId, updates) => {
+    // e.g. Pay syncing the KampusKash balance for a real user, who has no such account
+    if (!accounts.some(a => a.accountId === accountId)) return;
     const updated = accounts.map(a => {
       if (a.accountId !== accountId) return a;
       if (a.accountId === KAMPUSKASH_ACCOUNT_ID || a.accountType === KAMPUSKASH_ACCOUNT_TYPE || a.cannotDelete) {

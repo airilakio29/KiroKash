@@ -528,19 +528,28 @@ export default function ScanPaySheet() {
     return searchPublicProfiles(searchQuery, { excludeUserId: user?.id });
   }, [searchPublicProfiles, searchQuery, user?.id]);
 
-  // Selected source account object
-  const selectedSourceAccount = useMemo(() => {
-    const found = accounts.find((a) => a.accountId === selectedSourceAccountId);
-    if (found) return found;
-    return (
-      accounts.find((a) => a.accountId === KAMPUSKASH_ACCOUNT_ID || a.isKampusKash) || {
+  // Payment sources: the KampusKash demo wallet plus the user's own accounts.
+  // Real users have no KampusKash entry in `accounts`, so add the wallet here.
+  const paySourceAccounts = useMemo(() => {
+    if (accounts.some((a) => a.accountId === KAMPUSKASH_ACCOUNT_ID || a.isKampusKash)) return accounts;
+    return [
+      {
         accountId: KAMPUSKASH_ACCOUNT_ID,
         accountName: 'KampusKash',
         accountType: 'kampuskash',
-        balance: wallet?.balance ?? 100
-      }
-    );
-  }, [accounts, selectedSourceAccountId, wallet?.balance]);
+        balance: wallet?.balance ?? 0
+      },
+      ...accounts
+    ];
+  }, [accounts, wallet?.balance]);
+
+  // Selected source account object
+  const selectedSourceAccount = useMemo(
+    () =>
+      paySourceAccounts.find((a) => a.accountId === selectedSourceAccountId) ||
+      paySourceAccounts.find((a) => a.accountId === KAMPUSKASH_ACCOUNT_ID || a.isKampusKash),
+    [paySourceAccounts, selectedSourceAccountId]
+  );
 
   // Handle Split Bill 50/50 auto-calculation
   const handleSplitTotalChange = (val) => {
@@ -1171,7 +1180,7 @@ export default function ScanPaySheet() {
                         fontSize: '0.8rem'
                       }}
                     >
-                      {accounts.map((acc) => (
+                      {paySourceAccounts.map((acc) => (
                         <option key={acc.accountId} value={acc.accountId}>
                           {acc.accountName} (RM {Number(acc.balance || 0).toFixed(2)})
                         </option>
@@ -2041,7 +2050,7 @@ export default function ScanPaySheet() {
                           fontSize: '0.84rem'
                         }}
                       >
-                        {accounts.map((acc) => (
+                        {paySourceAccounts.map((acc) => (
                           <option key={acc.accountId} value={acc.accountId}>
                             {acc.accountName} — RM {Number(acc.balance || 0).toFixed(2)}
                           </option>
