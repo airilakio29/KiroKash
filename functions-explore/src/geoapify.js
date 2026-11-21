@@ -24,6 +24,9 @@ export const GEOAPIFY_CATEGORIES = [
   'commercial.convenience'
 ];
 
+const FOOD_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'ice_cream', 'food_court']);
+const FOOD_SHOPS = new Set(['bakery', 'pastry', 'confectionery', 'convenience', 'supermarket']);
+
 const OSM_TYPES = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' };
 
 /** Maps Geoapify categories to the OSM amenity/shop tag the client understands. */
@@ -77,6 +80,8 @@ export function featureToElement(feature) {
     if (typeof value === 'string' && value.trim()) tags[key] = value.trim().slice(0, 160);
   }
   if (!tags.name && !tags['name:en'] && !tags['name:ms'] && !tags.brand) return null;
+  // Same food types as the Overpass query (drops e.g. pharmacies tagged as supermarkets).
+  if (!FOOD_AMENITIES.has(tags.amenity) && !FOOD_SHOPS.has(tags.shop)) return null;
 
   return {
     type: osmType,
