@@ -20,6 +20,7 @@ import {
   handleCancelActionRequest,
   handleActionHistoryRequest
 } from './functions/src/ai/chatFunction.js';
+import { verifyFirebaseIdToken } from './lib/verifyFirebaseIdToken.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,6 +37,24 @@ app.use((req, res, next) => {
     req.url = '/api' + (req.url.startsWith('/') ? req.url : '/' + req.url);
   }
   next();
+});
+
+// The shared AI handlers only decode the ID token, so check its signature
+// here before any /api/ai request can use the Groq key.
+const FIREBASE_PROJECT_ID = process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c';
+app.use('/api/ai', async (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) {
+    return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
+  }
+  try {
+    await verifyFirebaseIdToken(token, FIREBASE_PROJECT_ID);
+    return next();
+  } catch (err) {
+    console.warn('[Auth] Rejected AI request:', err.message);
+    return res.status(401).json({ error: 'Unauthorized: Invalid or expired sign-in. Please log in again.' });
+  }
 });
 
 // Health Check API
