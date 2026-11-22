@@ -9,6 +9,7 @@ import { useSocialWallet } from '../context/SocialWalletContext';
 import { filterTransactions } from '../services/transactionService';
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
+import ReceiptSourceSheet from '../components/ReceiptSourceSheet';
 import EmptyState from '../components/EmptyState';
 import CategoryCombobox from '../components/CategoryCombobox';
 import { TransactionsSkeleton } from '../components/Skeleton';
@@ -56,10 +57,10 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
   const { showSuccess, showError } = useToast();
   const { openWalletReceiptById } = useSocialWallet();
 
-  const receiptInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
   const [isScanning, setIsScanning] = useState(false);
-  const [showScanNotice, setShowScanNotice] = useState(false);
-  const scanNoticeKey = `kk_receipt_scan_notice_${user?.id || 'guest'}`;
+  const [showReceiptSource, setShowReceiptSource] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -119,10 +120,11 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
     setSearchTerm('');
   };
 
-  const openReceiptPicker = () => {
-    if (receiptInputRef.current) {
-      receiptInputRef.current.value = '';
-      receiptInputRef.current.click();
+  const openReceiptInput = (inputRef) => {
+    setShowReceiptSource(false);
+    if (inputRef.current) {
+      inputRef.current.value = '';
+      inputRef.current.click();
     }
   };
 
@@ -132,23 +134,7 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
       showError('Sign in with your own account to scan receipts.');
       return;
     }
-    let seenNotice = false;
-    try {
-      seenNotice = localStorage.getItem(scanNoticeKey) === '1';
-    } catch {}
-    if (seenNotice) {
-      openReceiptPicker();
-    } else {
-      setShowScanNotice(true);
-    }
-  };
-
-  const handleAcceptScanNotice = () => {
-    try {
-      localStorage.setItem(scanNoticeKey, '1');
-    } catch {}
-    setShowScanNotice(false);
-    openReceiptPicker();
+    setShowReceiptSource(true);
   };
 
   const handleReceiptFile = async (e) => {
@@ -214,10 +200,19 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
 
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <input
-            ref={receiptInputRef}
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="environment"
+            onChange={handleReceiptFile}
+            style={{ display: 'none' }}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
             onChange={handleReceiptFile}
             style={{ display: 'none' }}
             aria-hidden="true"
@@ -547,15 +542,11 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
         onCancel={() => setDeleteTarget(null)}
       />
 
-      <ConfirmModal
-        isOpen={showScanNotice}
-        title="Scan a receipt"
-        message="Your receipt photo is sent to our AI provider, Groq (USA), to read the shop name, total and date. KampusKash doesn't store the photo. You can check and edit everything before saving."
-        confirmText="Take photo"
-        cancelText="Cancel"
-        isDestructive={false}
-        onConfirm={handleAcceptScanNotice}
-        onCancel={() => setShowScanNotice(false)}
+      <ReceiptSourceSheet
+        isOpen={showReceiptSource}
+        onTakePhoto={() => openReceiptInput(cameraInputRef)}
+        onChooseFromGallery={() => openReceiptInput(galleryInputRef)}
+        onClose={() => setShowReceiptSource(false)}
       />
     </div>
   );
