@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
+import { auth } from '../firebase';
+import { scanReceiptImage } from '../services/aiService';
+import { prepareReceiptImage } from '../utils/receiptImage';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -12,7 +15,8 @@ import { TransactionsSkeleton } from '../components/Skeleton';
 import {
   Search,
   PlusCircle,
-  FileText,
+  ScanLine,
+  Loader2,
   Trash2,
   Edit3,
   Repeat,
@@ -47,10 +51,15 @@ function getDateGroupLabel(dateStr) {
 }
 
 export default function TransactionsView({ onOpenAddTransaction, onEditTransaction }) {
-  const { transactions, categories, accounts, deleteTransaction, exportToPDF, isLoading } = useFinance();
+  const { transactions, categories, accounts, deleteTransaction, isLoading } = useFinance();
   const { user } = useAuth();
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
   const { openWalletReceiptById } = useSocialWallet();
+
+  const receiptInputRef = useRef(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [showScanNotice, setShowScanNotice] = useState(false);
+  const scanNoticeKey = `kk_receipt_scan_notice_${user?.id || 'guest'}`;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -110,6 +119,80 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
     setSearchTerm('');
   };
 
+  const openReceiptPicker = () => {
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = '';
+      receiptInputRef.current.click();
+    }
+  };
+
+  const handleScanReceiptClick = () => {
+    if (isScanning) return;
+    if (user?.isDemoUser || !auth?.currentUser) {
+      showError('Sign in with your own account to scan receipts.');
+      return;
+    }
+    let seenNotice = false;
+    try {
+      seenNotice = localStorage.getItem(scanNoticeKey) === '1';
+    } catch {}
+    if (seenNotice) {
+      openReceiptPicker();
+    } else {
+      setShowScanNotice(true);
+    }
+  };
+
+  const handleAcceptScanNotice = () => {
+    try {
+      localStorage.setItem(scanNoticeKey, '1');
+    } catch {}
+    setShowScanNotice(false);
+    openReceiptPicker();
+  };
+
+  const handleReceiptFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsScanning(true);
+    try {
+      const image = await prepareReceiptImage(file);
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const expenseCategories = categories.filter((c) => c.type === 'expense');
+      const receipt = await scanReceiptImage({
+        image,
+        categories: expenseCategories.map((c) => c.name),
+        today,
+        getIdToken: () => auth.currentUser.getIdToken(false),
+        userData: { user }
+      });
+
+      const matchedCategory = receipt?.category
+        ? expenseCategories.find((c) => c.name.toLowerCase() === receipt.category.toLowerCase())
+        : null;
+
+      onOpenAddTransaction({
+        type: 'expense',
+        title: receipt?.merchant || 'Receipt',
+        amount: receipt?.total ?? '',
+        date: receipt?.date || today,
+        categoryId: matchedCategory?.id || '',
+        note: 'Scanned receipt'
+      });
+
+      if (receipt?.total) {
+        showSuccess('Receipt read. Check the details, then save.');
+      } else {
+        showError("Couldn't read the total. Please type it in.");
+      }
+    } catch (err) {
+      showError(err?.message || "Couldn't read the receipt. Please try again.");
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     deleteTransaction(deleteTarget.id);
@@ -130,14 +213,33 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
         </h2>
 
         <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <input
+            ref={receiptInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleReceiptFile}
+            style={{ display: 'none' }}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
           <button
             type="button"
-            onClick={() => exportToPDF(user)}
+            onClick={handleScanReceiptClick}
+            disabled={isScanning}
+            aria-busy={isScanning}
             className="btn btn-secondary btn-sm"
             style={{ minHeight: '44px' }}
-            aria-label="Export PDF"
           >
-            <FileText size={15} /> PDF
+            {isScanning ? (
+              <>
+                <Loader2 size={15} className="spin" /> Reading…
+              </>
+            ) : (
+              <>
+                <ScanLine size={15} /> Scan Receipt
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -443,6 +545,17 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
         isDestructive={true}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmModal
+        isOpen={showScanNotice}
+        title="Scan a receipt"
+        message="Your receipt photo is sent to our AI provider, Groq (USA), to read the shop name, total and date. KampusKash doesn't store the photo. You can check and edit everything before saving."
+        confirmText="Take photo"
+        cancelText="Cancel"
+        isDestructive={false}
+        onConfirm={handleAcceptScanNotice}
+        onCancel={() => setShowScanNotice(false)}
       />
     </div>
   );

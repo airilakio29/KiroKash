@@ -20,6 +20,7 @@ import {
   handleCancelActionRequest,
   handleActionHistoryRequest
 } from './functions/src/ai/chatFunction.js';
+import { handleReceiptScanRequest } from './functions/src/ai/receiptScan.js';
 import { verifyFirebaseIdToken } from './lib/verifyFirebaseIdToken.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -97,6 +98,11 @@ app.post('/api/ai/action/execute', async (req, res) => {
 // KampusKash AI Action Cancellation Endpoint
 app.post('/api/ai/action/cancel', async (req, res) => {
   await handleCancelActionRequest(req, res);
+});
+
+// Receipt scan: reads merchant, total and date from a receipt photo
+app.post('/api/ai/receipt', async (req, res) => {
+  await handleReceiptScanRequest(req, res);
 });
 
 // KampusKash AI Action History Endpoint (Feature 7: Action History)

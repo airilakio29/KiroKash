@@ -293,7 +293,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                   <Loader2 size={16} className="spin-icon" /> Saving...
                 </>
               ) : (
-                initialData ? 'Save Changes' : 'Add Transaction'
+                initialData?.id ? 'Save Changes' : 'Add Transaction'
               )}
             </button>
           </div>

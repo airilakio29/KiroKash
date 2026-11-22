@@ -353,6 +353,16 @@ export async function fetchSavingsPlan({
 }
 
 /**
+ * Read merchant, total, date and a category guess from a receipt photo.
+ * `image` is a JPEG/PNG/WebP data URL; `categories` are expense category names.
+ * Resolves to { merchant, total, date, category } (fields may be empty/null).
+ */
+export async function scanReceiptImage({ image, categories = [], today, getIdToken, userData = {} }) {
+  const data = await postToAiEndpoint('receipt', { image, categories, today }, getIdToken, userData);
+  return data.receipt;
+}
+
+/**
  * Execute an Approved AI Action (Feature 6: Action Execution Backend)
  */
 export async function executeAIAction(arg1, arg2, arg3) {
