@@ -9,12 +9,9 @@ import {
   Check,
   Send,
   Split,
-  ShieldCheck,
   Lock,
   Flag,
   Ban,
-  Bookmark,
-  Compass,
   Users,
   MapPin,
   GraduationCap,
@@ -22,8 +19,7 @@ import {
   Award,
   Store,
   CheckCircle2,
-  MessageSquare,
-  Globe
+  MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocialWallet, getStoredPitchSpots } from '../../context/SocialWalletContext';
@@ -44,6 +40,8 @@ import { getAvatarSvg } from '../Avatars';
 import UserAvatar from '../UserAvatar';
 import ConfirmModal from '../ConfirmModal';
 import { SPOT_CATEGORIES, PROFILE_ACHIEVEMENTS } from '../../config/appConstants';
+import '../../styles/community.css';
+import '../../styles/connect.css';
 
 export default function PublicProfileModal() {
   const { user } = useAuth();
@@ -308,69 +306,17 @@ export default function PublicProfileModal() {
       onClick={() => setSelectedPublicProfileId(null)}
     >
       <div
-        className="community-modal-content public-profile-modal card"
+        className="community-modal-box community-modal-content public-profile-modal card"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={`${profile.displayName} public profile`}
       >
-        {/* Header Banner */}
-        <div
-          className="community-modal-header"
-          style={{
-            background:
-              'linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(6, 182, 212, 0.14) 60%, rgba(16, 185, 129, 0.1) 100%)',
-            padding: '16px 20px',
-            borderBottom: '1px solid var(--border-color)'
-          }}
-        >
-          <div
-            className="spot-detail-header-badges"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
-          >
-            <span className="modal-badge">
-              <Users size={13} />
-              KampusKash Connect Profile
-            </span>
-            {relStatus.status === 'friends' && (
-              <span
-                className="modal-badge"
-                style={{
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  color: 'var(--success)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)'
-                }}
-              >
-                <UserCheck size={12} />
-                Friends
-              </span>
-            )}
-            {!presence.onlineHidden && (
-              <span
-                className="modal-badge"
-                style={{
-                  background: isOnline ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 255, 255, 0.06)',
-                  color: isOnline ? 'var(--success)' : 'var(--text-muted)'
-                }}
-              >
-                ● {isOnline ? 'Online' : 'Offline'}
-              </span>
-            )}
-            {profile.privacySettings?.profileVisibility === 'friends' ? (
-              <span className="modal-badge">
-                <Lock size={12} />
-                Friends-Only
-              </span>
-            ) : (
-              <span className="modal-badge">
-                <Globe size={12} />
-                Public
-              </span>
-            )}
-          </div>
+        {/* Standalone Top-Right Close Button */}
+        <div className="public-profile-top-close-row">
           <button
             type="button"
-            className="community-modal-close"
+            className="public-profile-close-btn"
             onClick={() => setSelectedPublicProfileId(null)}
             aria-label="Close profile"
           >
@@ -378,331 +324,352 @@ export default function PublicProfileModal() {
           </button>
         </div>
 
-        {/* Profile Identity Card */}
+        {/* Instagram-Style Profile Header */}
         <div className="public-profile-hero">
-          <div className="public-profile-top">
-            <div className="public-profile-avatar-lg" style={{ position: 'relative' }}>
-              {profile.avatarId?.startsWith('preset-') ||
-              profile.avatarId?.startsWith('data:') ||
-              profile.avatarId?.startsWith('http') ? (
-                <UserAvatar avatar={profile.avatarId} name={profile.displayName} size={68} />
-              ) : (
-                getAvatarSvg(profile.avatarId || 'cat')
-              )}
-              {!presence.onlineHidden && (
-                <span
-                  className={`kk-connect-online-dot ${isOnline ? 'online' : 'offline'}`}
-                  title={isOnline ? 'Online now' : 'Offline'}
-                />
-              )}
-            </div>
-
-            <div className="public-profile-identity">
-              <h2 className="public-profile-name">{profile.displayName}</h2>
-              <div className="public-profile-handle">@{profile.handle}</div>
-              <div className="public-profile-uni">
-                <MapPin size={13} />
-                <span>{profile.university || 'Malaysia Campus'}</span>
-              </div>
-              {!profile.isRestrictedView && !profile.isBlockedView && profile.course && (
-                <div className="public-profile-uni" style={{ marginTop: '0.15rem' }}>
-                  <GraduationCap size={13} />
-                  <span>{profile.course}</span>
+          <div className="public-profile-ig-layout">
+            {/* Left Column: Avatar */}
+            <div className="public-profile-avatar-col">
+              <div className="public-profile-avatar-lg">
+                <div className="public-profile-avatar-inner">
+                  {profile.avatarId?.startsWith('preset-') ||
+                  profile.avatarId?.startsWith('data:') ||
+                  profile.avatarId?.startsWith('http') ? (
+                    <UserAvatar
+                      avatar={profile.avatarId}
+                      name={profile.displayName}
+                      size={124}
+                      showBorder={false}
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  ) : (
+                    getAvatarSvg(profile.avatarId || 'cat')
+                  )}
                 </div>
-              )}
-              <div className="public-profile-uni" style={{ marginTop: '0.15rem', opacity: 0.8 }}>
-                <Calendar size={12} />
-                <span>{joinedLabel}</span>
+                {!presence.onlineHidden && (
+                  <span
+                    className={`kk-connect-online-dot ${isOnline ? 'online' : 'offline'}`}
+                    title={isOnline ? 'Online now' : 'Offline'}
+                  />
+                )}
               </div>
             </div>
-          </div>
 
-          {!profile.isRestrictedView && !profile.isBlockedView && profile.bio && (
-            <p className="public-profile-bio">&ldquo;{profile.bio}&rdquo;</p>
-          )}
+            {/* Right Column: Name, Stats (Friends, Spots, Followers, Following), Bio & Actions */}
+            <div className="public-profile-main-col">
+              <div className="public-profile-title-row">
+                <h2 className="public-profile-name">{profile.displayName}</h2>
+                <span className="public-profile-handle">@{profile.handle}</span>
+              </div>
 
-          {/* Achievements Row */}
-          {!profile.isRestrictedView && !profile.isBlockedView && resolvedAchievements.length > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '0.4rem',
-                marginTop: '0.5rem',
-                marginBottom: '0.5rem'
-              }}
-            >
-              {resolvedAchievements.map((ach) => (
-                <span
-                  key={ach.id}
-                  className="kk-student-tag mutual"
-                  title={ach.description}
-                >
-                  <Award size={12} />
-                  <span>{ach.label}</span>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Mutual Friends Indicator */}
-          {!isOwnProfile && !profile.isBlockedView && mutualFriends.length > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.5rem 0.8rem',
-                borderRadius: '12px',
-                background: 'rgba(139, 92, 246, 0.1)',
-                border: '1px solid rgba(139, 92, 246, 0.28)',
-                fontSize: '0.78rem',
-                color: 'var(--text-primary)',
-                marginTop: '0.35rem',
-                marginBottom: '0.35rem'
-              }}
-            >
-              <Users size={14} color="var(--accent-primary)" />
-              <span>
-                <strong>
-                  {mutualFriends.length} mutual friend{mutualFriends.length === 1 ? '' : 's'}:
-                </strong>{' '}
-                {mutualFriends
-                  .slice(0, 3)
-                  .map((m) => `@${m.handle}`)
-                  .join(', ')}
-                {mutualFriends.length > 3 ? ` +${mutualFriends.length - 3} more` : ''}
-              </span>
-            </div>
-          )}
-
-          {/* Stats Row */}
-          <div
-            className="public-profile-stats-row"
-            style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
-          >
-            <button
-              type="button"
-              className={`profile-stat-box ${activeTab === 'friends' ? 'active' : ''}`}
-              onClick={() => setActiveTab('friends')}
-            >
-              <strong>{profile.friendsCount || profileFriends.length || 0}</strong>
-              <span>Friends</span>
-            </button>
-            <button
-              type="button"
-              className={`profile-stat-box ${activeTab === 'posts' ? 'active' : ''}`}
-              onClick={() => setActiveTab('posts')}
-            >
-              <strong>{userPosts.length}</strong>
-              <span>Spots</span>
-            </button>
-            <button
-              type="button"
-              className={`profile-stat-box ${activeTab === 'followers' ? 'active' : ''}`}
-              onClick={() => setActiveTab('followers')}
-            >
-              <strong>{followersList.length}</strong>
-              <span>Followers</span>
-            </button>
-            <button
-              type="button"
-              className={`profile-stat-box ${activeTab === 'following' ? 'active' : ''}`}
-              onClick={() => setActiveTab('following')}
-            >
-              <strong>{followingList.length}</strong>
-              <span>Following</span>
-            </button>
-          </div>
-
-          {actionStatus && <div className="profile-action-feedback">{actionStatus}</div>}
-
-          {/* Relationship & Action Buttons for Other Users */}
-          {!isOwnProfile && (
-            <div className="public-profile-actions-bar" style={{ flexWrap: 'wrap', gap: '8px' }}>
-              {relStatus.status === 'none' && (
+              {/* IG-Style Inline Stats Row (No Grey Boxes) */}
+              <div className="public-profile-stats-row">
                 <button
                   type="button"
-                  className="kk-btn kk-btn-primary"
-                  onClick={() => handleFriendAction('send')}
-                  disabled={isBusy || isBlocked || !relStatus.canSendRequest}
-                  title={
-                    !relStatus.canSendRequest
-                      ? 'This user restricts incoming friend requests'
-                      : 'Send Friend Request'
-                  }
+                  className={`profile-stat-inline ${activeTab === 'friends' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('friends')}
                 >
-                  <UserPlus size={15} />
-                  <span>
-                    {isBusy
-                      ? 'Sending...'
-                      : relStatus.canSendRequest
-                      ? 'Add Friend'
-                      : 'Requests Restricted'}
-                  </span>
+                  <strong>{profile.friendsCount || profileFriends.length || 0}</strong>
+                  <span>friends</span>
                 </button>
-              )}
-
-              {relStatus.status === 'outgoing_pending' && (
-                <>
-                  <span className="kk-btn kk-btn-sent">
-                    <Clock size={14} />
-                    <span>Request Sent</span>
-                  </span>
+                <button
+                  type="button"
+                  className={`profile-stat-inline ${activeTab === 'posts' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('posts')}
+                >
+                  <strong>{userPosts.length}</strong>
+                  <span>spots</span>
+                </button>
+                <button
+                  type="button"
+                  className={`profile-stat-inline ${activeTab === 'followers' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('followers')}
+                >
+                  <strong>{followersList.length}</strong>
+                  <span>followers</span>
+                </button>
+                <button
+                  type="button"
+                  className={`profile-stat-inline ${activeTab === 'following' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('following')}
+                >
+                  <strong>{followingList.length}</strong>
+                  <span>following</span>
+                </button>
+                {isOwnProfile && (
                   <button
                     type="button"
-                    className="kk-btn kk-btn-ghost"
-                    disabled={isBusy}
-                    onClick={() => handleFriendAction('cancel')}
+                    className={`profile-stat-inline ${activeTab === 'saved' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('saved')}
                   >
-                    <X size={14} />
-                    <span>Cancel Request</span>
+                    <strong>{ownerSavedSpots.length}</strong>
+                    <span>saved</span>
                   </button>
-                </>
-              )}
+                )}
+              </div>
 
-              {relStatus.status === 'incoming_pending' && (
-                <>
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-accept"
-                    disabled={isBusy}
-                    onClick={() => handleFriendAction('accept')}
-                  >
-                    <Check size={15} />
-                    <span>Accept Request</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-ghost"
-                    disabled={isBusy}
-                    onClick={() => handleFriendAction('reject')}
-                  >
-                    <X size={14} />
-                    <span>Decline</span>
-                  </button>
-                </>
-              )}
-
-              {relStatus.status === 'friends' && (
-                <>
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-primary"
-                    onClick={() => {
-                      setSelectedPublicProfileId(null);
-                      if (openChatWithFriend) openChatWithFriend(profile.id);
-                    }}
-                    title="Open Real-Time Chat"
-                  >
-                    <MessageSquare size={15} />
-                    <span>Message</span>
-                  </button>
-                  <span className="kk-btn kk-btn-friends">
-                    <UserCheck size={15} />
-                    <span>Friends</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-danger-ghost"
-                    disabled={isBusy}
-                    onClick={() => setConfirmAction('remove')}
-                    title="Remove Friend"
-                  >
-                    <UserMinus size={14} />
-                    <span>Remove Friend</span>
-                  </button>
-                </>
-              )}
-
-              {/* Secondary Follow Button for Spot Jimat Feed */}
-              <button
-                type="button"
-                className="kk-btn kk-btn-ghost"
-                onClick={handleFollowToggle}
-                disabled={isBlocked}
-              >
-                {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
-                <span>{following ? 'Following' : 'Follow'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="kk-btn kk-btn-ghost"
-                onClick={() => startSendMoneyToUser(profile, { mode: 'send' })}
-                disabled={isBlocked}
-                title="Send demo credit via KampusKash Wallet"
-              >
-                <Send size={14} />
-                <span>Send Demo RM</span>
-              </button>
-
-              <button
-                type="button"
-                className="kk-btn kk-btn-ghost"
-                onClick={() => startSendMoneyToUser(profile, { mode: 'split' })}
-                disabled={isBlocked}
-                title="Request half of a bill from this friend"
-              >
-                <Split size={14} />
-                <span>Split Bill</span>
-              </button>
-
-              <button
-                type="button"
-                className="spot-owner-icon-btn"
-                onClick={() => setShowReportBox((prev) => !prev)}
-                title="Report user"
-                aria-label="Report user"
-              >
-                <Flag size={15} />
-              </button>
-
-              <button
-                type="button"
-                className="spot-owner-icon-btn danger"
-                onClick={handleBlockToggle}
-                title={blockedUserIds.includes(profile.id) ? 'Unblock user' : 'Block user'}
-                aria-label={blockedUserIds.includes(profile.id) ? 'Unblock user' : 'Block user'}
-              >
-                <Ban size={15} />
-              </button>
-            </div>
-          )}
-
-          {showReportBox && (
-            <div className="community-report-panel">
-              {reportDone ? (
-                <div className="report-success-msg">
-                  <CheckCircle2 size={16} />
-                  <span>Report submitted. Thank you for keeping KampusKash safe.</span>
+              {/* Bio & University Info Block */}
+              <div className="public-profile-bio-block">
+                <div className="public-profile-uni">
+                  <MapPin size={13} />
+                  <span>{profile.university || 'Malaysia Campus'}</span>
                 </div>
-              ) : (
-                <form onSubmit={handleReportSubmit} className="report-form-inline">
-                  <label>Report @{profile.handle}</label>
-                  <div className="report-controls">
-                    <select
-                      value={reportReason}
-                      onChange={(e) => setReportReason(e.target.value)}
-                    >
-                      <option value="Spam or fake student account">
-                        Spam or fake student account
-                      </option>
-                      <option value="Harassment or abusive comments">
-                        Harassment or abusive comments
-                      </option>
-                      <option value="Scam or misleading payment request">
-                        Scam or misleading payment request
-                      </option>
-                    </select>
-                    <button type="submit" className="kk-btn kk-btn-primary">
-                      Submit
-                    </button>
+                {!profile.isRestrictedView && !profile.isBlockedView && profile.course && (
+                  <div className="public-profile-uni">
+                    <GraduationCap size={13} />
+                    <span>{profile.course}</span>
                   </div>
-                </form>
+                )}
+                <div className="public-profile-uni" style={{ opacity: 0.85 }}>
+                  <Calendar size={12} />
+                  <span>{joinedLabel}</span>
+                </div>
+
+                {!profile.isRestrictedView && !profile.isBlockedView && profile.bio && (
+                  <p className="public-profile-bio">&ldquo;{profile.bio}&rdquo;</p>
+                )}
+              </div>
+
+              {/* Achievements Row */}
+              {!profile.isRestrictedView && !profile.isBlockedView && resolvedAchievements.length > 0 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '0.4rem'
+                  }}
+                >
+                  {resolvedAchievements.map((ach) => (
+                    <span
+                      key={ach.id}
+                      className="kk-student-tag mutual"
+                      title={ach.description}
+                    >
+                      <Award size={12} />
+                      <span>{ach.label}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Mutual Friends Indicator */}
+              {!isOwnProfile && !profile.isBlockedView && mutualFriends.length > 0 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    padding: '0.45rem 0.75rem',
+                    borderRadius: '10px',
+                    background: 'var(--bg-card-subtle)',
+                    border: '1px solid var(--border-light)',
+                    fontSize: '0.78rem',
+                    color: 'var(--text-primary)'
+                  }}
+                >
+                  <Users size={14} color="var(--accent-primary)" />
+                  <span>
+                    <strong>
+                      {mutualFriends.length} mutual friend{mutualFriends.length === 1 ? '' : 's'}:
+                    </strong>{' '}
+                    {mutualFriends
+                      .slice(0, 3)
+                      .map((m) => `@${m.handle}`)
+                      .join(', ')}
+                    {mutualFriends.length > 3 ? ` +${mutualFriends.length - 3} more` : ''}
+                  </span>
+                </div>
+              )}
+
+              {actionStatus && <div className="profile-action-feedback">{actionStatus}</div>}
+
+              {/* Relationship & Action Buttons for Other Users */}
+              {!isOwnProfile && (
+                <div className="public-profile-actions-bar">
+                  {relStatus.status === 'none' && (
+                    <button
+                      type="button"
+                      className="kk-btn kk-btn-primary"
+                      onClick={() => handleFriendAction('send')}
+                      disabled={isBusy || isBlocked || !relStatus.canSendRequest}
+                      title={
+                        !relStatus.canSendRequest
+                          ? 'This user restricts incoming friend requests'
+                          : 'Send Friend Request'
+                      }
+                    >
+                      <UserPlus size={15} />
+                      <span>
+                        {isBusy
+                          ? 'Sending...'
+                          : relStatus.canSendRequest
+                          ? 'Add Friend'
+                          : 'Requests Restricted'}
+                      </span>
+                    </button>
+                  )}
+
+                  {relStatus.status === 'outgoing_pending' && (
+                    <>
+                      <span className="kk-btn kk-btn-sent">
+                        <Clock size={14} />
+                        <span>Request Sent</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-ghost"
+                        disabled={isBusy}
+                        onClick={() => handleFriendAction('cancel')}
+                      >
+                        <X size={14} />
+                        <span>Cancel Request</span>
+                      </button>
+                    </>
+                  )}
+
+                  {relStatus.status === 'incoming_pending' && (
+                    <>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-accept"
+                        disabled={isBusy}
+                        onClick={() => handleFriendAction('accept')}
+                      >
+                        <Check size={15} />
+                        <span>Accept Request</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-ghost"
+                        disabled={isBusy}
+                        onClick={() => handleFriendAction('reject')}
+                      >
+                        <X size={14} />
+                        <span>Decline</span>
+                      </button>
+                    </>
+                  )}
+
+                  {relStatus.status === 'friends' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-primary"
+                        onClick={() => {
+                          setSelectedPublicProfileId(null);
+                          if (openChatWithFriend) openChatWithFriend(profile.id);
+                        }}
+                        title="Open Real-Time Chat"
+                      >
+                        <MessageSquare size={15} />
+                        <span>Message</span>
+                      </button>
+                      <span className="kk-btn kk-btn-friends">
+                        <UserCheck size={15} />
+                        <span>Friends</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-danger-ghost"
+                        disabled={isBusy}
+                        onClick={() => setConfirmAction('remove')}
+                        title="Remove Friend"
+                      >
+                        <UserMinus size={14} />
+                        <span>Remove Friend</span>
+                      </button>
+                    </>
+                  ) : (
+                    /* Secondary Follow Button only for non-friends (Friends auto-follow) */
+                    <button
+                      type="button"
+                      className="kk-btn kk-btn-ghost"
+                      onClick={handleFollowToggle}
+                      disabled={isBlocked}
+                    >
+                      {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
+                      <span>{following ? 'Following' : 'Follow'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="kk-btn kk-btn-ghost"
+                    onClick={() => startSendMoneyToUser(profile, { mode: 'send' })}
+                    disabled={isBlocked}
+                    title="Send demo credit via KampusKash Wallet"
+                  >
+                    <Send size={14} />
+                    <span>Send Demo RM</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="kk-btn kk-btn-ghost"
+                    onClick={() => startSendMoneyToUser(profile, { mode: 'split' })}
+                    disabled={isBlocked}
+                    title="Request half of a bill from this friend"
+                  >
+                    <Split size={14} />
+                    <span>Split Bill</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="spot-owner-icon-btn"
+                    onClick={() => setShowReportBox((prev) => !prev)}
+                    title="Report user"
+                    aria-label="Report user"
+                  >
+                    <Flag size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="spot-owner-icon-btn danger"
+                    onClick={handleBlockToggle}
+                    title={blockedUserIds.includes(profile.id) ? 'Unblock user' : 'Block user'}
+                    aria-label={blockedUserIds.includes(profile.id) ? 'Unblock user' : 'Block user'}
+                  >
+                    <Ban size={15} />
+                  </button>
+                </div>
+              )}
+
+              {showReportBox && (
+                <div className="community-report-panel">
+                  {reportDone ? (
+                    <div className="report-success-msg">
+                      <CheckCircle2 size={16} />
+                      <span>Report submitted. Thank you for keeping KampusKash safe.</span>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleReportSubmit} className="report-form-inline">
+                      <label>Report @{profile.handle}</label>
+                      <div className="report-controls">
+                        <select
+                          value={reportReason}
+                          onChange={(e) => setReportReason(e.target.value)}
+                        >
+                          <option value="Spam or fake student account">
+                            Spam or fake student account
+                          </option>
+                          <option value="Harassment or abusive comments">
+                            Harassment or abusive comments
+                          </option>
+                          <option value="Scam or misleading payment request">
+                            Scam or misleading payment request
+                          </option>
+                        </select>
+                        <button type="submit" className="kk-btn kk-btn-primary">
+                          Submit
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
               )}
             </div>
-          )}
+          </div>
         </div>
 
         {/* Restricted or Blocked Notice */}
@@ -745,61 +712,7 @@ export default function PublicProfileModal() {
             </div>
           </div>
         ) : (
-          <>
-            {/* Profile Tabs */}
-            <div className="public-profile-tabs">
-              <button
-                type="button"
-                className={`public-profile-tab ${activeTab === 'posts' ? 'active' : ''}`}
-                onClick={() => setActiveTab('posts')}
-              >
-                <Compass size={15} />
-                <span>Spots ({userPosts.length})</span>
-              </button>
-
-              <button
-                type="button"
-                className={`public-profile-tab ${activeTab === 'friends' ? 'active' : ''}`}
-                onClick={() => setActiveTab('friends')}
-              >
-                <Users size={15} />
-                <span>Friends ({profileFriends.length})</span>
-              </button>
-
-              {/* Saved Tab is strictly visible ONLY to the owner */}
-              {isOwnProfile && (
-                <button
-                  type="button"
-                  className={`public-profile-tab ${activeTab === 'saved' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('saved')}
-                >
-                  <Bookmark size={15} />
-                  <span>Saved ({ownerSavedSpots.length})</span>
-                  <Lock size={12} title="Only visible to you" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                className={`public-profile-tab ${activeTab === 'followers' ? 'active' : ''}`}
-                onClick={() => setActiveTab('followers')}
-              >
-                <Users size={15} />
-                <span>Followers ({followersList.length})</span>
-              </button>
-
-              <button
-                type="button"
-                className={`public-profile-tab ${activeTab === 'following' ? 'active' : ''}`}
-                onClick={() => setActiveTab('following')}
-              >
-                <Users size={15} />
-                <span>Following ({followingList.length})</span>
-              </button>
-            </div>
-
-            {/* Tab Content */}
-            <div className="public-profile-tab-body">
+          <div className="public-profile-tab-body">
               {activeTab === 'posts' &&
                 (userPosts.length === 0 ? (
                   <div className="replies-empty">
@@ -955,17 +868,7 @@ export default function PublicProfileModal() {
                   </div>
                 ))}
             </div>
-          </>
         )}
-
-        {/* Financial Privacy Guarantee Footer */}
-        <div className="public-profile-privacy-footer">
-          <ShieldCheck size={15} />
-          <span>
-            <strong>Financial Privacy Guarantee:</strong> Balances, budgets, tracker transactions,
-            and wallet history are strictly private and never appear on public profiles.
-          </span>
-        </div>
       </div>
 
       {/* Confirmation Dialog for Remove Friend / Block User */}

@@ -415,7 +415,9 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     const rel = getFriendshipStatus
       ? getFriendshipStatus(person.id)
       : { status: 'none', canSendRequest: true };
-    const isBusy = busyTargetId === person.id || busyTargetId === rel.requestId;
+    const isBusy = Boolean(
+      busyTargetId && (busyTargetId === person.id || (rel.requestId && busyTargetId === rel.requestId))
+    );
 
     if (rel.status === 'friends') {
       return (
@@ -1192,7 +1194,9 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                     const rel = getFriendshipStatus
                       ? getFriendshipStatus(sug.id)
                       : { status: 'none', canSendRequest: true };
-                    const isBusy = busyTargetId === sug.id || busyTargetId === rel.requestId;
+                    const isBusy = Boolean(
+                      busyTargetId && (busyTargetId === sug.id || (rel.requestId && busyTargetId === rel.requestId))
+                    );
 
                     return (
                       <div
@@ -1722,7 +1726,9 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                       university: req.senderUniversity || 'Malaysia Campus'
                     };
                     const mutuals = getMutualFriends ? getMutualFriends(sender.id) : [];
-                    const isBusy = busyTargetId === req.id || busyTargetId === sender.id;
+                    const isBusy = Boolean(
+                      busyTargetId && (busyTargetId === req.id || busyTargetId === sender.id)
+                    );
 
                     return (
                       <article key={req.id} className="kk-student-card incoming-highlight">
@@ -1847,7 +1853,9 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                       avatarId: req.receiverAvatar || 'cat',
                       university: req.receiverUniversity || 'Malaysia Campus'
                     };
-                    const isBusy = busyTargetId === req.id || busyTargetId === receiver.id;
+                    const isBusy = Boolean(
+                      busyTargetId && (busyTargetId === req.id || busyTargetId === receiver.id)
+                    );
 
                     return (
                       <article key={req.id} className="kk-student-card">

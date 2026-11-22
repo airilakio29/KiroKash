@@ -396,6 +396,7 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         const unsubFriendships = subscribeToUserFriendships(userId, (liveFriends) => {
             if (Array.isArray(liveFriends)) {
                 setFriendsList(liveFriends);
+                setFollowingIds(getFollowingIds(userId));
                 setPublicProfile(getPublicProfile(userId));
                 setFriendSuggestions(getFriendSuggestions(userId, { limit: 12 }));
                 setSocialGraphVersion((v) => v + 1);

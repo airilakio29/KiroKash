@@ -69,16 +69,23 @@
 
   /* Connect / Messenger / Demo Wallet semantic aliases */
   --gradient-primary: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+  --accent-gradient: var(--gradient-primary);
   --bg-primary: var(--bg-card);
   --bg-secondary: var(--bg-card-subtle);
+  --bg-card-hover: var(--bg-card-subtle);
   --bg-input: var(--input-bg);
   --border-primary: var(--border-light);
+  --border-color: var(--border-light);
+  --border-highlight: var(--border-focus);
   --text-primary: var(--text-main);
   --text-secondary: var(--text-muted);
   --accent-primary: var(--primary);
   --accent-secondary: var(--primary-light);
   --accent-green: var(--income);
   --accent-red: var(--expense);
+  --success: var(--income);
+  --danger: var(--expense);
+  --shadow-md: var(--shadow-card);
   --accent-glow: color-mix(in srgb, var(--primary) 14%, transparent);
   --gold-sparkle: var(--warning);
 

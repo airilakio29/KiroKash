@@ -282,10 +282,11 @@
 }
 
 .kk-connect-tab-btn.active {
-  background: var(--accent-gradient);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.3);
+  background: var(--gradient-primary, var(--primary));
+  background-color: var(--primary);
+  color: var(--text-on-primary, #ffffff);
+  border-color: var(--primary);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 32%, transparent);
 }
 
 .kk-connect-tab-badge {
@@ -648,15 +649,17 @@
 }
 
 .kk-btn-primary {
-  background: var(--accent-gradient);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 3px 10px rgba(139, 92, 246, 0.25);
+  background: var(--gradient-primary, var(--primary));
+  background-color: var(--primary);
+  color: var(--text-on-primary, #ffffff);
+  border-color: var(--primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 34%, transparent);
 }
 
 .kk-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow: 0 5px 14px rgba(139, 92, 246, 0.35);
+  background: var(--primary-hover);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 44%, transparent);
 }
 
 .kk-btn-sent {
@@ -670,10 +673,10 @@
 }
 
 .kk-btn-accept {
-  background: var(--success);
-  color: #ffffff;
-  border-color: rgba(16, 185, 129, 0.5);
-  box-shadow: 0 3px 10px rgba(16, 185, 129, 0.24);
+  background: var(--income, var(--success));
+  color: var(--text-on-income, #ffffff);
+  border-color: var(--income, rgba(16, 185, 129, 0.5));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--income) 28%, transparent);
 }
 
 .kk-btn-accept:hover:not(:disabled) {
@@ -890,4 +893,418 @@
     padding: 8px 10px;
   }
 }
+
+/* -------------------------------------------------------------------------
+   10. Instagram-Style Public Student Profile Modal
+   ------------------------------------------------------------------------- */
+.community-modal-content.public-profile-modal {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 22px;
+  width: 100%;
+  max-width: 780px;
+  min-height: 520px;
+  max-height: 88vh;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: var(--shadow-modal);
+}
+
+.public-profile-top-close-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 16px 20px 0;
+}
+
+.public-profile-close-btn,
+.community-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.public-profile-close-btn:hover,
+.community-modal-close:hover {
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+}
+
+.public-profile-hero {
+  padding: 6px 36px 28px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.public-profile-ig-layout {
+  display: grid;
+  grid-template-columns: 164px 1fr;
+  gap: 32px;
+  align-items: center;
+}
+
+.public-profile-avatar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.public-profile-avatar-lg {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: var(--bg-card-subtle);
+  border: 3px solid var(--primary);
+  overflow: visible;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.public-profile-avatar-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.public-profile-avatar-lg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.public-profile-avatar-lg .kk-connect-online-dot {
+  width: 16px;
+  height: 16px;
+  bottom: 5px;
+  right: 5px;
+  border-width: 3px;
+}
+
+.public-profile-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+.public-profile-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.public-profile-name {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.public-profile-handle {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* IG-style horizontal stats row on the right side — no grey boxes */
+.public-profile-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin: 2px 0;
+}
+
+.profile-stat-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.94rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-stat-inline strong {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.profile-stat-inline span {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.profile-stat-inline:hover strong,
+.profile-stat-inline:hover span,
+.profile-stat-inline.active strong,
+.profile-stat-inline.active span {
+  color: var(--primary);
+}
+
+.profile-stat-inline.active {
+  border-bottom-color: var(--primary);
+}
+
+.public-profile-bio-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.public-profile-uni {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.public-profile-bio {
+  margin: 6px 0 0;
+  font-size: 0.91rem;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.public-profile-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.public-profile-actions-bar .kk-btn {
+  padding: 8px 15px;
+  font-size: 0.8rem;
+  border-radius: 11px;
+}
+
+.spot-owner-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.spot-owner-icon-btn:hover {
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+}
+
+.spot-owner-icon-btn.danger:hover {
+  background: var(--expense-bg);
+  color: var(--expense);
+}
+
+.profile-action-feedback {
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--income-bg);
+  color: var(--income);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.public-profile-tab-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 36px 28px;
+  min-height: 200px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.public-profile-tab-body .replies-empty {
+  flex: 1;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.profile-spots-mini-list,
+.profile-people-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-spot-mini-card,
+.profile-person-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.profile-spot-mini-card h4 {
+  margin: 3px 0 2px;
+  font-size: 0.92rem;
+  color: var(--text-main);
+}
+
+.profile-spot-meta,
+.person-handle {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-person-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  padding: 0;
+}
+
+.profile-private-saved-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-subtle);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.community-report-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.report-form-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-form-inline label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.report-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.report-controls select {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.8rem;
+}
+
+.report-success-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--income);
+}
+
+@media (max-width: 640px) {
+  .community-modal-content.public-profile-modal {
+    min-height: 440px;
+  }
+
+  .public-profile-hero {
+    padding: 4px 18px 18px;
+  }
+
+  .public-profile-ig-layout {
+    grid-template-columns: auto 1fr;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .public-profile-avatar-lg {
+    width: 78px;
+    height: 78px;
+  }
+
+  .public-profile-name {
+    font-size: 1.25rem;
+  }
+
+  .public-profile-stats-row {
+    gap: 14px;
+  }
+
+  .public-profile-tab-body {
+    padding: 16px 18px 20px;
+  }
+}
+
 

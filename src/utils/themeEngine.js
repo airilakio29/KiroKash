@@ -465,16 +465,23 @@ export function buildThemeTokens(spec, customColors = null) {
 
     /* Connect / Messenger / Demo Wallet semantic aliases */
     '--gradient-primary': `linear-gradient(135deg, ${s.primary} 0%, ${primaryHover} 100%)`,
+    '--accent-gradient': `linear-gradient(135deg, ${s.primary} 0%, ${primaryHover} 100%)`,
     '--bg-primary': s.card,
     '--bg-secondary': s.cardSubtle,
+    '--bg-card-hover': s.cardSubtle,
     '--bg-input': s.cardSubtle,
     '--border-primary': s.border,
+    '--border-color': s.border,
+    '--border-highlight': s.primary,
     '--text-primary': s.textMain,
     '--text-secondary': s.textMuted,
     '--accent-primary': s.primary,
     '--accent-secondary': s.primaryLight,
     '--accent-green': s.income,
     '--accent-red': s.expense,
+    '--success': s.income,
+    '--danger': s.expense,
+    '--shadow-md': `0 4px 14px -2px rgba(${shadowRgb}, ${shadowA[1]}), 0 1px 3px rgba(${shadowRgb}, ${shadowA[0]})`,
     '--accent-glow': `color-mix(in srgb, ${s.primary} ${s.isDark ? 20 : 14}%, transparent)`,
     '--gold-sparkle': s.warning
   };

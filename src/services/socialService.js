@@ -400,17 +400,36 @@ export function getAllPublicProfilesMap() {
     return map;
 }
 
-function recomputeFollowCounts(profilesMap, followsList) {
+function recomputeFollowCounts(profilesMap, followsList, friendshipsList = []) {
     const counts = {};
     for (const id of Object.keys(profilesMap)) {
         counts[id] = { followers: 0, following: 0 };
     }
+    const seenEdges = new Set();
+    const recordEdge = (followerId, followingId) => {
+        if (!followerId || !followingId || followerId === followingId) return;
+        if (isBlockedBetween(followerId, followingId)) return;
+        const key = `${followerId}_${followingId}`;
+        if (seenEdges.has(key)) return;
+        seenEdges.add(key);
+        if (!counts[followerId]) counts[followerId] = { followers: 0, following: 0 };
+        if (!counts[followingId]) counts[followingId] = { followers: 0, following: 0 };
+        counts[followerId].following += 1;
+        counts[followingId].followers += 1;
+    };
+
     for (const f of followsList) {
-        if (!counts[f.followerId]) counts[f.followerId] = { followers: 0, following: 0 };
-        if (!counts[f.followingId]) counts[f.followingId] = { followers: 0, following: 0 };
-        counts[f.followerId].following += 1;
-        counts[f.followingId].followers += 1;
+        recordEdge(f.followerId, f.followingId);
     }
+    for (const fr of friendshipsList) {
+        const users = Array.isArray(fr.users) ? fr.users : [fr.userA, fr.userB].filter(Boolean);
+        if (users.length === 2) {
+            const [uA, uB] = users;
+            recordEdge(uA, uB);
+            recordEdge(uB, uA);
+        }
+    }
+
     for (const [id, profile] of Object.entries(profilesMap)) {
         profile.followerCount = counts[id]?.followers || 0;
         profile.followingCount = counts[id]?.following || 0;
@@ -440,7 +459,7 @@ function recomputeFriendCounts(profilesMap, friendshipsList) {
 function recomputeAllSocialCounts(profilesMap) {
     const follows = getFollowsList();
     const friendships = getFriendshipsList();
-    recomputeFollowCounts(profilesMap, follows);
+    recomputeFollowCounts(profilesMap, follows, friendships);
     recomputeFriendCounts(profilesMap, friendships);
 }
 
@@ -1817,6 +1836,28 @@ export async function acceptFriendRequest(actorUser, requestIdOrSenderId) {
         writeStore(STORAGE_KEYS.FRIENDSHIPS, friendships);
     }
 
+    // Auto-follow both ways when users become friends
+    const follows = getFollowsList();
+    const autoFollowEntries = [];
+    for (const [fId, tId] of [
+        [userA, userB],
+        [userB, userA]
+    ]) {
+        if (!follows.some((f) => f.followerId === fId && f.followingId === tId)) {
+            const entry = {
+                id: `${fId}_${tId}`,
+                followerId: fId,
+                followingId: tId,
+                createdAt: now
+            };
+            follows.push(entry);
+            autoFollowEntries.push(entry);
+        }
+    }
+    if (autoFollowEntries.length > 0) {
+        writeStore(STORAGE_KEYS.FOLLOWS, follows);
+    }
+
     const profiles = getAllPublicProfilesMap();
     recomputeAllSocialCounts(profiles);
     writeStore(STORAGE_KEYS.PROFILES, profiles);
@@ -1833,6 +1874,9 @@ export async function acceptFriendRequest(actorUser, requestIdOrSenderId) {
     });
 
     if (db) {
+        for (const entry of autoFollowEntries) {
+            setDoc(doc(db, 'follows', entry.id), entry).catch(() => {});
+        }
         if (isCloudAuthenticatedFor(actorId) && typeof runTransaction === 'function') {
             try {
                 await runTransaction(db, async (tx) => {
@@ -1987,6 +2031,16 @@ export async function removeFriend(actorUser, friendUserId) {
     });
     writeStore(STORAGE_KEYS.FRIEND_REQUESTS, requests);
 
+    // Auto-unfollow both ways when users unfriend each other
+    const remainingFollows = getFollowsList().filter(
+        (f) =>
+            !(
+                (f.followerId === actorId && f.followingId === friendUserId) ||
+                (f.followerId === friendUserId && f.followingId === actorId)
+            )
+    );
+    writeStore(STORAGE_KEYS.FOLLOWS, remainingFollows);
+
     const profiles = getAllPublicProfilesMap();
     recomputeAllSocialCounts(profiles);
     writeStore(STORAGE_KEYS.PROFILES, profiles);
@@ -1994,6 +2048,8 @@ export async function removeFriend(actorUser, friendUserId) {
     if (db) {
         const ops = [
             deleteDoc(doc(db, 'friendships', friendshipId)).catch(() => {}),
+            deleteDoc(doc(db, 'follows', `${actorId}_${friendUserId}`)).catch(() => {}),
+            deleteDoc(doc(db, 'follows', `${friendUserId}_${actorId}`)).catch(() => {}),
             ...updatedRequestsToSync.map((reqDoc) =>
                 setDoc(doc(db, 'friendRequests', reqDoc.id), reqDoc, { merge: true }).catch(() => {})
             )
@@ -2137,17 +2193,21 @@ export function getFollowsList() {
 export function getFollowingIds(followerId) {
     if (!followerId) return [];
     const follows = getFollowsList();
-    return follows
+    const explicitIds = follows
         .filter((f) => f.followerId === followerId && !isBlockedBetween(followerId, f.followingId))
         .map((f) => f.followingId);
+    const friendIds = getFriendIds(followerId);
+    return Array.from(new Set([...explicitIds, ...friendIds]));
 }
 
 export function getFollowerIds(userId) {
     if (!userId) return [];
     const follows = getFollowsList();
-    return follows
+    const explicitIds = follows
         .filter((f) => f.followingId === userId && !isBlockedBetween(userId, f.followerId))
         .map((f) => f.followerId);
+    const friendIds = getFriendIds(userId);
+    return Array.from(new Set([...explicitIds, ...friendIds]));
 }
 
 export function getFollowersProfiles(userId) {
@@ -2163,6 +2223,7 @@ export function getFollowingProfiles(userId) {
 export function isFollowingUser(followerId, followingId) {
     if (!followerId || !followingId) return false;
     if (isBlockedBetween(followerId, followingId)) return false;
+    if (areFriends(followerId, followingId)) return true;
     const follows = getFollowsList();
     return follows.some((f) => f.followerId === followerId && f.followingId === followingId);
 }
