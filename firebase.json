@@ -18,6 +18,13 @@
     ],
     "rewrites": [
       {
+        "source": "/api/**",
+        "function": {
+          "functionId": "api",
+          "region": "asia-southeast1"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
@@ -60,6 +67,20 @@
       "ignore": [
         "node_modules",
         ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    },
+    {
+      "source": "functions-api",
+      "codebase": "api",
+      "predeploy": [
+        "node functions-api/scripts/sync-ai.mjs"
+      ],
+      "ignore": [
+        "node_modules",
+        ".git",
+        "scripts",
         "firebase-debug.log",
         "firebase-debug.*.log"
       ]
