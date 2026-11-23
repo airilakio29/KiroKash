@@ -106,6 +106,7 @@
   --anim-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --anim-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --anim-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Shared mobile bottom navigation metrics for consistent clearance across views */
   --mobile-nav-height: 66px;
@@ -2751,9 +2752,21 @@ textarea,
   position: fixed;
   inset: 0;
   background: rgba(10, 5, 15, 0.55);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 990;
-  animation: fadeIn 0.2s ease-out;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  will-change: opacity;
+}
+
+.kampuskash-ai-backdrop[data-state="open"] {
+  opacity: 1;
+}
+
+.kampuskash-ai-backdrop[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Responsive adjustments for mobile */
@@ -2791,9 +2804,9 @@ textarea,
     border-radius: 0 !important;
     z-index: 1000 !important;
     padding-top: 0 !important;
-    background: var(--bg-card);
+    background: transparent;
     box-sizing: border-box;
-    transition: opacity 180ms ease, visibility 180ms ease !important;
+    transition: visibility 220ms !important;
   }
 
   .kampuskash-ai-popup-overlay .kampuskash-ai-window {
@@ -3065,13 +3078,226 @@ textarea,
 
 /* Button & Dropdown Micro-Interactions */
 .btn {
-  transition: transform var(--anim-duration-btn, 150ms) var(--anim-ease-out),
+  transition: transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
               background var(--anim-duration-btn, 150ms) ease,
               box-shadow var(--anim-duration-btn, 150ms) ease !important;
 }
 
-.btn:active {
+.btn:active:not(:disabled),
+button.pressable:active:not(:disabled),
+.pressable:active,
+.btn-icon:active:not(:disabled),
+.card-clickable:active,
+.account-card-item:active,
+.cafe-card:active,
+.voucher-card:active,
+.community-thread-card:active,
+.preset-avatar-btn:active,
+.sidebar-nav-item:active,
+.sidebar-add-btn:active,
+.mobile-bottom-nav-item:active,
+.mobile-bottom-qr-btn:active,
+.voucher-tab-btn:active,
+.filter-chip:active,
+.dropdown-action-btn:active,
+.mobile-profile-trigger:active,
+.kampuskash-floating-nav-btn:active,
+.kampuskash-ai-fab:active {
   transform: scale(0.97) !important;
+  transition: transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)) !important;
+}
+
+/* ==========================================================================
+   GPU-ACCELERATED OPEN & CLOSE OVERLAY / MODAL / DRAWER TRANSITIONS
+   Uses only transform + opacity with iOS easing cubic-bezier(0.32, 0.72, 0, 1)
+   ========================================================================== */
+
+.kk-overlay-backdrop {
+  animation: none !important;
+  opacity: 0;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: opacity 200ms ease-out;
+  will-change: opacity;
+}
+
+.kk-overlay-backdrop[data-state="open"] {
+  opacity: 1;
+}
+
+.kk-overlay-backdrop[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kk-overlay-panel {
+  animation: none !important;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.96);
+  transition:
+    transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+.kk-overlay-panel[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 200ms ease-out;
+}
+
+.kk-overlay-panel[data-state="closed"] {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.96);
+}
+
+@media (max-width: 640px) {
+  .kk-overlay-backdrop.kk-overlay-backdrop--sheet {
+    align-items: flex-end !important;
+    justify-content: center;
+    padding: 0 !important;
+  }
+
+  .kk-overlay-panel.kk-overlay-panel--sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: min(92dvh, calc(100dvh - max(12px, env(safe-area-inset-top, 0px)))) !important;
+    border-radius: 22px 22px 0 0 !important;
+    margin: 0 !important;
+    transform: translate3d(0, 100%, 0);
+    opacity: 0.98;
+    transition:
+      transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+      opacity 180ms ease-out;
+  }
+
+  .modal-content.kk-overlay-panel--sheet {
+    padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 1rem)) !important;
+  }
+
+  .kk-overlay-panel.kk-overlay-panel--sheet[data-state="open"] {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition:
+      transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+      opacity 200ms ease-out;
+  }
+
+  .kk-overlay-panel.kk-overlay-panel--sheet[data-state="closed"] {
+    transform: translate3d(0, 100%, 0);
+    opacity: 0.96;
+  }
+}
+
+/* Slide-in Drawers (AI History, Action History, etc.) */
+.kk-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 5, 15, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 49;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  will-change: opacity;
+}
+
+.kk-drawer-backdrop[data-state="open"] {
+  opacity: 1;
+}
+
+.kk-drawer-backdrop[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kk-drawer-panel {
+  position: absolute;
+  z-index: 50;
+  opacity: 0;
+  transition:
+    transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+.kk-drawer-panel--left {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  transform: translate3d(-100%, 0, 0);
+}
+
+.kk-drawer-panel--right {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  transform: translate3d(100%, 0, 0);
+}
+
+.kk-drawer-panel--bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translate3d(0, 100%, 0);
+}
+
+.kk-drawer-panel[data-state="open"] {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition:
+    transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 200ms ease-out;
+}
+
+/* Smooth Dropdown Open/Close Panel */
+.kk-dropdown-panel {
+  animation: none !important;
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.97);
+  transform-origin: top right;
+  transition:
+    transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+.kk-dropdown-panel[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 240ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 180ms ease-out;
+}
+
+.kk-dropdown-panel[data-state="closed"] {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.97);
+  pointer-events: none;
+}
+
+/* Smooth Collapsible Chat Bar (Prevents Keyboard Focus Teleporting) */
+.chat-collapsible-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  flex-shrink: 0;
+  transition:
+    grid-template-rows 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+    opacity 180ms ease-out;
+}
+
+.chat-collapsible-slot.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chat-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 select,
@@ -3090,6 +3316,17 @@ select,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .btn:active:not(:disabled),
+  .card-clickable:active,
+  .account-card-item:active,
+  .cafe-card:active,
+  .voucher-card:active,
+  .community-thread-card:active,
+  .sidebar-nav-item:active,
+  .mobile-bottom-nav-item:active {
+    transform: none !important;
   }
 }
 

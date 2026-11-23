@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { MessageSquare, BarChart3, FileSpreadsheet, ArrowLeft } from 'lucide-react';
 import ChatWindow from '../components/AIChat/ChatWindow';
 import FinancialInsightsDashboard from '../components/AIChat/FinancialInsightsDashboard';
@@ -7,23 +7,26 @@ import { useVisualViewport, useIosBodyScrollLock } from '../hooks/useVisualViewp
 
 export default function AIChatView({ onBack }) {
   const [activeTab, setActiveTab] = useState('chat'); // 'chat' | 'insights' | 'report'
-  const { height: vvHeight, offsetTop: vvOffsetTop, isMobileViewport } = useVisualViewport({
-    preventScrollDrift: true
+  const shellRef = useRef(null);
+  const { isMobileViewport } = useVisualViewport({
+    targetRef: shellRef,
+    enabled: true
   });
 
-  // True iOS body scroll lock when AI Assistant is full-screen on mobile
+  // Lock background page scroll while AI Assistant is full-screen on mobile
   useIosBodyScrollLock(isMobileViewport);
 
   const shellStyle = isMobileViewport
     ? {
         position: 'fixed',
-        top: `${vvOffsetTop}px`,
+        top: 0,
         left: 0,
         right: 0,
         width: '100%',
-        height: vvHeight > 0 ? `${vvHeight}px` : '100dvh',
-        maxHeight: vvHeight > 0 ? `${vvHeight}px` : '100dvh',
+        height: 'var(--app-height, 100dvh)',
+        maxHeight: 'var(--app-height, 100dvh)',
         minHeight: 0,
+        transform: 'translate3d(0, var(--app-offset-top, 0px), 0)',
         zIndex: 1050,
         display: 'flex',
         flexDirection: 'column',
@@ -48,6 +51,7 @@ export default function AIChatView({ onBack }) {
 
   return (
     <div
+      ref={shellRef}
       className="ai-chat-page-shell"
       style={shellStyle}
     >

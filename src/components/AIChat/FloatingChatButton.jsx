@@ -1,15 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, MessageSquare, X } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Sparkles, X } from 'lucide-react';
 import ChatWindow from './ChatWindow';
 import { useVisualViewport, useIosBodyScrollLock } from '../../hooks/useVisualViewport';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export default function FloatingChatButton({ isOpen, onToggle }) {
   const [hasBeenOpened, setHasBeenOpened] = useState(false);
-  const { height: vvHeight, offsetTop: vvOffsetTop, isMobileViewport } = useVisualViewport({
-    preventScrollDrift: isOpen
+  const overlayRef = useRef(null);
+  const { isMobileViewport } = useVisualViewport({
+    targetRef: overlayRef,
+    enabled: isOpen
   });
+  const { shouldRender: renderBackdrop, state: backdropState } = useAnimatedPresence(isOpen, 220);
 
-  // True iOS body scroll lock when floating AI modal is open full-screen on mobile
+  // Lock background page scroll while floating AI modal is open full-screen on mobile
   useIosBodyScrollLock(isMobileViewport && isOpen);
 
   useEffect(() => {
@@ -60,10 +64,11 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
         )}
       </button>
 
-      {/* Click-outside backdrop */}
-      {isOpen && (
+      {/* Click-outside backdrop with smooth fade in/out */}
+      {renderBackdrop && (
         <div
           className="kampuskash-ai-backdrop"
+          data-state={backdropState}
           onClick={() => onToggle(false)}
           aria-label="Close AI Assistant overlay"
         />
@@ -72,29 +77,32 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
       {/* Floating Panel / Drawer Modal with Persistent State */}
       {hasBeenOpened && (
         <div
-          className={`kampuskash-ai-popup-overlay ${isOpen ? 'ai-panel-open' : 'ai-panel-closed'} ${isMobileViewport && vvHeight > 0 ? 'vv-managed' : ''}`}
+          ref={overlayRef}
+          className={`kampuskash-ai-popup-overlay ${isOpen ? 'ai-panel-open' : 'ai-panel-closed'} ${isMobileViewport ? 'vv-managed' : ''}`}
           style={
-            isMobileViewport && isOpen
+            isMobileViewport
               ? {
                 position: 'fixed',
-                top: `${vvOffsetTop}px`,
+                top: 0,
                 left: 0,
                 right: 0,
-                height: vvHeight > 0 ? `${vvHeight}px` : '100dvh',
-                maxHeight: vvHeight > 0 ? `${vvHeight}px` : '100dvh',
-                background: 'var(--bg-card)',
-                paddingTop: 0,
-                transition: 'opacity 180ms ease, visibility 180ms ease'
+                height: 'var(--app-height, 100dvh)',
+                maxHeight: 'var(--app-height, 100dvh)',
+                transform: 'translate3d(0, var(--app-offset-top, 0px), 0)',
+                background: 'transparent',
+                paddingTop: 0
               }
               : undefined
           }
           onClick={(e) => e.stopPropagation()}
           aria-hidden={!isOpen}
         >
-          <ChatWindow
-            onClose={() => onToggle(false)}
-            isModal={true}
-          />
+          <div className={`kampuskash-ai-sheet-inner ${isOpen ? 'is-open' : 'is-closed'}`}>
+            <ChatWindow
+              onClose={() => onToggle(false)}
+              isModal={true}
+            />
+          </div>
         </div>
       )}
 
@@ -136,18 +144,19 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
           backdrop-filter: blur(4px);
           -webkit-backdrop-filter: blur(4px);
           z-index: 990;
-          transition: opacity var(--anim-duration-ai, 380ms) ease, visibility var(--anim-duration-ai, 380ms);
+          opacity: 0;
+          transition: opacity 200ms ease-out;
+          will-change: opacity;
+          animation: none !important;
         }
 
-        .kampuskash-ai-backdrop.backdrop-open {
+        .kampuskash-ai-backdrop[data-state="open"] {
           opacity: 1;
-          visibility: visible;
           pointer-events: auto;
         }
 
-        .kampuskash-ai-backdrop.backdrop-closed {
+        .kampuskash-ai-backdrop[data-state="closed"] {
           opacity: 0;
-          visibility: hidden;
           pointer-events: none;
         }
 
@@ -161,23 +170,33 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
           max-height: calc(100vh - 7rem);
           z-index: 991;
           filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.55));
-          transition: opacity var(--anim-duration-ai, 380ms) var(--anim-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
-                      transform var(--anim-duration-ai, 380ms) var(--anim-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
-                      visibility var(--anim-duration-ai, 380ms);
+          transition: opacity 200ms ease-out,
+                      transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+                      visibility 200ms;
           will-change: transform, opacity;
+        }
+
+        .kampuskash-ai-sheet-inner {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          flex-direction: column;
         }
 
         .kampuskash-ai-popup-overlay.ai-panel-open {
           opacity: 1;
           visibility: visible;
-          transform: translateY(0) scale(1);
+          transform: translate3d(0, 0, 0) scale(1);
+          transition: opacity 220ms ease-out,
+                      transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+                      visibility 220ms;
           pointer-events: auto;
         }
 
         .kampuskash-ai-popup-overlay.ai-panel-closed {
           opacity: 0;
           visibility: hidden;
-          transform: translateY(18px) scale(0.96);
+          transform: translate3d(0, 18px, 0) scale(0.96);
           pointer-events: none;
         }
 
@@ -199,19 +218,44 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
             bottom: auto;
             width: 100% !important;
             max-width: 100% !important;
-            height: 100dvh;
-            max-height: 100dvh;
+            height: var(--app-height, 100dvh);
+            max-height: var(--app-height, 100dvh);
             border-radius: 0 !important;
             z-index: 1000 !important;
             box-sizing: border-box;
+            filter: none;
+            transition: visibility 220ms;
           }
 
           .kampuskash-ai-popup-overlay.ai-panel-open {
-            transform: translateY(0);
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
           }
 
           .kampuskash-ai-popup-overlay.ai-panel-closed {
-            transform: translateY(100%);
+            opacity: 1;
+            visibility: hidden;
+            pointer-events: none;
+          }
+
+          .kampuskash-ai-sheet-inner {
+            background: var(--bg-card);
+            will-change: transform, opacity;
+            transition: transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+                        opacity 180ms ease-out;
+          }
+
+          .kampuskash-ai-sheet-inner.is-open {
+            transform: translate3d(0, 0, 0);
+            opacity: 1;
+            transition: transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
+                        opacity 200ms ease-out;
+          }
+
+          .kampuskash-ai-sheet-inner.is-closed {
+            transform: translate3d(0, 100%, 0);
+            opacity: 0.96;
           }
         }
       `}</style>

@@ -39,7 +39,6 @@ export default function ChatWindow({
   const { user } = useAuth();
   const financeData = useFinance();
   const userId = user?.id;
-  const { isMobileViewport, isKeyboardOpen } = useVisualViewport();
 
   const [conversationId, setConversationId] = useState(() => `conv-${Date.now()}`);
   const [messages, setMessages] = useState([AI_WELCOME_MESSAGE]);
@@ -51,31 +50,35 @@ export default function ChatWindow({
   const [isExpanded, setIsExpanded] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
 
+  const messageListRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  // Auto-scroll to bottom
+  // Smoothly scroll the message stream container to bottom without fighting viewport scroll
   const scrollToBottom = (smooth = true) => {
-    messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    const listEl = messageListRef.current;
+    if (listEl && typeof listEl.scrollTo === 'function') {
+      listEl.scrollTo({
+        top: listEl.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto'
+      });
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    }
   };
+
+  const { isMobileViewport, isKeyboardOpen } = useVisualViewport({
+    onViewportResize: ({ shrunk }) => {
+      if (shrunk) {
+        scrollToBottom(true);
+      }
+    }
+  });
 
   useEffect(() => {
     if (messages.length > 1 || isLoading) {
       scrollToBottom(true);
     }
   }, [messages, isLoading]);
-
-  // Keep latest message visible above mobile virtual keyboard on visualViewport resize
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.visualViewport) return undefined;
-    const vv = window.visualViewport;
-    const onResize = () => {
-      if (window.innerWidth <= 768) {
-        scrollToBottom(true);
-      }
-    };
-    vv.addEventListener('resize', onResize);
-    return () => vv.removeEventListener('resize', onResize);
-  }, []);
 
   // Support Escape key to close the chatbot
   useEffect(() => {
@@ -399,8 +402,8 @@ export default function ChatWindow({
   };
 
 
-  const hideMobileClutter = isMobileViewport && (isInputFocused || isKeyboardOpen);
-  const showSuggestedQuestions = messages.length <= 1 && !hideMobileClutter;
+  const collapseMobileClutter = isMobileViewport && (isInputFocused || isKeyboardOpen);
+  const hasSuggestedQuestions = messages.length <= 1;
 
   return (
     <div
@@ -623,35 +626,41 @@ export default function ChatWindow({
         </div>
       </div>
 
-      {/* Slim Single-Line Security Notice (hidden while typing on mobile to maximize message space) */}
-      {!hideMobileClutter && (
+      {/* Slim Single-Line Security Notice (smoothly collapses on mobile keyboard focus — zero layout teleport) */}
       <div
-        className="ai-slim-notice-bar"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0.28rem 1rem',
-          background: 'rgba(255, 255, 255, 0.025)',
-          borderBottom: '1px solid var(--border-light)',
-          fontSize: '0.7rem',
-          color: 'var(--text-muted)',
-          flexShrink: 0,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          touchAction: 'none'
-        }}
+        className={`chat-collapsible-slot ${collapseMobileClutter ? 'is-collapsed' : ''}`}
+        aria-hidden={collapseMobileClutter}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          <ShieldCheck size={12} color="var(--income)" style={{ flexShrink: 0 }} />
-          <span>Uses your records • Confirms before acting</span>
-        </span>
+        <div className="chat-collapsible-inner">
+          <div
+            className="ai-slim-notice-bar"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0.28rem 1rem',
+              background: 'rgba(255, 255, 255, 0.025)',
+              borderBottom: '1px solid var(--border-light)',
+              fontSize: '0.7rem',
+              color: 'var(--text-muted)',
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              touchAction: 'none'
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <ShieldCheck size={12} color="var(--income)" style={{ flexShrink: 0 }} />
+              <span>Uses your records • Confirms before acting</span>
+            </span>
+          </div>
+        </div>
       </div>
-      )}
 
       {/* Message Stream */}
       <div
+        ref={messageListRef}
         style={{
           flex: 1,
           minHeight: 0,
@@ -721,12 +730,19 @@ export default function ChatWindow({
         <div ref={messagesEndRef} style={{ height: '1px' }} />
       </div>
 
-      {/* Compact Quick-Prompt Row directly above Chat Input */}
-      {showSuggestedQuestions && (
-        <SuggestedQuestions
-          onSelectQuestion={handleSendMessage}
-          disabled={isLoading}
-        />
+      {/* Compact Quick-Prompt Row directly above Chat Input (smoothly collapses on focus instead of snapping) */}
+      {hasSuggestedQuestions && (
+        <div
+          className={`chat-collapsible-slot ${collapseMobileClutter ? 'is-collapsed' : ''}`}
+          aria-hidden={collapseMobileClutter}
+        >
+          <div className="chat-collapsible-inner">
+            <SuggestedQuestions
+              onSelectQuestion={handleSendMessage}
+              disabled={isLoading}
+            />
+          </div>
+        </div>
       )}
 
       {/* Input Area */}
@@ -736,7 +752,7 @@ export default function ChatWindow({
             ? '0.5rem 0.75rem max(0.55rem, env(safe-area-inset-bottom, 0px))'
             : '0.5rem 0.75rem max(0.55rem, env(safe-area-inset-bottom, 0px))',
           background: 'var(--bg-card)',
-          borderTop: showSuggestedQuestions ? 'none' : '1px solid var(--border-light)',
+          borderTop: hasSuggestedQuestions && !collapseMobileClutter ? 'none' : '1px solid var(--border-light)',
           flexShrink: 0,
           touchAction: 'none'
         }}
@@ -746,7 +762,7 @@ export default function ChatWindow({
           isLoading={isLoading}
           onInputFocus={() => {
             setIsInputFocused(true);
-            setTimeout(() => scrollToBottom(true), 160);
+            requestAnimationFrame(() => scrollToBottom(true));
           }}
           onInputBlur={() => {
             setIsInputFocused(false);

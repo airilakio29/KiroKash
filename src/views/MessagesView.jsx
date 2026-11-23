@@ -179,14 +179,32 @@ export default function MessagesView() {
 
     const userId = user?.id;
 
-    // Responsive mobile detection + VisualViewport keyboard tracking (iOS/Android)
+    // Responsive mobile detection + jitter-free rAF VisualViewport keyboard tracking (iOS/Android)
     const [isMobileView, setIsMobileView] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 860 : false));
-    const {
-        height: vvHeight,
-        offsetTop: vvOffsetTop,
-        isMobileViewport,
-        isKeyboardOpen
-    } = useVisualViewport({ preventScrollDrift: Boolean(activeConversationId) });
+    const chatContainerRef = useRef(null);
+    const messagesScrollRef = useRef(null);
+
+    const scrollMessagesToBottom = useCallback((smooth = true) => {
+        const el = messagesScrollRef.current;
+        if (el && typeof el.scrollTo === 'function') {
+            el.scrollTo({
+                top: el.scrollHeight,
+                behavior: smooth ? 'smooth' : 'auto'
+            });
+        } else if (messagesEndRef.current && typeof messagesEndRef.current.scrollIntoView === 'function') {
+            messagesEndRef.current.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'end' });
+        }
+    }, []);
+
+    const { isMobileViewport, isKeyboardOpen } = useVisualViewport({
+        targetRef: chatContainerRef,
+        enabled: isMobileView && Boolean(activeConversationId),
+        onViewportResize: ({ shrunk }) => {
+            if (shrunk) {
+                scrollMessagesToBottom(true);
+            }
+        }
+    });
 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
@@ -499,12 +517,10 @@ export default function MessagesView() {
         return () => clearInterval(timer);
     }, [userId, activeConversationId, messagePageState]);
 
-    // Scroll to bottom when new message arrives or mobile keyboard resizes the visualViewport
+    // Smoothly scroll to bottom when new messages arrive or conversation switches
     useEffect(() => {
-        if (messagesEndRef.current && typeof messagesEndRef.current.scrollIntoView === 'function') {
-            messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }
-    }, [messagePageState.messages.length, activeConversationId, vvHeight]);
+        scrollMessagesToBottom(true);
+    }, [messagePageState.messages.length, activeConversationId, scrollMessagesToBottom]);
 
     const handleSelectConversation = (convId) => {
         setPageLimit(MESSAGES_PAGE_SIZE);
@@ -971,17 +987,21 @@ export default function MessagesView() {
 
             {/* Main Messenger Split Container (WhatsApp-style locked full-screen when chat is open on mobile) */}
             <div
+                ref={chatContainerRef}
                 style={
                     isMobileLockedChat
                         ? {
                               position: 'fixed',
-                              top: isMobileViewport ? `${vvOffsetTop}px` : 0,
+                              top: 0,
                               left: 0,
                               right: 0,
                               zIndex: 1050,
                               width: '100%',
-                              height: isMobileViewport && vvHeight > 0 ? `${vvHeight}px` : '100dvh',
-                              maxHeight: isMobileViewport && vvHeight > 0 ? `${vvHeight}px` : '100dvh',
+                              height: isMobileViewport ? 'var(--app-height, 100dvh)' : '100dvh',
+                              maxHeight: isMobileViewport ? 'var(--app-height, 100dvh)' : '100dvh',
+                              transform: isMobileViewport
+                                  ? 'translate3d(0, var(--app-offset-top, 0px), 0)'
+                                  : 'none',
                               display: 'flex',
                               flexDirection: 'column',
                               overflow: 'hidden',
@@ -1515,6 +1535,7 @@ export default function MessagesView() {
 
                                 {/* Messages History Scroll Area */}
                                 <div
+                                    ref={messagesScrollRef}
                                     style={{
                                         flex: 1,
                                         minHeight: 0,
@@ -2273,8 +2294,12 @@ export default function MessagesView() {
                                                 : 0
                                         }}
                                     >
-                                        {/* Phase 3: Chat Wallet Action Controls Bar (hidden while keyboard is open on mobile) */}
-                                        {!(isMobileLockedChat && isKeyboardOpen) && (
+                                        {/* Phase 3: Chat Wallet Action Controls Bar (smoothly collapses when mobile keyboard opens — no teleport) */}
+                                        <div
+                                            className={`chat-collapsible-slot ${isMobileLockedChat && isKeyboardOpen ? 'is-collapsed' : ''}`}
+                                            aria-hidden={isMobileLockedChat && isKeyboardOpen}
+                                        >
+                                        <div className="chat-collapsible-inner">
                                         <div
                                             style={{
                                                 display: 'flex',
@@ -2362,7 +2387,8 @@ export default function MessagesView() {
                                                 Demo Wallet: RM {Number(demoP2PWallet?.balance ?? 100).toFixed(2)}
                                             </span>
                                         </div>
-                                        )}
+                                        </div>
+                                        </div>
 
                                         <form
                                             onSubmit={handleSendTextMessage}
@@ -2434,12 +2460,7 @@ export default function MessagesView() {
                                             value={composerText}
                                             onChange={handleComposerChange}
                                             onFocus={() => {
-                                                setTimeout(() => {
-                                                    messagesEndRef.current?.scrollIntoView({
-                                                        behavior: 'smooth',
-                                                        block: 'end'
-                                                    });
-                                                }, 200);
+                                                requestAnimationFrame(() => scrollMessagesToBottom(true));
                                             }}
                                             placeholder={`Message ${selectedConversation.friendProfile?.displayName || 'friend'}...`}
                                             maxLength={2000}
@@ -2451,7 +2472,7 @@ export default function MessagesView() {
                                                 border: '1px solid var(--border-primary)',
                                                 background: 'var(--bg-input)',
                                                 color: 'var(--text-primary)',
-                                                fontSize: '0.95rem',
+                                                fontSize: '16px',
                                                 outline: 'none',
                                                 minWidth: 0
                                             }}

@@ -112,7 +112,7 @@ export default function ChatInput({
               outline: 'none',
               resize: 'none',
               color: 'var(--text-main)',
-              fontSize: '0.95rem',
+              fontSize: '16px',
               lineHeight: 1.4,
               fontFamily: 'inherit',
               maxHeight: '110px',

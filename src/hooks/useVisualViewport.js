@@ -1,86 +1,129 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const MOBILE_MAX_WIDTH = 768;
 
-function readViewportState() {
-  if (typeof window === 'undefined') {
-    return {
-      height: 0,
-      offsetTop: 0,
-      isMobileViewport: false,
-      isKeyboardOpen: false
-    };
-  }
+function getIsMobileViewport() {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth <= MOBILE_MAX_WIDTH;
+}
 
+function getIsKeyboardOpen() {
+  if (typeof window === 'undefined') return false;
+  const isMobile = window.innerWidth <= MOBILE_MAX_WIDTH;
+  if (!isMobile) return false;
   const vv = window.visualViewport;
   const height = vv ? Math.round(vv.height) : window.innerHeight;
-  const offsetTop = vv ? Math.round(vv.offsetTop) : 0;
-  const isMobileViewport = window.innerWidth <= MOBILE_MAX_WIDTH;
-  const isKeyboardOpen = isMobileViewport && height > 0 && height < window.innerHeight * 0.75;
+  return height > 0 && height < window.innerHeight * 0.78;
+}
+
+/**
+ * Smooth, jitter-free VisualViewport hook for mobile chat containers.
+ *
+ * Instead of triggering React state re-renders on every pixel change during
+ * virtual keyboard open/close animations, this hook writes CSS custom properties
+ * (`--app-height`, `--app-offset-top`) inside `requestAnimationFrame` directly
+ * onto `targetRef.current` (or `document.documentElement` as fallback).
+ *
+ * React state only updates when coarse viewport booleans (`isMobileViewport`,
+ * `isKeyboardOpen`) actually change.
+ */
+export function useVisualViewport(options = {}) {
+  const {
+    targetRef = null,
+    enabled = true,
+    onViewportResize = null
+  } = options;
+
+  const [isMobileViewport, setIsMobileViewport] = useState(getIsMobileViewport);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(getIsKeyboardOpen);
+
+  const onResizeRef = useRef(onViewportResize);
+  useEffect(() => {
+    onResizeRef.current = onViewportResize;
+  }, [onViewportResize]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !enabled) return undefined;
+
+    let rafId = 0;
+    let lastHeight = 0;
+    const initialTarget = targetRef?.current || null;
+
+    const applyViewportMetrics = () => {
+      rafId = 0;
+      const vv = window.visualViewport;
+      const mobile = window.innerWidth <= MOBILE_MAX_WIDTH;
+      const height = vv ? Math.round(vv.height) : window.innerHeight;
+      const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      const keyboardOpen = mobile && height > 0 && height < window.innerHeight * 0.78;
+
+      const el = targetRef?.current || document.documentElement;
+      if (el) {
+        if (mobile && height > 0) {
+          el.style.setProperty('--app-height', `${height}px`);
+          el.style.setProperty('--app-offset-top', `${offsetTop}px`);
+        } else {
+          el.style.removeProperty('--app-height');
+          el.style.removeProperty('--app-offset-top');
+        }
+      }
+
+      setIsMobileViewport((prev) => (prev === mobile ? prev : mobile));
+      setIsKeyboardOpen((prev) => (prev === keyboardOpen ? prev : keyboardOpen));
+
+      // Notify caller when mobile viewport height changes (e.g. to smoothly keep messages anchored)
+      if (mobile && height > 0 && height !== lastHeight) {
+        const prevHeight = lastHeight;
+        lastHeight = height;
+        if (prevHeight > 0 && typeof onResizeRef.current === 'function') {
+          onResizeRef.current({ height, offsetTop, isKeyboardOpen: keyboardOpen, shrunk: height < prevHeight });
+        }
+      } else if (lastHeight === 0 && height > 0) {
+        lastHeight = height;
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(applyViewportMetrics);
+    };
+
+    // Initial write scheduled inside rAF so we avoid synchronous setState in effect
+    scheduleUpdate();
+
+    const vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener('resize', scheduleUpdate, { passive: true });
+      vv.addEventListener('scroll', scheduleUpdate, { passive: true });
+    }
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('orientationchange', scheduleUpdate, { passive: true });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (vv) {
+        vv.removeEventListener('resize', scheduleUpdate);
+        vv.removeEventListener('scroll', scheduleUpdate);
+      }
+      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('orientationchange', scheduleUpdate);
+
+      if (initialTarget) {
+        initialTarget.style.removeProperty('--app-height');
+        initialTarget.style.removeProperty('--app-offset-top');
+      }
+    };
+  }, [targetRef, enabled]);
 
   return {
-    height,
-    offsetTop,
     isMobileViewport,
     isKeyboardOpen
   };
 }
 
 /**
- * Tracks window.visualViewport height and offsetTop so fixed full-screen
- * mobile chat containers stay pinned cleanly inside the visible area when
- * the iOS/Android virtual keyboard opens.
- *
- * When `preventScrollDrift` is true, calls window.scrollTo(0, 0) on
- * visualViewport resize/scroll so iOS Safari never drifts fixed headers upward.
- */
-export function useVisualViewport(options = {}) {
-  const { preventScrollDrift = false } = options;
-  const [viewport, setViewport] = useState(readViewportState);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-
-    const update = () => {
-      if (preventScrollDrift && window.innerWidth <= MOBILE_MAX_WIDTH) {
-        window.scrollTo(0, 0);
-      }
-      const next = readViewportState();
-      setViewport((prev) =>
-        prev.height === next.height &&
-        prev.offsetTop === next.offsetTop &&
-        prev.isMobileViewport === next.isMobileViewport &&
-        prev.isKeyboardOpen === next.isKeyboardOpen
-          ? prev
-          : next
-      );
-    };
-
-    update();
-
-    const vv = window.visualViewport;
-    if (vv) {
-      vv.addEventListener('resize', update);
-      vv.addEventListener('scroll', update);
-    }
-    window.addEventListener('resize', update);
-
-    return () => {
-      if (vv) {
-        vv.removeEventListener('resize', update);
-        vv.removeEventListener('scroll', update);
-      }
-      window.removeEventListener('resize', update);
-    };
-  }, [preventScrollDrift]);
-
-  return viewport;
-}
-
-/**
- * True iOS Safari body scroll lock.
- * Fixes document.body in place at -scrollY so focusing inputs inside a fixed
- * full-screen chat cannot scroll or wobble the background page.
+ * Lightweight body scroll lock when a full-screen mobile chat container is active.
+ * Locks background scroll without forcing scrollTo(0, 0) loops during keyboard animation.
  */
 export function useIosBodyScrollLock(isLocked) {
   useEffect(() => {
@@ -113,7 +156,9 @@ export function useIosBodyScrollLock(isLocked) {
       body.style.right = prev.right;
       body.style.width = prev.width;
       body.style.overflow = prev.overflow;
-      window.scrollTo(0, scrollY);
+      if (scrollY > 0) {
+        window.scrollTo(0, scrollY);
+      }
     };
   }, [isLocked]);
 }
