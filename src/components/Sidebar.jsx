@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard,
@@ -17,8 +17,6 @@ import {
   Sparkles,
   UtensilsCrossed,
   QrCode,
-  LayoutGrid,
-  Menu,
   Download,
   MessageSquare
 } from 'lucide-react';
@@ -26,12 +24,23 @@ import KampusKashLogo from './KampusKashLogo';
 import UserAvatar from './UserAvatar';
 import { triggerInstallPrompt } from './PWAInstallPrompt';
 import { isPWAInstalled } from '../registerServiceWorker';
-import { SPOT_FEED_NAME, DEMO_WALLET, PAY_SECTION_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from '../config/appConstants';
+import { SPOT_FEED_NAME, PAY_SECTION_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from '../config/appConstants';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { getAuthLabel } from '../utils/authLabels';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
 const t = (key) => getAuthLabel(key);
+
+// Mobile drawer hides routes already directly accessible on the bottom bar / floating AI button
+const MOBILE_DRAWER_ITEM_IDS = [
+  'accounts',
+  'transactions',
+  'budgets',
+  'savings',
+  'reports',
+  'connect',
+  'settings'
+];
 
 export default function Sidebar({
   activeTab,
@@ -45,13 +54,30 @@ export default function Sidebar({
   const { user, logout } = useAuth();
   const { incomingFriendRequests = [], totalUnreadMessages = 0 } = useSocialWallet() || {};
   const { shouldRender: renderMobileBackdrop, state: mobileBackdropState } = useAnimatedPresence(isMobileOpen, 220);
-  const [hasVisitedPay, setHasVisitedPay] = React.useState(() => {
+  const [isMobileViewport, setIsMobileViewport] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(max-width: 900px)').matches;
+  });
+  const [hasVisitedPay, setHasVisitedPay] = useState(() => {
     try {
       return localStorage.getItem('kirokash_visited_pay_tab') === 'true';
     } catch {
       return false;
     }
   });
+
+  // Track mobile breakpoint (<= 900px) so desktop keeps all sidebar links while mobile drawer stays uncluttered
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(max-width: 900px)');
+    const handleChange = (e) => setIsMobileViewport(e.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    mq.addListener(handleChange);
+    return () => mq.removeListener(handleChange);
+  }, []);
 
   // Lock body scroll when mobile drawer is open
   useEffect(() => {
@@ -108,6 +134,13 @@ export default function Sidebar({
     { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+
+  // Keep full sidebar on desktop; remove redundant bottom-bar / AI FAB routes from the mobile drawer
+  const displayedNavItems = isMobileViewport
+    ? MOBILE_DRAWER_ITEM_IDS
+        .map((id) => navItems.find((item) => item.id === id))
+        .filter(Boolean)
+    : navItems;
 
   // Derive a clean display name — never show UID or technical identifiers
   const displayName = (() => {
@@ -177,7 +210,7 @@ export default function Sidebar({
 
           {/* Navigation Links with Accessible Touch Targets (min 44px) */}
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '1.25rem' }}>
-            {navItems.map(item => {
+            {displayedNavItems.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
@@ -319,14 +352,15 @@ export default function Sidebar({
 
         <button
           type="button"
-          className={`mobile-bottom-nav-item ${activeTab === 'accounts' ? 'active' : ''}`}
-          onClick={() => setActiveTab('accounts')}
+          className={`mobile-bottom-nav-item ${activeTab === 'explore' ? 'active' : ''}`}
+          onClick={() => setActiveTab('explore')}
+          aria-label="Explore"
         >
           <span className="mobile-nav-indicator" />
           <span className="mobile-bottom-nav-icon" aria-hidden="true">
-            <Landmark size={20} strokeWidth={2.1} />
+            <Compass size={20} strokeWidth={2.1} />
           </span>
-          <span className="mobile-bottom-nav-label">Accounts</span>
+          <span className="mobile-bottom-nav-label">Explore</span>
         </button>
 
         <div className="mobile-bottom-qr-slot">
@@ -391,15 +425,20 @@ export default function Sidebar({
 
         <button
           type="button"
-          className={`mobile-bottom-nav-item ${isMobileOpen ? 'active' : ''}`}
-          onClick={() => setIsMobileOpen(true)}
-          aria-label="Open More Menu"
+          className={`mobile-bottom-nav-item ${activeTab === 'messages' ? 'active' : ''}`}
+          onClick={() => setActiveTab('messages')}
+          aria-label={totalUnreadMessages > 0 ? `${MESSAGES_SECTION_NAME} (${totalUnreadMessages} unread)` : MESSAGES_SECTION_NAME}
         >
           <span className="mobile-nav-indicator" />
           <span className="mobile-bottom-nav-icon" aria-hidden="true">
-            <LayoutGrid size={20} strokeWidth={2.1} />
+            <MessageSquare size={20} strokeWidth={2.1} />
+            {totalUnreadMessages > 0 && (
+              <span className="mobile-bottom-nav-badge">
+                {totalUnreadMessages > 99 ? '99+' : totalUnreadMessages}
+              </span>
+            )}
           </span>
-          <span className="mobile-bottom-nav-label">More</span>
+          <span className="mobile-bottom-nav-label">{MESSAGES_SECTION_NAME}</span>
         </button>
       </nav>
       )}
@@ -748,12 +787,34 @@ export default function Sidebar({
           }
 
           .mobile-bottom-nav-icon {
+            position: relative;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             width: 24px;
             height: 24px;
             flex-shrink: 0;
+          }
+
+          .mobile-bottom-nav-badge {
+            position: absolute;
+            top: -4px;
+            right: -8px;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: var(--expense, #EF4444);
+            color: #FFFFFF;
+            font-size: 0.6rem;
+            font-weight: 800;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid var(--bg-sidebar);
+            box-sizing: border-box;
+            pointer-events: none;
           }
 
           .mobile-bottom-nav-label,

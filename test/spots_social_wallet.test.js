@@ -555,8 +555,8 @@ test('PART 7: Mobile Bottom Nav Overlap Fixes, Concentric QR Arch, Safe Area & C
     assert.ok(sidebarContent.includes('overflow: hidden;'));
     assert.ok(sidebarContent.includes('--sidebar-active-text'));
 
-    // 3. No circular FABs or banners overlapping bottom navigation items
-    assert.ok(floatingNavContent.includes('display: none !important;'));
+    // 3. No circular FABs or banners overlapping bottom navigation items (both FABs sit cleanly above --mobile-nav-height)
+    assert.ok(floatingNavContent.includes('bottom: calc(var(--mobile-nav-height, 66px) + 0.9rem + env(safe-area-inset-bottom, 0px))'));
     assert.ok(floatingChatContent.includes('bottom: calc(var(--mobile-nav-height, 66px) + 0.9rem + env(safe-area-inset-bottom, 0px))'));
     assert.ok(indexCssContent.includes('bottom: calc(var(--mobile-nav-height, 66px) + 0.9rem + env(safe-area-inset-bottom, 0px)) !important'));
     assert.ok(pwaPromptContent.includes('bottom: calc(var(--mobile-nav-height, 66px) + 4.35rem + env(safe-area-inset-bottom, 0px))'));
