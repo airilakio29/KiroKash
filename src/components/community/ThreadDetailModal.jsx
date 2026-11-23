@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import {
   X,
   Star,
@@ -25,6 +24,8 @@ import { SPOT_CATEGORIES, SPOT_BUDGET_TAGS } from '../../config/appConstants';
 import TagIcon from './TagIcon';
 import StudentAvatar from './StudentAvatar';
 import { formatRelativeTime } from './ThreadCard';
+import { AnimatedModal } from '../AnimatedOverlay';
+import { useCachedValue } from '../../hooks/useAnimatedPresence';
 
 function formatDetailTime(isoString) {
   if (!isoString) return '';
@@ -61,7 +62,8 @@ export default function ThreadDetailModal({
   const [isSubmittingReply, setIsSubmittingReply] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const modalOpen = isOpen !== undefined ? isOpen : Boolean(thread);
+  const modalOpen = Boolean((isOpen !== undefined ? isOpen : Boolean(thread)) && thread);
+  const displayThread = useCachedValue(thread, modalOpen);
 
   useEffect(() => {
     if (modalOpen) {
@@ -74,19 +76,14 @@ export default function ThreadDetailModal({
 
   useEffect(() => {
     if (!modalOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [modalOpen, onClose]);
+  }, [modalOpen]);
 
-  if (!modalOpen || !thread) return null;
+  if (!displayThread) return null;
 
   const {
     id,
@@ -117,7 +114,7 @@ export default function ThreadDetailModal({
     mapLink,
     locationMapUrl,
     photoUrl
-  } = thread;
+  } = displayThread;
 
   const placeName = rawPlaceName || stallName || 'Spot Kampus';
   const resolvedPrice = Number(pricePerMeal ?? priceRM ?? price ?? 0);
@@ -170,7 +167,7 @@ export default function ThreadDetailModal({
 
   const handleReportClick = () => {
     if (onReport) {
-      onReport(thread);
+      onReport(displayThread);
     } else if (onReportThread) {
       onReportThread(id, 'Inappropriate or inaccurate information');
     }
@@ -179,13 +176,18 @@ export default function ThreadDetailModal({
   const currentReplies =
     Array.isArray(replies) && replies.length > 0
       ? replies
-      : Array.isArray(thread.replies)
-      ? thread.replies
+      : Array.isArray(displayThread.replies)
+      ? displayThread.replies
       : [];
 
-  const modalContent = (
-    <div className="community-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="community-modal-box detail-modal-box" onClick={(e) => e.stopPropagation()}>
+  return (
+    <AnimatedModal
+      isOpen={modalOpen}
+      onClose={onClose}
+      backdropClassName="community-modal-backdrop"
+      contentClassName="community-modal-box detail-modal-box"
+      mobileVariant="sheet"
+    >
         {/* Header (Exact 6c4f2e9 structure) */}
         <div className="community-modal-header">
           <div className="detail-place-header">
@@ -464,9 +466,6 @@ export default function ThreadDetailModal({
             </form>
           </section>
         </div>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

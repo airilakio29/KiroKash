@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { validateSavingsGoal } from '../services/savingsService';
 import { X, Loader2 } from 'lucide-react';
+import { AnimatedModal } from './AnimatedOverlay';
 
 export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId = null, initialData = null }) {
   const { savingsGoals, addSavingsGoal, updateSavingsGoal, depositToSavingsGoal } = useFinance();
@@ -38,8 +38,6 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
     setError('');
     setIsSubmitting(false);
   }, [isOpen, mode, selectedGoal]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -119,9 +117,13 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
     }
   };
 
-  const modalMarkup = (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="savings-modal-title">
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="savings-modal-title"
+      mobileVariant="sheet"
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <h3 id="savings-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
             {mode === 'deposit' ? `Deposit to "${selectedGoal?.title}"` : mode === 'edit' ? 'Edit Savings Goal' : 'Create New Savings Goal'}
@@ -232,12 +234,6 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

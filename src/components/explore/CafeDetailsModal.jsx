@@ -17,9 +17,11 @@ import {
   Lightbulb
 } from 'lucide-react';
 import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
+import { AnimatedModal } from '../AnimatedOverlay';
+import { useCachedValue } from '../../hooks/useAnimatedPresence';
 
 export default function CafeDetailsModal({
-  cafe,
+  cafe: cafeProp,
   isOpen,
   onClose,
   vouchers = [],
@@ -32,7 +34,10 @@ export default function CafeDetailsModal({
   onNavigateToBudgets,
   onSuggestDeal
 }) {
-  if (!isOpen || !cafe) return null;
+  const activeOpen = Boolean(isOpen && cafeProp);
+  const cafe = useCachedValue(cafeProp, activeOpen);
+
+  if (!cafe) return null;
 
   const cafeVouchers = vouchers.filter((v) => dealAppliesToPlace(v, cafe));
   const isPartner = Boolean(cafe.isPartner);
@@ -50,12 +55,13 @@ export default function CafeDetailsModal({
   const typicalAmount = cafe.typicalAmount || cafe.minBudget || 10;
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div
-        className="modal-content cafe-details-modal"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }}
-      >
+    <AnimatedModal
+      isOpen={activeOpen}
+      onClose={onClose}
+      contentClassName="modal-content cafe-details-modal"
+      contentStyle={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }}
+      mobileVariant="sheet"
+    >
         {/* Header */}
         <div className="cafe-modal-header">
           <div>
@@ -415,7 +421,6 @@ export default function CafeDetailsModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </AnimatedModal>
   );
 }

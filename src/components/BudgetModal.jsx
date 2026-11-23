@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { validateBudget } from '../services/budgetService';
 import { X, Loader2 } from 'lucide-react';
 import CategoryCombobox from './CategoryCombobox';
 import { buildQuickCategory } from '../utils/categoryUtils';
+import { AnimatedModal } from './AnimatedOverlay';
 
 export default function BudgetModal({ isOpen, onClose, initialData = null }) {
   const { categories, budgets, upsertBudget, addCategory } = useFinance();
@@ -17,6 +17,7 @@ export default function BudgetModal({ isOpen, onClose, initialData = null }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
     if (initialData) {
       setCategoryId(initialData.categoryId || '');
       setLimit(initialData.monthlyLimit !== undefined ? String(initialData.monthlyLimit) : '');
@@ -27,8 +28,6 @@ export default function BudgetModal({ isOpen, onClose, initialData = null }) {
     setError('');
     setIsSubmitting(false);
   }, [initialData, isOpen]);
-
-  if (!isOpen) return null;
 
   const expenseCategories = categories.filter(c => c.type === 'expense');
 
@@ -56,9 +55,13 @@ export default function BudgetModal({ isOpen, onClose, initialData = null }) {
     }
   };
 
-  const modalMarkup = (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="budget-modal-title"
+      mobileVariant="sheet"
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <h3 id="budget-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
             {initialData ? 'Edit Category Budget' : 'Set Monthly Budget Limit'}
@@ -133,12 +136,6 @@ export default function BudgetModal({ isOpen, onClose, initialData = null }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

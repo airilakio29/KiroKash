@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { AnimatedModal } from '../AnimatedOverlay';
 import {
   X,
   Star,
@@ -106,22 +106,15 @@ export default function CreateThreadModal({
     }
   }, [isOpen, editingSpot, prefillData, user]);
 
-  // Handle escape key & lock body scroll
+  // Lock body scroll while open (Escape handled by AnimatedModal)
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, [isOpen]);
 
   const handlePriceChange = (val) => {
     setPricePerMeal(val);
@@ -209,9 +202,14 @@ export default function CreateThreadModal({
     }
   };
 
-  const modalContent = (
-    <div className="community-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="community-modal-box" onClick={(e) => e.stopPropagation()}>
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      backdropClassName="community-modal-backdrop"
+      contentClassName="community-modal-box"
+      mobileVariant="sheet"
+    >
         {/* Header (Exact 6c4f2e9 structure) */}
         <div className="community-modal-header">
           <div className="modal-header-icon-wrap">
@@ -540,9 +538,6 @@ export default function CreateThreadModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

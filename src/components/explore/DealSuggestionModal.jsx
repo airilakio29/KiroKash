@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { X, Loader2 } from 'lucide-react';
 import { submitDealSuggestion, validateDealSuggestion } from '../../services/exploreCrawlerService';
+import { AnimatedModal } from '../AnimatedOverlay';
+import { useCachedValue } from '../../hooks/useAnimatedPresence';
 
 const EMPTY_FORM = { title: '', discountValue: '', terms: '', code: '', expiryDate: '', sourceUrl: '' };
 
@@ -15,8 +16,11 @@ export default function DealSuggestionModal({ place, userId, isOpen, onClose, on
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const activeOpen = Boolean(isOpen && place);
+  const displayPlace = useCachedValue(place, activeOpen);
+
   // The parent passes key={place.id}, so the form starts empty for each place.
-  if (!isOpen || !place) return null;
+  if (!displayPlace) return null;
 
   const update = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
@@ -30,7 +34,7 @@ export default function DealSuggestionModal({ place, userId, isOpen, onClose, on
     }
     setIsSubmitting(true);
     try {
-      await submitDealSuggestion({ userId, place, form });
+      await submitDealSuggestion({ userId, place: displayPlace, form });
       onSubmitted?.();
       onClose();
     } catch (err) {
@@ -44,12 +48,17 @@ export default function DealSuggestionModal({ place, userId, isOpen, onClose, on
 
   const today = new Date().toISOString().slice(0, 10);
 
-  return createPortal(
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="deal-suggest-title">
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px', maxHeight: '90vh', overflowY: 'auto' }}>
+  return (
+    <AnimatedModal
+      isOpen={activeOpen}
+      onClose={onClose}
+      ariaLabelledBy="deal-suggest-title"
+      contentStyle={{ maxWidth: '520px', maxHeight: '90vh', overflowY: 'auto' }}
+      mobileVariant="sheet"
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
           <h3 id="deal-suggest-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            Suggest a deal at {place.name}
+            Suggest a deal at {displayPlace.name}
           </h3>
           <button onClick={onClose} className="btn btn-secondary btn-icon" aria-label="Close" type="button">
             <X size={18} />
@@ -100,8 +109,6 @@ export default function DealSuggestionModal({ place, userId, isOpen, onClose, on
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </AnimatedModal>
   );
 }

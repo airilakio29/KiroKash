@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
+import { AnimatedModal } from './AnimatedOverlay';
 
 /**
  * KampusKash Styled Confirmation Modal
@@ -17,41 +17,22 @@ export default function ConfirmModal({
   onConfirm,
   onCancel
 }) {
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onCancel]);
-
-  if (!isOpen) return null;
-
-  const modalMarkup = (
-    <div
-      className="modal-overlay"
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-modal-title"
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onCancel}
+      ariaLabelledBy="confirm-modal-title"
+      mobileVariant="scale"
+      contentStyle={{
+        maxWidth: '440px',
+        width: '90%',
+        padding: '1.5rem',
+        borderRadius: '16px',
+        background: 'var(--bg-card, #2A1F35)',
+        border: '1px solid var(--border-light, rgba(255, 255, 255, 0.15))',
+        boxShadow: '0 24px 48px -12px rgba(0, 0, 0, 0.6)'
+      }}
     >
-      <div
-        className="modal-content"
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          maxWidth: '440px',
-          width: '90%',
-          padding: '1.5rem',
-          borderRadius: '16px',
-          background: 'var(--bg-card, #2A1F35)',
-          border: '1px solid var(--border-light, rgba(255, 255, 255, 0.15))',
-          boxShadow: '0 24px 48px -12px rgba(0, 0, 0, 0.6)'
-        }}
-      >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.9rem', marginBottom: '1.25rem' }}>
           <div
             style={{
@@ -141,12 +122,6 @@ export default function ConfirmModal({
             {confirmText}
           </button>
         </div>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

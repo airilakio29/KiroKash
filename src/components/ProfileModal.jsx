@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import {
@@ -16,6 +15,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import UserAvatar from './UserAvatar';
+import { AnimatedModal } from './AnimatedOverlay';
 import {
   PRESET_AVATARS,
   SUPPORTED_CURRENCIES,
@@ -28,19 +28,33 @@ import { PROFILE_ACHIEVEMENTS } from '../config/appConstants';
 
 export default function ProfileModal({ isOpen, onClose }) {
   const { user } = useAuth();
+  const isSavingRef = useRef(false);
 
-  if (!isOpen) return null;
+  const handleGuardedClose = () => {
+    if (!isSavingRef.current) {
+      onClose();
+    }
+  };
 
   return (
-    <ProfileModalContent
-      key={user?.id || 'profile-modal'}
-      user={user}
-      onClose={onClose}
-    />
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={handleGuardedClose}
+      contentClassName="modal-content profile-modal-container"
+      ariaLabelledBy="profile-modal-title"
+      mobileVariant="sheet"
+    >
+      <ProfileModalContent
+        key={user?.id || 'profile-modal'}
+        user={user}
+        onClose={onClose}
+        isSavingRef={isSavingRef}
+      />
+    </AnimatedModal>
   );
 }
 
-function ProfileModalContent({ user, onClose }) {
+function ProfileModalContent({ user, onClose, isSavingRef }) {
   const { updateUserProfile } = useAuth();
   const { publicProfile, updateSocialProfile, isHandleAvailable } = useSocialWallet();
   const fileInputRef = useRef(null);
@@ -79,16 +93,11 @@ function ProfileModalContent({ user, onClose }) {
     );
   };
 
-  // Handle Escape key to close
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isSaving) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSaving, onClose]);
+    if (isSavingRef) {
+      isSavingRef.current = isSaving;
+    }
+  }, [isSaving, isSavingRef]);
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -196,17 +205,8 @@ function ProfileModalContent({ user, onClose }) {
     }
   };
 
-  const modalMarkup = (
-    <div
-      className="modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isSaving) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="profile-modal-title"
-    >
-      <div className="modal-content profile-modal-container">
+  return (
+    <>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -706,7 +706,6 @@ function ProfileModalContent({ user, onClose }) {
             </button>
           </div>
         </form>
-      </div>
 
       <style>{`
         .profile-modal-container {
@@ -793,11 +792,6 @@ function ProfileModalContent({ user, onClose }) {
           }
         }
       `}</style>
-    </div>
+    </>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

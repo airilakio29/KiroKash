@@ -35,6 +35,7 @@ import {
 import { KAMPUSKASH_ACCOUNT_ID } from '../../services/accountService';
 import UserAvatar from '../UserAvatar';
 import ScannedUserProfileCard from '../social/ScannedUserProfileCard';
+import { AnimatedModal } from '../AnimatedOverlay';
 
 /**
  * Generates a deterministic 21x21 QR-like matrix from a payload string,
@@ -724,15 +725,17 @@ export default function ScanPaySheet() {
     setFlowStep('form');
   };
 
-  if (!isScanPayOpen || !DEMO_WALLET) return null;
+  if (!DEMO_WALLET) return null;
 
   return (
-    <div
-      className="scanpay-fullscreen-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="KampusKash Scan and Pay"
-      style={{
+    <AnimatedModal
+      isOpen={Boolean(isScanPayOpen)}
+      onClose={closeScanPaySheet}
+      backdropClassName="scanpay-fullscreen-backdrop"
+      contentClassName="scanpay-sheet-container card"
+      ariaLabel="KampusKash Scan and Pay"
+      mobileVariant="sheet"
+      backdropStyle={{
         position: 'fixed',
         inset: 0,
         zIndex: 2500,
@@ -745,20 +748,17 @@ export default function ScanPaySheet() {
         overflowY: 'auto',
         padding: '1rem'
       }}
+      contentStyle={{
+        width: '100%',
+        maxWidth: '540px',
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border-light)',
+        borderRadius: 'var(--radius-lg, 16px)',
+        boxShadow: 'var(--shadow-modal, 0 24px 48px rgba(0,0,0,0.4))',
+        overflow: 'hidden',
+        margin: 'auto 0'
+      }}
     >
-      <div
-        className="scanpay-sheet-container card"
-        style={{
-          width: '100%',
-          maxWidth: '540px',
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-light)',
-          borderRadius: 'var(--radius-lg, 16px)',
-          boxShadow: 'var(--shadow-modal, 0 24px 48px rgba(0,0,0,0.4))',
-          overflow: 'hidden',
-          margin: 'auto 0'
-        }}
-      >
         {/* Top Persistent Demo Banner + Header */}
         <div
           style={{
@@ -2125,7 +2125,6 @@ export default function ScanPaySheet() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </AnimatedModal>
   );
 }

@@ -10,33 +10,37 @@ import {
   Check
 } from 'lucide-react';
 import { DEMO_WALLET_BADGE_TEXT } from '../../config/appConstants';
+import { AnimatedModal } from '../AnimatedOverlay';
+import { useCachedValue } from '../../hooks/useAnimatedPresence';
 
 export default function WalletReceiptModal({ receipt, currentUserId, onClose }) {
   const [copied, setCopied] = React.useState(false);
+  const isOpen = Boolean(receipt);
+  const displayReceipt = useCachedValue(receipt, isOpen);
 
-  if (!receipt) return null;
+  if (!displayReceipt) return null;
 
-  const isTopUp = receipt.type === 'topup';
-  const isSender = !isTopUp && receipt.senderId === currentUserId;
-  const amountStr = `RM${Number(receipt.amount || 0).toFixed(2)}`;
+  const isTopUp = displayReceipt.type === 'topup';
+  const isSender = !isTopUp && displayReceipt.senderId === currentUserId;
+  const amountStr = `RM${Number(displayReceipt.amount || 0).toFixed(2)}`;
 
   const handleCopyRef = () => {
-    if (navigator?.clipboard && receipt.referenceCode) {
-      navigator.clipboard.writeText(receipt.referenceCode).catch(() => {});
+    if (navigator?.clipboard && displayReceipt.referenceCode) {
+      navigator.clipboard.writeText(displayReceipt.referenceCode).catch(() => {});
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     }
   };
 
   return (
-    <div className="community-modal-backdrop" onClick={onClose}>
-      <div
-        className="community-modal-content wallet-receipt-modal card"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="KampusKash Demo Wallet Receipt"
-      >
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      backdropClassName="community-modal-backdrop"
+      contentClassName="community-modal-content wallet-receipt-modal card"
+      ariaLabel="KampusKash Demo Wallet Receipt"
+      mobileVariant="sheet"
+    >
         <div className="community-modal-header">
           <span className="wallet-demo-badge">
             <ShieldAlert size={13} />
@@ -76,37 +80,37 @@ export default function WalletReceiptModal({ receipt, currentUserId, onClose }) 
             {isSender ? `-${amountStr}` : `+${amountStr}`}
           </h2>
 
-          <p className="wallet-receipt-note">{receipt.note || 'Campus wallet transaction'}</p>
+          <p className="wallet-receipt-note">{displayReceipt.note || 'Campus wallet transaction'}</p>
 
           <div className="wallet-receipt-details-card">
             <div className="receipt-detail-row">
               <span>Status</span>
               <strong className="receipt-status-completed">
-                {String(receipt.status || 'completed').toUpperCase()} (SIMULATED)
+                {String(displayReceipt.status || 'completed').toUpperCase()} (SIMULATED)
               </strong>
             </div>
 
             <div className="receipt-detail-row">
               <span>From</span>
               <strong>
-                {receipt.senderName}
-                {receipt.senderHandle && !isTopUp ? ` (@${receipt.senderHandle})` : ''}
+                {displayReceipt.senderName}
+                {displayReceipt.senderHandle && !isTopUp ? ` (@${displayReceipt.senderHandle})` : ''}
               </strong>
             </div>
 
             <div className="receipt-detail-row">
               <span>To</span>
               <strong>
-                {receipt.receiverName}
-                {receipt.receiverHandle ? ` (@${receipt.receiverHandle})` : ''}
+                {displayReceipt.receiverName}
+                {displayReceipt.receiverHandle ? ` (@${displayReceipt.receiverHandle})` : ''}
               </strong>
             </div>
 
             <div className="receipt-detail-row">
               <span>Date &amp; Time</span>
               <strong>
-                {receipt.createdAt
-                  ? new Date(receipt.createdAt).toLocaleString('en-MY', {
+                {displayReceipt.createdAt
+                  ? new Date(displayReceipt.createdAt).toLocaleString('en-MY', {
                       dateStyle: 'medium',
                       timeStyle: 'short'
                     })
@@ -122,14 +126,14 @@ export default function WalletReceiptModal({ receipt, currentUserId, onClose }) 
                 onClick={handleCopyRef}
                 title="Copy reference code"
               >
-                <code>{receipt.referenceCode || receipt.id}</code>
+                <code>{displayReceipt.referenceCode || displayReceipt.id}</code>
                 {copied ? <Check size={13} /> : <Copy size={13} />}
               </button>
             </div>
 
             <div className="receipt-detail-row">
               <span>Idempotency Key</span>
-              <code className="receipt-idem-code">{receipt.idempotencyKey || 'verified'}</code>
+              <code className="receipt-idem-code">{displayReceipt.idempotencyKey || 'verified'}</code>
             </div>
           </div>
 
@@ -143,8 +147,7 @@ export default function WalletReceiptModal({ receipt, currentUserId, onClose }) 
             Done
           </button>
         </div>
-      </div>
-    </div>
+    </AnimatedModal>
   );
 }
 

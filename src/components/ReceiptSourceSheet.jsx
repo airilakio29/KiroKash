@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React from 'react';
 import { Camera, Image as ImageIcon, X } from 'lucide-react';
+import { AnimatedModal } from './AnimatedOverlay';
 
 /**
  * Lets the user pick where a receipt photo comes from: the camera or the
@@ -8,28 +8,18 @@ import { Camera, Image as ImageIcon, X } from 'lucide-react';
  * because the camera input falls back to a plain file picker there.
  */
 export default function ReceiptSourceSheet({ isOpen, onTakePhoto, onChooseFromGallery, onClose }) {
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
   const hasCamera = typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
     && window.matchMedia('(any-pointer: coarse)').matches;
 
-  const markup = (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="receipt-source-title">
-      <div
-        className="modal-content"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '400px', width: '92%', padding: '1.35rem' }}
-      >
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="receipt-source-title"
+      mobileVariant="sheet"
+      contentStyle={{ maxWidth: '400px', width: '92%', padding: '1.35rem' }}
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '1rem' }}>
           <h3
             id="receipt-source-title"
@@ -67,12 +57,6 @@ export default function ReceiptSourceSheet({ isOpen, onTakePhoto, onChooseFromGa
           The photo is sent to our AI provider, Groq (USA), to read the shop name, total and date.
           KampusKash doesn't store it, and you can edit everything before saving.
         </p>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(markup, document.body);
-  }
-  return markup;
 }

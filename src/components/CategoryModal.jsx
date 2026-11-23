@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { X, Loader2 } from 'lucide-react';
+import { AnimatedModal } from './AnimatedOverlay';
 
 export default function CategoryModal({ isOpen, onClose }) {
   const { addCategory } = useFinance();
@@ -13,8 +13,6 @@ export default function CategoryModal({ isOpen, onClose }) {
   const [color, setColor] = useState('#10B981');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  if (!isOpen) return null;
 
   const colorOptions = [
     '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', 
@@ -49,9 +47,13 @@ export default function CategoryModal({ isOpen, onClose }) {
     }
   };
 
-  const modalMarkup = (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="cat-modal-title">
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="cat-modal-title"
+      mobileVariant="sheet"
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <h3 id="cat-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
             Add Custom Category
@@ -142,12 +144,6 @@ export default function CategoryModal({ isOpen, onClose }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

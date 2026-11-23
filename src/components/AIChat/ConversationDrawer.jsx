@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, MessageSquare, Trash2, X, AlertCircle } from 'lucide-react';
+import { Plus, MessageSquare, Trash2, X } from 'lucide-react';
 import ConfirmModal from '../ConfirmModal';
+import { AnimatedDrawer } from '../AnimatedOverlay';
 
 export default function ConversationDrawer({
   isOpen,
@@ -15,24 +16,20 @@ export default function ConversationDrawer({
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        bottom: 0,
+    <AnimatedDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      side="left"
+      ariaLabel="Chat History"
+      panelStyle={{
         width: '280px',
         maxWidth: '85%',
         background: 'var(--bg-sidebar)',
         borderRight: '1px solid var(--border-light)',
-        zIndex: 50,
         display: 'flex',
         flexDirection: 'column',
-        boxShadow: '4px 0 24px rgba(0, 0, 0, 0.4)',
-        animation: 'slideInLeft 0.2s ease-out'
+        boxShadow: '4px 0 24px rgba(0, 0, 0, 0.4)'
       }}
     >
       {/* Header */}
@@ -246,6 +243,6 @@ export default function ConversationDrawer({
         }}
         onCancel={() => setShowClearConfirm(false)}
       />
-    </div>
+    </AnimatedDrawer>
   );
 }

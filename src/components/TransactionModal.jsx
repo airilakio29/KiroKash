@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { X, Repeat, Loader2 } from 'lucide-react';
 import CategoryCombobox from './CategoryCombobox';
 import { buildQuickCategory } from '../utils/categoryUtils';
+import { AnimatedModal } from './AnimatedOverlay';
 
 export default function TransactionModal({ isOpen, onClose, initialData = null }) {
   const { categories, accounts, addTransaction, updateTransaction, addCategory } = useFinance();
@@ -21,8 +21,9 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Reset form when modal opens/closes or initialData changes
+  // Reset form when modal opens or initialData changes
   useEffect(() => {
+    if (!isOpen) return;
     if (initialData) {
       setType(initialData.type === 'income' ? 'income' : 'expense');
       setTitle(initialData.title || '');
@@ -45,8 +46,6 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
     setError('');
     setIsSubmitting(false);
   }, [initialData, isOpen]);
-
-  if (!isOpen) return null;
 
   const filteredCategories = categories.filter(c => c.type === type);
 
@@ -105,9 +104,14 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
     }
   };
 
-  const modalMarkup = (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
-      <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="tx-modal-title"
+      contentStyle={{ maxHeight: '90vh', overflowY: 'auto' }}
+      mobileVariant="sheet"
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <h3 id="tx-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
             {initialData && initialData.id ? 'Edit Transaction' : 'Add New Transaction'}
@@ -298,12 +302,6 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

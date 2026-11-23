@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { ACCOUNT_TYPES, validateAccount } from '../services/accountService';
 import { X, Loader2 } from 'lucide-react';
+import { AnimatedModal } from './AnimatedOverlay';
 
 export default function AccountModal({ isOpen, onClose, initialData = null }) {
   const { addAccount, updateAccount } = useFinance();
@@ -17,6 +17,7 @@ export default function AccountModal({ isOpen, onClose, initialData = null }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
     if (initialData) {
       setAccountName(initialData.accountName || '');
       setInstitution(initialData.institution || '');
@@ -31,8 +32,6 @@ export default function AccountModal({ isOpen, onClose, initialData = null }) {
     setError('');
     setIsSubmitting(false);
   }, [initialData, isOpen]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -71,9 +70,13 @@ export default function AccountModal({ isOpen, onClose, initialData = null }) {
     }
   };
 
-  const modalMarkup = (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="account-modal-title"
+      mobileVariant="sheet"
+    >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <h3 id="account-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
             {initialData ? 'Edit Account' : 'Add New Account / eWallet'}
@@ -167,12 +170,6 @@ export default function AccountModal({ isOpen, onClose, initialData = null }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }

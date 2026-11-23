@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { fetchAIActionHistory } from '../../services/aiService';
 import { auth } from '../../firebase';
+import { AnimatedDrawer } from '../AnimatedOverlay';
 
 function getActionIcon(actionType) {
   switch (actionType) {
@@ -67,29 +68,25 @@ export default function ActionHistoryDrawer({
     }
   }, [isOpen, userId]);
 
-  if (!isOpen) return null;
-
   const filteredHistory = history.filter(item => {
     if (filter === 'all') return true;
     return item.status === filter;
   });
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        bottom: 0,
+    <AnimatedDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      side="right"
+      ariaLabel="AI Action History"
+      panelStyle={{
         width: '320px',
         maxWidth: '90%',
         background: 'var(--bg-sidebar)',
         borderLeft: '1px solid var(--border-light)',
-        zIndex: 50,
         display: 'flex',
         flexDirection: 'column',
-        boxShadow: '-4px 0 24px rgba(0, 0, 0, 0.4)',
-        animation: 'slideInRight 0.2s ease-out'
+        boxShadow: '-4px 0 24px rgba(0, 0, 0, 0.4)'
       }}
     >
       {/* Header */}
@@ -329,6 +326,6 @@ export default function ActionHistoryDrawer({
           })
         )}
       </div>
-    </div>
+    </AnimatedDrawer>
   );
 }

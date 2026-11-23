@@ -29,6 +29,7 @@ import { isPWAInstalled } from '../registerServiceWorker';
 import { SPOT_FEED_NAME, DEMO_WALLET, PAY_SECTION_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from '../config/appConstants';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { getAuthLabel } from '../utils/authLabels';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
 const t = (key) => getAuthLabel(key);
 
@@ -43,6 +44,7 @@ export default function Sidebar({
 }) {
   const { user, logout } = useAuth();
   const { incomingFriendRequests = [], totalUnreadMessages = 0 } = useSocialWallet() || {};
+  const { shouldRender: renderMobileBackdrop, state: mobileBackdropState } = useAnimatedPresence(isMobileOpen, 220);
   const [hasVisitedPay, setHasVisitedPay] = React.useState(() => {
     try {
       return localStorage.getItem('kirokash_visited_pay_tab') === 'true';
@@ -117,11 +119,12 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Mobile Backdrop Overlay */}
-      {isMobileOpen && (
+      {/* Mobile Backdrop Overlay (smooth open & close fade) */}
+      {renderMobileBackdrop && (
         <div
           onClick={() => setIsMobileOpen(false)}
           className="sidebar-mobile-overlay"
+          data-state={mobileBackdropState}
           aria-label="Close sidebar overlay"
         />
       )}
@@ -631,10 +634,21 @@ export default function Sidebar({
           height: 100vh;
           height: 100dvh;
           background: var(--scrim, rgba(10, 5, 15, 0.68));
-          backdrop-filter: blur(6px);
-          -webkit-backdrop-filter: blur(6px);
+          backdrop-filter: blur(4px);
+          -webkit-backdrop-filter: blur(4px);
           z-index: 998;
-          animation: fadeIn var(--anim-duration-drawer, 320ms) var(--anim-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+          opacity: 0;
+          transition: opacity 200ms ease-out;
+          will-change: opacity;
+        }
+
+        .sidebar-mobile-overlay[data-state="open"] {
+          opacity: 1;
+        }
+
+        .sidebar-mobile-overlay[data-state="closed"] {
+          opacity: 0;
+          pointer-events: none;
         }
 
         @media (max-width: 900px) {
@@ -651,9 +665,10 @@ export default function Sidebar({
             padding-top: max(1.5rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
             padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
             padding-left: max(1.25rem, calc(env(safe-area-inset-left, 0px) + 0.5rem));
-            transform: translateX(-100%);
+            transform: translate3d(-100%, 0, 0);
             box-shadow: none;
-            transition: transform var(--anim-duration-drawer, 320ms) var(--anim-ease-out, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--anim-duration-drawer, 320ms) ease;
+            transition: transform 220ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)), box-shadow 220ms ease;
+            will-change: transform;
             z-index: 999;
             align-self: auto;
             overflow-y: auto;
@@ -661,7 +676,8 @@ export default function Sidebar({
           }
 
           .sidebar.mobile-open {
-            transform: translateX(0);
+            transform: translate3d(0, 0, 0);
+            transition: transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)), box-shadow 260ms ease;
             box-shadow: 10px 0 32px rgba(0, 0, 0, 0.65);
           }
 

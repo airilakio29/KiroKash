@@ -6,6 +6,7 @@ import { useSocialWallet } from '../context/SocialWalletContext';
 import { PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
 import UserAvatar from './UserAvatar';
 import NotificationBell from './social/NotificationBell';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
 export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigateTab, title = "Dashboard" }) {
   const { user, logout } = useAuth();
@@ -18,6 +19,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
   } = useSocialWallet();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const { shouldRender: renderProfileDropdown, state: profileDropdownState } = useAnimatedPresence(isProfileOpen, 200);
   const [currentThemeId, setCurrentThemeId] = useState(() => {
     if (typeof document !== 'undefined') {
       return document.documentElement.getAttribute('data-theme-preset') || loadSavedTheme()?.presetId || 'kiro';
@@ -355,9 +357,9 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           </button>
         </div>
 
-        {/* Mobile Dropdown Menu */}
-        {isProfileOpen && (
-          <div className="mobile-profile-dropdown">
+        {/* Mobile Dropdown Menu (smooth open & close) */}
+        {renderProfileDropdown && (
+          <div className="mobile-profile-dropdown kk-dropdown-panel" data-state={profileDropdownState}>
             {/* User Details */}
             <div style={{
               display: 'flex',

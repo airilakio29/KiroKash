@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatedModal } from '../AnimatedOverlay';
+import { useCachedValue } from '../../hooks/useAnimatedPresence';
 import {
   X,
   UserPlus,
@@ -113,7 +115,9 @@ export default function PublicProfileModal() {
       : getPublicProfile(selectedPublicProfileId);
   }, [selectedPublicProfileId, getPublicProfile, getPublicProfileForViewer, socialGraphVersion]);
 
-  const profile = rawProfile || remoteProfile;
+  const liveProfile = rawProfile || remoteProfile;
+  const isProfileModalOpen = Boolean(selectedPublicProfileId && liveProfile);
+  const profile = useCachedValue(liveProfile, isProfileModalOpen);
 
   const allSpots = useMemo(() => {
     if (!profile) return [];
@@ -181,7 +185,7 @@ export default function PublicProfileModal() {
     [profile, socialGraphVersion]
   );
 
-  if (!selectedPublicProfileId || !profile) return null;
+  if (!profile) return null;
 
   const isOwnProfile = Boolean(user && user.id === profile.id);
   const following = isFollowing(profile.id);
@@ -301,17 +305,15 @@ export default function PublicProfileModal() {
   };
 
   const modalContent = (
-    <div
-      className="community-modal-backdrop"
-      onClick={() => setSelectedPublicProfileId(null)}
+    <AnimatedModal
+      isOpen={isProfileModalOpen}
+      onClose={() => setSelectedPublicProfileId(null)}
+      backdropClassName="community-modal-backdrop"
+      contentClassName="community-modal-box community-modal-content public-profile-modal card"
+      ariaLabel={`${profile.displayName} public profile`}
+      mobileVariant="sheet"
+      portal={false}
     >
-      <div
-        className="community-modal-box community-modal-content public-profile-modal card"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${profile.displayName} public profile`}
-      >
         {/* Standalone Top-Right Close Button */}
         <div className="public-profile-top-close-row">
           <button
@@ -869,7 +871,6 @@ export default function PublicProfileModal() {
                 ))}
             </div>
         )}
-      </div>
 
       {/* Confirmation Dialog for Remove Friend / Block User */}
       <ConfirmModal
@@ -890,7 +891,7 @@ export default function PublicProfileModal() {
         onConfirm={handleConfirmDestructive}
         onCancel={() => setConfirmAction(null)}
       />
-    </div>
+    </AnimatedModal>
   );
 
   if (typeof document !== 'undefined' && document.body) {

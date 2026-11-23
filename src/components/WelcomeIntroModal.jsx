@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Wallet,
   TrendingUp,
@@ -12,6 +11,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import logoImg from '../assets/kiro-logo.png';
+import { AnimatedModal } from './AnimatedOverlay';
 
 /**
  * KampusKash 3-Screen Welcome Introduction
@@ -23,8 +23,6 @@ import logoImg from '../assets/kiro-logo.png';
  */
 export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
   const [currentSlide, setCurrentSlide] = useState(0);
-
-  if (!isOpen) return null;
 
   const publicLogo = `${import.meta.env.BASE_URL || '/'}kiro-logo.png`.replace(/\/{2,}/g, '/');
 
@@ -91,13 +89,14 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
     }
   };
 
-  const modalMarkup = (
-    <div
-      className="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Welcome Introduction"
-      style={{
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onSkip || onComplete}
+      closeOnBackdropClick={false}
+      ariaLabel="Welcome Introduction"
+      mobileVariant="scale"
+      backdropStyle={{
         zIndex: 99998,
         display: 'flex',
         alignItems: 'center',
@@ -106,6 +105,14 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
         background: 'rgba(10, 8, 20, 0.88)',
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)'
+      }}
+      contentClassName="modal-content welcome-intro-card"
+      contentStyle={{
+        padding: 0,
+        background: 'transparent',
+        boxShadow: 'none',
+        maxWidth: '520px',
+        overflow: 'visible'
       }}
     >
       <div
@@ -318,11 +325,6 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
           }
         }
       `}</style>
-    </div>
+    </AnimatedModal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(modalMarkup, document.body);
-  }
-  return modalMarkup;
 }
