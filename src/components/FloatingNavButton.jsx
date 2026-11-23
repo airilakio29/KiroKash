@@ -1,18 +1,19 @@
 import React from 'react';
 import { Menu } from 'lucide-react';
 
-export default function FloatingNavButton({ isOpen, onOpen }) {
-  // If drawer is already open, hide the floating trigger button
-  if (isOpen) return null;
+export default function FloatingNavButton({ isOpen, onOpen, hidden = false }) {
+  // Hide floating More button when drawer is open or suppressed (e.g. full-screen chats)
+  if (isOpen || hidden) return null;
 
   return (
     <button
+      type="button"
       onClick={onOpen}
       className="kampuskash-floating-nav-btn"
-      aria-label="Open Navigation Menu"
-      title="Open Navigation Menu"
+      aria-label="Open More Menu"
+      title="More menu"
     >
-      <Menu size={22} color="#FFFFFF" />
+      <Menu size={20} strokeWidth={2.2} />
 
       <style>{`
         .kampuskash-floating-nav-btn {
@@ -23,26 +24,30 @@ export default function FloatingNavButton({ isOpen, onOpen }) {
           width: 50px;
           height: 50px;
           border-radius: 50%;
-          background: linear-gradient(135deg, rgba(30, 20, 48, 0.95) 0%, rgba(20, 14, 34, 0.98) 100%);
-          border: 1px solid rgba(139, 92, 246, 0.45);
-          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(139, 92, 246, 0.35);
+          background: linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--bg-sidebar, #1E1430) 94%, transparent) 0%,
+            color-mix(in srgb, var(--bg-sidebar, #140E22) 86%, #0B0714) 100%
+          );
+          border: 1px solid color-mix(in srgb, var(--primary, #8B5CF6) 36%, rgba(139, 92, 246, 0.35));
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44), 0 0 14px rgba(139, 92, 246, 0.24);
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
-          color: #FFFFFF;
+          color: var(--sidebar-text, #FFFFFF);
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          z-index: 980;
+          z-index: 940;
           touch-action: manipulation;
           -webkit-tap-highlight-color: transparent;
           transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
-          animation: navFabFloatIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          animation: navFabFloatIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         @keyframes navFabFloatIn {
           from {
             opacity: 0;
-            transform: scale(0.8) translateY(12px);
+            transform: scale(0.84) translateY(10px);
           }
           to {
             opacity: 1;
@@ -52,8 +57,8 @@ export default function FloatingNavButton({ isOpen, onOpen }) {
 
         .kampuskash-floating-nav-btn:hover {
           transform: scale(1.06) translateY(-2px);
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 24px rgba(139, 92, 246, 0.5);
-          border-color: rgba(168, 85, 247, 0.65);
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), 0 0 20px rgba(139, 92, 246, 0.38);
+          border-color: color-mix(in srgb, var(--primary, #A855F7) 55%, rgba(168, 85, 247, 0.45));
         }
 
         .kampuskash-floating-nav-btn:active {
@@ -61,9 +66,14 @@ export default function FloatingNavButton({ isOpen, onOpen }) {
         }
 
         @media (max-width: 900px) {
-          /* Replaced on mobile by the 5-item bottom navigation bar ("More" opens the same menu) */
+          /* Mirrors the floating AI button on the bottom-right, positioned cleanly above the bottom nav bar */
           .kampuskash-floating-nav-btn {
-            display: none !important;
+            display: flex;
+            bottom: calc(var(--mobile-nav-height, 66px) + 0.9rem + env(safe-area-inset-bottom, 0px));
+            left: max(0.85rem, env(safe-area-inset-left, 0.85rem));
+            width: 46px;
+            height: 46px;
+            z-index: 940;
           }
         }
       `}</style>

@@ -494,11 +494,13 @@ function AppLayout({
         />
       )}
 
-      {/* Floating Mobile Navigation Button (Bottom-Left) */}
-      <FloatingNavButton
-        isOpen={isMobileOpen}
-        onOpen={() => setIsMobileOpen(true)}
-      />
+      {/* Floating Mobile More / Menu Button (Bottom-Left, hidden inside full-screen Messages, AI Assistant, and Scan QR) */}
+      {!hideFloatingAiFab && !isAiChatOpen && (
+        <FloatingNavButton
+          isOpen={isMobileOpen}
+          onOpen={() => setIsMobileOpen(true)}
+        />
+      )}
 
       {/* Step A: Profile Setup Wizard (shown immediately on first login before reaching Dashboard) */}
       {isOnboardingActive && onboardingStep === 'profile' && (
