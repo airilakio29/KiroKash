@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Menu, Calendar, ShieldCheck, FileText, LogOut, ChevronDown, User, Users, MessageSquare, Palette, Sparkles, Globe } from 'lucide-react';
+import { Menu, Calendar, ShieldCheck, FileText, LogOut, ChevronDown, User, Users, Settings, Sparkles, Globe } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
@@ -413,93 +413,11 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
               </div>
             )}
 
-            {/* Date Pill inside Dropdown */}
-            <div style={{
-              padding: '0.65rem 1rem',
-              background: 'var(--bg-card-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontSize: '0.78rem',
-              color: 'var(--text-muted)',
-              borderBottom: '1px solid var(--border-light)'
-            }}>
-              <Calendar size={13} />
-              <span>{todayStr}</span>
-            </div>
-
-            {/* Theme Quick Selector for Mobile */}
-            <div style={{
-              padding: '0.6rem 0.85rem',
-              borderBottom: '1px solid var(--border-light)'
-            }}>
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Palette size={13} /> Theme Preset
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                {PRESET_THEMES.slice(0, 5).map(t => (
-                  <button
-                    key={t.id}
-                    onClick={() => handleSelectTheme(t.id)}
-                    style={{
-                      padding: '0.25rem 0.55rem',
-                      fontSize: '0.75rem',
-                      borderRadius: '12px',
-                      border: currentThemeId === t.id ? '1px solid var(--primary)' : '1px solid var(--border-light)',
-                      background: currentThemeId === t.id ? 'var(--primary)' : 'transparent',
-                      color: currentThemeId === t.id ? '#FFFFFF' : 'var(--text-main)',
-                      cursor: 'pointer',
-                      fontWeight: 600
-                    }}
-                  >
-                    {t.icon} {t.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Actions List */}
-            <div style={{ padding: '0.5rem' }}>
-              {onNavigateTab && (
-                <>
-                  <button
-                    onClick={() => {
-                      setIsProfileOpen(false);
-                      onNavigateTab('connect');
-                    }}
-                    className="dropdown-action-btn"
-                  >
-                    <Users size={17} color="var(--primary-light)" />
-                    <span>KampusKash Connect (Friends)</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setIsProfileOpen(false);
-                      onNavigateTab('messages');
-                    }}
-                    className="dropdown-action-btn"
-                  >
-                    <MessageSquare size={17} color="var(--primary-light)" />
-                    <span>Messages (Real-Time Chat)</span>
-                  </button>
-                </>
-              )}
-
-              {user?.id && (
-                <button
-                  onClick={() => {
-                    setIsProfileOpen(false);
-                    setSelectedPublicProfileId(user.id);
-                  }}
-                  className="dropdown-action-btn"
-                >
-                  <Globe size={17} color="var(--primary-light)" />
-                  <span>Public Profile &amp; Saved Spots</span>
-                </button>
-              )}
-
+            {/* Compact Actions List */}
+            <div style={{ padding: '0.45rem' }}>
               {onOpenProfileModal && (
                 <button
+                  type="button"
                   onClick={() => {
                     setIsProfileOpen(false);
                     onOpenProfileModal();
@@ -507,26 +425,67 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
                   className="dropdown-action-btn"
                   aria-label="Edit Profile & Avatar"
                 >
-                  <User size={17} color="var(--primary-light)" />
+                  <User size={16} color="var(--primary-light, var(--primary))" />
                   <span>Edit Profile &amp; Avatar</span>
                 </button>
               )}
 
+              {user?.id && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    setSelectedPublicProfileId(user.id);
+                  }}
+                  className="dropdown-action-btn"
+                  aria-label="Public Profile"
+                >
+                  <Globe size={16} color="var(--primary-light, var(--primary))" />
+                  <span>Public Profile</span>
+                </button>
+              )}
+
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    onNavigateTab('settings');
+                  }}
+                  className="dropdown-action-btn"
+                  aria-label="Settings"
+                >
+                  <Settings size={16} color="var(--primary-light, var(--primary))" />
+                  <span>Settings</span>
+                </button>
+              )}
+
               <button
+                type="button"
                 onClick={handleExportPDF}
                 className="dropdown-action-btn"
                 aria-label="Export PDF"
               >
-                <FileText size={17} color="var(--primary-light)" />
+                <FileText size={16} color="var(--primary-light, var(--primary))" />
                 <span>Export PDF Report</span>
               </button>
 
+              <div
+                style={{
+                  height: '1px',
+                  background: 'var(--border-light)',
+                  margin: '0.35rem 0.5rem'
+                }}
+                role="separator"
+              />
+
               <button
+                type="button"
                 onClick={handleLogout}
                 className="dropdown-action-btn dropdown-action-danger"
                 aria-label="Log Out"
               >
-                <LogOut size={17} />
+                <LogOut size={16} />
                 <span>Log Out</span>
               </button>
             </div>
@@ -676,27 +635,26 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           position: absolute;
           top: calc(100% + 8px);
           right: 0;
-          width: 260px;
-          background: var(--bg-sidebar);
-          border: 1px solid rgba(255, 255, 255, 0.15);
+          width: 244px;
+          background: var(--surface-solid, var(--bg-card));
+          border: 1px solid var(--border-light);
           border-radius: var(--radius-lg);
-          box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.6);
+          box-shadow: var(--shadow-modal, 0 16px 36px -4px rgba(0, 0, 0, 0.55));
           overflow: hidden;
           z-index: 1000;
-          animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         .dropdown-action-btn {
           width: 100%;
           display: flex;
           align-items: center;
-          gap: 0.75rem;
-          padding: 0.75rem 0.85rem;
+          gap: 0.7rem;
+          padding: 0.65rem 0.8rem;
           border: none;
           background: transparent;
           color: var(--text-main);
           font-family: var(--font-sans);
-          font-size: 0.88rem;
+          font-size: 0.86rem;
           font-weight: 600;
           border-radius: var(--radius-sm);
           cursor: pointer;
@@ -706,15 +664,15 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
         }
 
         .dropdown-action-btn:hover {
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--bg-card-subtle, rgba(255, 255, 255, 0.08));
         }
 
         .dropdown-action-danger {
-          color: #FCA5A5;
+          color: var(--expense, #FCA5A5);
         }
 
         .dropdown-action-danger:hover {
-          background: rgba(231, 76, 60, 0.2);
+          background: var(--expense-bg, rgba(231, 76, 60, 0.2));
         }
 
         @media (max-width: 1440px) {
