@@ -1,0 +1,774 @@
+/* ==========================================================================
+   PHONICS JOURNEY — LEVEL 1 VIBRANT 2D COSMIC CARTOON STYLESHEET
+   Mobile-first locked viewport (390x844 target, centered max-w-430px desktop)
+   GPU-accelerated animations (transform + opacity only)
+   ========================================================================== */
+
+.phonics-outer-stage {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background: radial-gradient(circle at 50% 20%, #341566 0%, #160934 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+}
+
+.phonics-mobile-frame {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: linear-gradient(175deg, #22114A 0%, #2D135C 48%, #3A176E 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+@media (min-width: 480px) {
+  .phonics-mobile-frame {
+    min-height: min(860px, 94dvh);
+    max-height: 920px;
+    border-radius: 36px;
+    border: 3px solid rgba(157, 52, 255, 0.55);
+    box-shadow:
+      0 28px 70px rgba(10, 4, 28, 0.72),
+      0 0 36px rgba(157, 52, 255, 0.28);
+  }
+}
+
+/* ==========================================================================
+   COSMIC BACKGROUND, TWINKLING STARS & SHOOTING METEORS
+   ========================================================================== */
+
+.phonics-cosmic-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.phonics-nebula-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.phonics-twinkle-star {
+  position: absolute;
+  animation: phonicsTwinkle 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes phonicsTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.phonics-meteor {
+  position: absolute;
+  width: 110px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 42, 133, 0) 0%, #FF2A85 48%, #FF9F1C 84%, #FFF6B0 100%);
+  box-shadow: 0 0 12px rgba(255, 42, 133, 0.75);
+  opacity: 0;
+  transform: rotate(32deg) translate3d(-140px, 0, 0);
+  will-change: transform, opacity;
+}
+
+.phonics-meteor::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: #FFF9C4;
+  box-shadow: 0 0 10px #FF9F1C, 0 0 18px #FF2A85;
+}
+
+.phonics-meteor-1 {
+  top: 11%;
+  left: 16%;
+  animation: phonicsMeteorShoot 5.5s ease-in infinite;
+}
+
+.phonics-meteor-2 {
+  top: 24%;
+  left: 52%;
+  width: 86px;
+  animation: phonicsMeteorShoot 6.8s ease-in 2.2s infinite;
+}
+
+.phonics-meteor-3 {
+  top: 62%;
+  left: 64%;
+  width: 96px;
+  animation: phonicsMeteorShoot 7.4s ease-in 4.1s infinite;
+}
+
+@keyframes phonicsMeteorShoot {
+  0% {
+    opacity: 0;
+    transform: rotate(32deg) translate3d(-120px, 0, 0);
+  }
+  8% {
+    opacity: 1;
+  }
+  26% {
+    opacity: 0;
+    transform: rotate(32deg) translate3d(260px, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(32deg) translate3d(260px, 0, 0);
+  }
+}
+
+/* ==========================================================================
+   TOP NAVIGATION BAR
+   ========================================================================== */
+
+.phonics-top-bar {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(16px, calc(env(safe-area-inset-top, 0px) + 12px)) 18px 8px;
+  flex-shrink: 0;
+}
+
+.phonics-back-btn {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #3D1D77 0%, #271054 100%);
+  border: 2.5px solid #9D34FF;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow:
+    0 5px 0 #1A0A3B,
+    0 0 18px rgba(157, 52, 255, 0.52);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.phonics-back-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+
+.phonics-back-btn:active {
+  transform: translateY(3px) scale(0.95);
+}
+
+.phonics-top-pill {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #EAD6FF;
+  background: rgba(45, 22, 89, 0.85);
+  border: 2px solid rgba(157, 52, 255, 0.6);
+  border-radius: 999px;
+  padding: 0.42rem 0.9rem;
+  box-shadow: 0 4px 14px rgba(17, 6, 40, 0.35);
+}
+
+/* ==========================================================================
+   CENTRAL GAME CARD + OVERLAPPING LV 1 & 3-STAR BADGE
+   ========================================================================== */
+
+.phonics-stage-center {
+  position: relative;
+  z-index: 12;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 26px 20px 104px;
+  box-sizing: border-box;
+}
+
+.phonics-game-card {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(180deg, #321864 0%, #2D1659 60%, #24104A 100%);
+  border: 3px solid #9D34FF;
+  border-radius: 28px;
+  padding: 36px 16px 20px;
+  box-sizing: border-box;
+  box-shadow:
+    0 18px 40px rgba(12, 4, 34, 0.6),
+    0 0 28px rgba(157, 52, 255, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Overlapping Top Badge */
+.phonics-level-badge {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px 8px 16px;
+  background: linear-gradient(180deg, #4B228F 0%, #2D135C 100%);
+  border: 3px solid #9D34FF;
+  border-radius: 999px;
+  box-shadow:
+    0 6px 0 #1C0A40,
+    0 0 22px rgba(157, 52, 255, 0.6);
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.phonics-level-label {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 rgba(20, 7, 46, 0.75);
+  padding-right: 10px;
+  border-right: 2px solid rgba(157, 52, 255, 0.55);
+}
+
+.phonics-stars-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.phonics-star-svg {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.phonics-star-svg.is-earned {
+  filter: drop-shadow(0 0 7px rgba(255, 212, 0, 0.8));
+  animation: starUnlockBounce 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) var(--star-delay, 0ms) both;
+}
+
+@keyframes starUnlockBounce {
+  0% {
+    transform: scale(0.45) rotate(-18deg);
+    opacity: 0.6;
+  }
+  65% {
+    transform: scale(1.28) rotate(8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   STORYBOOK CONTENT BOX (CRISP WHITE HIGH-CONTRAST READING SURFACE)
+   ========================================================================== */
+
+.phonics-storybook-box {
+  background: #FFFFFF;
+  border-radius: 22px;
+  padding: 14px 16px 18px;
+  box-shadow:
+    inset 0 -4px 0 #E9DFFF,
+    0 6px 16px rgba(17, 6, 40, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.phonics-illustration-wrap {
+  width: 100%;
+  max-width: 245px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phonics-cat-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.phonics-cat-svg.is-speaking .cat-head {
+  transform-origin: 99px 62px;
+  animation: catNod 0.7s ease-in-out infinite;
+}
+
+.phonics-cat-svg.is-excited {
+  animation: catCelebrateBounce 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+}
+
+@keyframes catNod {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-3.5deg) translateY(-2px);
+  }
+}
+
+@keyframes catCelebrateBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.04);
+  }
+}
+
+.phonics-sentence {
+  margin: 0;
+  font-family: 'Nunito', sans-serif;
+  font-size: clamp(1.38rem, 5.8vw, 1.62rem);
+  font-weight: 800;
+  line-height: 1.48;
+  color: #1E103D;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.24rem 0.34rem;
+}
+
+.phonics-word {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 10px;
+  color: #1E103D;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.16s ease, color 0.16s ease;
+}
+
+.phonics-word:active {
+  transform: scale(0.95);
+}
+
+.phonics-word.is-active {
+  background-color: #FFD400;
+  color: #1E103D;
+  transform: scale(1.12);
+  box-shadow: 0 3px 10px rgba(255, 212, 0, 0.55);
+}
+
+.phonics-word.is-matched {
+  background-color: #CCF0FF;
+  color: #01579B;
+}
+
+/* ==========================================================================
+   LIVE STATUS & ENCOURAGEMENT FEEDBACK BANNER
+   ========================================================================== */
+
+.phonics-feedback-box {
+  border-radius: 16px;
+  padding: 10px 14px;
+  text-align: center;
+  font-family: 'Nunito', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: feedbackPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes feedbackPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.phonics-feedback-box.tier-excellent {
+  background: rgba(139, 195, 74, 0.22);
+  border: 2px solid #8BC34A;
+  color: #E9FFCC;
+}
+
+.phonics-feedback-box.tier-good {
+  background: rgba(255, 212, 0, 0.16);
+  border: 2px solid #FFD400;
+  color: #FFF5B3;
+}
+
+.phonics-feedback-box.tier-retry,
+.phonics-feedback-box.tier-info {
+  background: rgba(157, 52, 255, 0.2);
+  border: 2px solid rgba(157, 52, 255, 0.65);
+  color: #F3E6FF;
+}
+
+.phonics-transcript-pill {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #D7C2F8;
+  background: rgba(22, 9, 52, 0.45);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   CHUNKY 3D INTERACTIVE ACTION BUTTONS (MIN 56PX TOUCH TARGETS)
+   ========================================================================== */
+
+.phonics-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  width: 100%;
+}
+
+.phonics-btn-3d {
+  position: relative;
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 999px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
+}
+
+.phonics-btn-3d:active {
+  transform: translateY(4px) scale(0.985);
+}
+
+.phonics-btn-play {
+  background: linear-gradient(180deg, #4FC3F7 0%, #29B6F6 55%, #1CA7E8 100%);
+  box-shadow:
+    0 6px 0 #0288D1,
+    0 10px 22px rgba(41, 182, 246, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.phonics-btn-play:active {
+  box-shadow:
+    0 2px 0 #0288D1,
+    0 4px 12px rgba(41, 182, 246, 0.35);
+}
+
+.phonics-btn-record {
+  background: linear-gradient(180deg, #FF5CA3 0%, #FF2A85 55%, #EB1A74 100%);
+  box-shadow:
+    0 6px 0 #C2185B,
+    0 10px 22px rgba(255, 42, 133, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.4);
+}
+
+.phonics-btn-record:active {
+  box-shadow:
+    0 2px 0 #C2185B,
+    0 4px 12px rgba(255, 42, 133, 0.35);
+}
+
+.phonics-btn-record.is-recording {
+  animation: phonicsRecordPulse 1.15s ease-in-out infinite;
+}
+
+@keyframes phonicsRecordPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.92;
+  }
+}
+
+.phonics-btn-next {
+  min-height: 56px;
+  background: linear-gradient(180deg, #FFE24A 0%, #FFD400 55%, #F4B400 100%);
+  color: #22114A;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 6px 0 #C68A00,
+    0 10px 22px rgba(255, 212, 0, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+.phonics-btn-next:active {
+  box-shadow:
+    0 2px 0 #C68A00,
+    0 4px 10px rgba(255, 212, 0, 0.35);
+}
+
+.phonics-btn-demo {
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2px solid #FFD400;
+  background: rgba(255, 212, 0, 0.16);
+  color: #FFF4A8;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.98rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.phonics-btn-demo:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   BOTTOM FOREGROUND PLANET SURFACE + ROCKET & CHIBI ASTRONAUT
+   ========================================================================== */
+
+.phonics-bottom-scene {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 112px;
+  z-index: 14;
+  pointer-events: none;
+}
+
+.phonics-planet-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 98px;
+  display: block;
+}
+
+.phonics-foreground-duo {
+  position: absolute;
+  left: 8px;
+  bottom: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  z-index: 16;
+  pointer-events: none;
+}
+
+.phonics-rocket-svg {
+  width: 72px;
+  height: auto;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 8px 14px rgba(14, 4, 34, 0.55));
+  animation: rocketHover 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.phonics-astronaut-svg {
+  width: 68px;
+  height: auto;
+  margin-left: -14px;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 8px 14px rgba(14, 4, 34, 0.52));
+  animation: astronautFloat 3s ease-in-out 0.4s infinite;
+  will-change: transform;
+}
+
+.phonics-foreground-duo.is-celebrating .phonics-rocket-svg {
+  animation: rocketLaunchHop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.phonics-foreground-duo.is-celebrating .phonics-astronaut-svg {
+  animation: astronautCheer 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.rocket-flame {
+  transform-origin: 46px 94px;
+  animation: flameFlicker 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes rocketHover {
+  0%, 100% {
+    transform: rotate(-12deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-10deg) translateY(-6px);
+  }
+}
+
+@keyframes astronautFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(3deg);
+  }
+}
+
+@keyframes rocketLaunchHop {
+  0%, 100% {
+    transform: rotate(-12deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-8deg) translateY(-14px);
+  }
+}
+
+@keyframes astronautCheer {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.06);
+  }
+}
+
+@keyframes flameFlicker {
+  from {
+    transform: scaleY(0.88);
+    opacity: 0.85;
+  }
+  to {
+    transform: scaleY(1.16);
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   CELEBRATION CONFETTI BURST (GPU-ACCELERATED)
+   ========================================================================== */
+
+.phonics-confetti-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.phonics-confetti-piece {
+  position: absolute;
+  top: 22%;
+  width: 12px;
+  height: 12px;
+  background: var(--piece-color, #FFD400);
+  animation: confettiFall 1.7s cubic-bezier(0.22, 1, 0.36, 1) var(--piece-delay, 0ms) forwards;
+  will-change: transform, opacity;
+}
+
+.phonics-confetti-piece.is-dot {
+  border-radius: 50%;
+}
+
+.phonics-confetti-piece.is-pill {
+  width: 8px;
+  height: 16px;
+  border-radius: 999px;
+}
+
+.phonics-confetti-piece.is-star {
+  clip-path: polygon(50% 0%, 63% 36%, 100% 38%, 71% 60%, 82% 96%, 50% 75%, 18% 96%, 29% 60%, 0% 38%, 37% 36%);
+  width: 16px;
+  height: 16px;
+}
+
+@keyframes confettiFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+    transform: translate3d(0, -34px, 0) scale(1.15) rotate(var(--piece-rot, 20deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 290px, 0) scale(0.8) rotate(calc(var(--piece-rot, 20deg) * 5));
+  }
+}
+
+@media (max-height: 760px) {
+  .phonics-stage-center {
+    padding: 20px 16px 88px;
+  }
+
+  .phonics-game-card {
+    padding: 32px 14px 16px;
+    gap: 11px;
+  }
+
+  .phonics-illustration-wrap {
+    max-width: 210px;
+  }
+
+  .phonics-rocket-svg {
+    width: 60px;
+  }
+
+  .phonics-astronaut-svg {
+    width: 58px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phonics-twinkle-star,
+  .phonics-meteor,
+  .phonics-rocket-svg,
+  .phonics-astronaut-svg,
+  .rocket-flame,
+  .phonics-btn-record.is-recording,
+  .phonics-confetti-piece {
+    animation: none !important;
+  }
+}

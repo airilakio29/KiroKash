@@ -35,6 +35,7 @@ import AIChatView from './views/AIChatView';
 import PayView from './views/PayView';
 import ConnectView from './views/ConnectView';
 import MessagesView from './views/MessagesView';
+import PhonicsLevel1View from './views/PhonicsLevel1View';
 import FloatingChatButton from './components/AIChat/FloatingChatButton';
 import FloatingNavButton from './components/FloatingNavButton';
 
@@ -776,8 +777,27 @@ function DataLoaderReporter({ onDataReady }) {
   return null;
 }
 
+function checkPhonicsLevelRoute() {
+  try {
+    if (typeof window === 'undefined') return false;
+    const pathname = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    return (
+      pathname.includes('/level-1') ||
+      pathname.includes('/phonics') ||
+      pathname.includes('/lumina') ||
+      hash.includes('level-1') ||
+      hash.includes('phonics') ||
+      hash.includes('lumina')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function AppAuthenticator() {
   const { user, isAuthenticated, isAuthResolved, isFirebaseConfigured, loginAsDemo } = useAuth();
+  const [inPhonicsRoute, setInPhonicsRoute] = useState(checkPhonicsLevelRoute);
   const [inResetFlow, setInResetFlow] = useState(() => {
     handleRootResetRedirect();
     return checkPasswordResetRoute();
@@ -817,6 +837,7 @@ function AppAuthenticator() {
 
     const handleUrlChange = () => {
       handleRootResetRedirect();
+      setInPhonicsRoute(checkPhonicsLevelRoute());
       setInResetFlow(checkPasswordResetRoute());
       const path = window.location.pathname.toLowerCase();
       if (path.includes('/login')) {
@@ -871,6 +892,20 @@ function AppAuthenticator() {
       window.history.replaceState(null, document.title, loginUrl);
     } catch {}
   };
+
+  if (inPhonicsRoute) {
+    return (
+      <PhonicsLevel1View
+        onBack={() => {
+          setInPhonicsRoute(false);
+          try {
+            const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+            window.history.pushState(null, document.title, basePath || '/');
+          } catch {}
+        }}
+      />
+    );
+  }
 
   if (inResetFlow) {
     const oobCode = (() => {
