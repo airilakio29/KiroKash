@@ -59,16 +59,16 @@ export default function ExploreFilters({
     (resetIncludesLocation && currentLocation?.id !== LOCATION_PRESETS[0].id);
 
   return (
-    <div className="explore-filters-card card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
+    <div className="explore-filters-card card">
       {/* Top Search & Location Bar */}
-      <div className="explore-filters-top-row" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+      <div className="explore-filters-top-row" style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
         {/* Search Box */}
-        <div className="explore-search-box" style={{ flex: '1 1 280px' }}>
-          <Search size={18} className="search-icon" />
+        <div className="explore-search-box" style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <Search size={17} className="search-icon" />
           <input
             type="text"
             className="search-input"
-            placeholder="Search cafe, bakery, restaurant, street (Old Town, Greentown...)..."
+            placeholder="Search food, cafe, area..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search merchants"
@@ -87,11 +87,11 @@ export default function ExploreFilters({
 
         {/* Location Switcher */}
         <div className="explore-location-switcher" style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
-          <div className="filter-location-select-wrap" style={{ position: 'relative', flex: '1 1 150px', minWidth: 0 }}>
+          <div className="filter-location-select-wrap" style={{ position: 'relative', flex: '1 1 140px', minWidth: 0 }}>
             <MapPin size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--primary-light)', pointerEvents: 'none' }} />
             <select
               className="form-control"
-              style={{ paddingLeft: '2rem', width: '100%', minWidth: 0, height: '42px', fontSize: '0.85rem', textOverflow: 'ellipsis' }}
+              style={{ paddingLeft: '2rem', width: '100%', minWidth: 0, minHeight: '44px', fontSize: '0.85rem', textOverflow: 'ellipsis' }}
               value={currentLocation ? (currentLocation.id || 'custom') : ''}
               onChange={(e) => {
                 const found = LOCATION_PRESETS.find((p) => p.id === e.target.value);
@@ -120,12 +120,13 @@ export default function ExploreFilters({
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ height: '42px', padding: '0 0.85rem' }}
+              style={{ minHeight: '44px', minWidth: '44px', padding: '0 0.85rem' }}
               onClick={() => onUseCurrentLocation()}
               disabled={isLocating}
               title="Use your real device location via browser GPS"
+              aria-label="Use current GPS location"
             >
-              <Navigation size={14} className={isLocating ? 'spin' : ''} />
+              <Navigation size={15} className={isLocating ? 'spin' : ''} />
               <span className="hide-mobile">{isLocating ? 'Locating...' : 'GPS'}</span>
             </button>
           )}
@@ -135,7 +136,7 @@ export default function ExploreFilters({
         {onSearchLocation && (
           <form
             className="explore-location-search"
-            style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flex: '1 1 260px', minWidth: 0 }}
+            style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flex: '1 1 240px', minWidth: 0 }}
             onSubmit={(e) => {
               e.preventDefault();
               if (locationQuery.trim().length >= 2) onSearchLocation(locationQuery.trim());
@@ -145,8 +146,8 @@ export default function ExploreFilters({
             <input
               type="text"
               className="form-control"
-              style={{ height: '42px', fontSize: '0.85rem', flex: 1, minWidth: 0 }}
-              placeholder="Search any area (e.g. Bangsar, USM Penang)"
+              style={{ minHeight: '44px', fontSize: '0.85rem', flex: 1, minWidth: 0 }}
+              placeholder="Search area (e.g. Bangsar, USM)"
               value={locationQuery}
               onChange={(e) => setLocationQuery(e.target.value)}
               aria-label="Search for a location"
@@ -155,10 +156,11 @@ export default function ExploreFilters({
             <button
               type="submit"
               className="btn btn-secondary"
-              style={{ height: '42px', padding: '0 0.85rem' }}
+              style={{ minHeight: '44px', minWidth: '44px', padding: '0 0.85rem' }}
               disabled={isSearchingLocation || locationQuery.trim().length < 2}
+              aria-label="Search location"
             >
-              {isSearchingLocation ? <span className="explore-inline-spinner" aria-hidden="true" /> : <MapPin size={14} />}
+              {isSearchingLocation ? <span className="explore-inline-spinner" aria-hidden="true" /> : <MapPin size={15} />}
               <span className="hide-mobile">{isSearchingLocation ? 'Finding...' : 'Go'}</span>
             </button>
           </form>
@@ -168,6 +170,7 @@ export default function ExploreFilters({
         <button
           type="button"
           className="btn btn-secondary mobile-filter-toggle"
+          style={{ minHeight: '44px' }}
           onClick={() => setIsMobilePanelOpen((prev) => !prev)}
           aria-expanded={isMobilePanelOpen}
         >
