@@ -1008,6 +1008,235 @@ textarea,
 .explore-page-wrapper {
   position: relative;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.explore-top-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+/* Mobile-first Top Segmented Control + List/Map View Toggle */
+.explore-mobile-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.explore-segmented-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.explore-seg-tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.explore-seg-tab.active {
+  background: var(--primary);
+  color: var(--text-on-primary, #FFFFFF);
+  box-shadow: 0 2px 10px rgba(var(--shadow-rgb, 0, 0, 0), 0.28);
+}
+
+.explore-seg-count {
+  font-size: 0.76rem;
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+.explore-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+.explore-view-toggle-btn {
+  min-height: 44px;
+  padding: 0 0.65rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 180ms ease, color 180ms ease, transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.explore-view-toggle-btn.active {
+  background: color-mix(in srgb, var(--primary) 22%, var(--bg-card));
+  color: var(--text-main);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.explore-tab-panel {
+  animation: exploreTabFadeIn 220ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)) both;
+  will-change: opacity, transform;
+}
+
+@keyframes exploreTabFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Slim Dismissible Food Budget Banner (shown ONCE above Nearby list) */
+.explore-budget-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-card-subtle) 85%, transparent);
+  border: 1px dashed var(--border-light);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.explore-budget-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.explore-budget-banner-icon {
+  color: var(--primary-light, var(--primary));
+  flex-shrink: 0;
+}
+
+.explore-budget-banner-text {
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.explore-budget-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.explore-budget-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary-light, var(--primary));
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.explore-budget-banner-cta:hover {
+  text-decoration: underline;
+}
+
+.explore-budget-banner-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.explore-budget-banner-dismiss:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Single Subtle Footer Attribution */
+.explore-attribution-footer {
+  margin-top: 1.25rem;
+  padding: 0.5rem 0.25rem 0;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--text-light, var(--text-muted));
+  opacity: 0.85;
+}
+
+.explore-attribution-footer a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.explore-mobile-list-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.explore-mobile-map-stage {
+  width: 100%;
+  min-width: 0;
 }
 
 /* Floating Toast */
@@ -1098,6 +1327,8 @@ textarea,
 
 /* Filters Component */
 .explore-filters-card {
+  padding: 1.15rem;
+  margin-bottom: 1.25rem;
   transition: all var(--transition-fast);
 }
 
@@ -1290,7 +1521,7 @@ textarea,
   position: relative;
   width: 100%;
   height: 520px;
-  border-radius: var(--radius-md);
+  border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--border-light);
 }
@@ -1306,7 +1537,7 @@ textarea,
   width: 100%;
   height: 520px;
   background: rgba(42, 31, 53, 0.8);
-  border-radius: var(--radius-md);
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1503,43 +1734,194 @@ textarea,
   position: absolute;
   top: 12px;
   left: 12px;
-  z-index: 400;
+  right: 64px;
+  z-index: 420;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  pointer-events: none;
 }
 
 .map-control-pill-btn {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
-  background: rgba(30, 21, 40, 0.9);
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  background: rgba(24, 16, 36, 0.9);
   color: #F3EDF9;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 20px;
-  font-size: 0.78rem;
-  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  transition: all var(--transition-fast);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background var(--transition-fast), transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1));
 }
 
 .map-control-pill-btn:hover {
-  background: #A855F7;
+  background: var(--primary, #A855F7);
   color: #FFFFFF;
 }
 
-.map-tiles-badge {
-  padding: 0.35rem 0.65rem;
-  background: rgba(0, 0, 0, 0.65);
-  color: var(--text-light);
-  border-radius: 14px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  backdrop-filter: blur(6px);
+/* Compact, well-spaced top-right Leaflet zoom controls */
+.explore-map-container .leaflet-top.leaflet-right {
+  top: 12px;
+  right: 12px;
+}
+
+.explore-map-container .leaflet-control-zoom {
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
+}
+
+.explore-map-container .leaflet-bar a {
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+}
+
+/* Google Maps / Grab Style Bottom-Anchored Map Preview Card */
+.explore-map-preview-card {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 500;
+  background: color-mix(in srgb, var(--surface-solid, var(--bg-card)) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border-light));
+  border-radius: 16px;
+  padding: 0.85rem;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transform: translate3d(0, calc(100% + 16px), 0);
+  opacity: 0;
+  transition: transform 220ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)), opacity 180ms ease-out;
+  will-change: transform, opacity;
+  box-sizing: border-box;
+  max-width: calc(100% - 20px);
+}
+
+.explore-map-preview-card[data-state="open"] {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)), opacity 200ms ease-out;
+}
+
+.explore-map-preview-card[data-state="closed"] {
+  transform: translate3d(0, calc(100% + 16px), 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.map-preview-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+  min-width: 0;
+}
+
+.map-preview-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.map-preview-title {
+  margin: 0 0 0.3rem;
+  font-family: 'Plus Jakarta Sans', var(--font-sans);
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-preview-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.45rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.map-preview-distance,
+.map-preview-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.map-preview-rating {
+  color: #FBBF24;
+}
+
+.map-preview-budget {
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.map-preview-budget.muted {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.map-preview-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -0.25rem -0.25rem 0 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 150ms ease, color 150ms ease, transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.map-preview-close-btn:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.map-preview-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.map-preview-action-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0 0.75rem;
 }
 
 /* Custom Leaflet Dark Elements */
@@ -1984,6 +2366,90 @@ textarea,
   color: #FFFFFF;
 }
 
+.cafe-card-compact {
+  padding: 0.9rem 1rem;
+  background: var(--bg-card);
+  border-radius: 16px;
+}
+
+.cafe-card-row-1 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.45rem;
+  min-width: 0;
+}
+
+.cafe-distance-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg-card-subtle));
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  color: var(--primary-light, var(--primary));
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cafe-card-row-2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem 0.5rem;
+  margin-bottom: 0.75rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cafe-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cafe-meta-budget {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.cafe-meta-budget.no-budget {
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+.cafe-meta-budget.budget-fit-ok {
+  color: var(--income, #34D399);
+}
+
+.cafe-meta-budget.budget-fit-tight {
+  color: var(--warning, #FBBF24);
+}
+
+.cafe-meta-budget.budget-fit-over {
+  color: var(--expense, #F87171);
+}
+
+.cafe-meta-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #FBBF24;
+}
+
 .cafe-card-actions {
   display: flex;
   align-items: center;
@@ -1992,8 +2458,31 @@ textarea,
   gap: 0.5rem;
 }
 
+.cafe-card-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+  width: 100%;
+}
+
+.cafe-card-btn-details,
+.cafe-card-btn-expense {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cafe-card-btn-details {
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-card-subtle));
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--border-light));
+}
+
 .add-expense-quick-btn {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Empty State */
@@ -2023,28 +2512,58 @@ textarea,
    VOUCHERS & DEALS SECTION (Requirement 6)
    ========================================================================== */
 
+.vouchers-outer-card {
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
 .vouchers-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
+  padding-bottom: 0.9rem;
   border-bottom: 1px solid var(--border-light);
+}
+
+.vouchers-header-row.compact-header-only-tabs {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0.85rem;
+}
+
+.vouchers-subtitle-text {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0;
 }
 
 .vouchers-filter-tabs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  flex-wrap: nowrap;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg-card-subtle);
-  padding: 0.3rem;
-  border-radius: 24px;
+  padding: 0.28rem;
+  border-radius: 14px;
   border: 1px solid var(--border-light);
   max-width: 100%;
   box-sizing: border-box;
+}
+
+.vouchers-filter-tabs::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .voucher-tab-btn {
@@ -2052,17 +2571,18 @@ textarea,
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.35rem 0.75rem;
+  min-height: 44px;
+  padding: 0 0.8rem;
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  border-radius: 18px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border-radius: 10px;
   cursor: pointer;
   transition: all var(--transition-fast);
   white-space: nowrap;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
 }
 
 .voucher-tab-btn:hover {
@@ -2071,23 +2591,23 @@ textarea,
 
 .voucher-tab-btn.active {
   background: var(--primary);
-  color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  color: var(--text-on-primary, #FFFFFF);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .vouchers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 1.25rem;
+  gap: 0.85rem;
   width: 100%;
   min-width: 0;
 }
 
 .voucher-card {
-  background: var(--bg-card-subtle);
+  background: var(--bg-card);
   border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
-  padding: 1.25rem;
+  border-radius: 16px;
+  padding: 0.95rem 1rem;
   display: flex;
   flex-direction: column;
   transition: all var(--transition-fast);
@@ -2105,44 +2625,71 @@ textarea,
 }
 
 .voucher-card.expired-voucher {
-  opacity: 0.5;
-  filter: grayscale(0.5);
+  opacity: 0.55;
+  filter: grayscale(0.45);
 }
 
 .voucher-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.65rem;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  min-width: 0;
 }
 
 .voucher-cafe-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   background: none;
   border: none;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: var(--text-light);
+  color: var(--text-muted);
   cursor: pointer;
   transition: color var(--transition-fast);
   padding: 0;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
 }
 
-.voucher-cafe-link:hover {
+.voucher-cafe-link-static {
+  cursor: default;
+  opacity: 0.82;
+}
+
+.voucher-brand-truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voucher-cafe-link:not(.voucher-cafe-link-static):hover {
   color: var(--primary-light);
   text-decoration: underline;
 }
 
 .voucher-save-btn {
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -0.35rem -0.45rem -0.35rem 0;
+  background: transparent;
   border: none;
+  border-radius: 10px;
   color: var(--text-light);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  padding: 4px;
+  flex-shrink: 0;
+  transition: color var(--transition-fast), background var(--transition-fast), transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1));
 }
 
 .voucher-save-btn:hover {
   color: #FBBF24;
+  background: rgba(251, 191, 36, 0.1);
 }
 
 .voucher-save-btn.saved {
@@ -2153,15 +2700,17 @@ textarea,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.6rem;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 
 .voucher-value-badge {
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 800;
-  padding: 0.25rem 0.65rem;
-  border-radius: 12px;
+  padding: 0.22rem 0.6rem;
+  border-radius: 10px;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .voucher-value-badge.active {
@@ -2180,24 +2729,66 @@ textarea,
 }
 
 .voucher-min-spend {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .voucher-title {
   font-family: 'Plus Jakarta Sans', var(--font-sans);
-  font-size: 1rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-main);
-  margin-bottom: 0.4rem;
+  line-height: 1.3;
+  margin: 0 0 0.35rem;
 }
 
 .voucher-terms {
   font-size: 0.8rem;
-  color: var(--text-light);
-  line-height: 1.4;
-  margin-bottom: 1rem;
-  flex: 1;
+  color: var(--text-muted);
+  line-height: 1.42;
+  margin: 0 0 0.3rem;
+}
+
+.voucher-terms-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.voucher-terms-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: 0.35rem;
+  min-height: 44px;
+  color: var(--primary-light, var(--primary));
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: opacity 150ms ease, transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.voucher-terms-toggle:active,
+.explore-seg-tab:active,
+.explore-view-toggle-btn:active,
+.cafe-card-btn-details:active,
+.cafe-card-btn-expense:active,
+.map-preview-action-btn:active,
+.map-control-pill-btn:active,
+.voucher-save-btn:active,
+.voucher-copy-btn:active {
+  transform: scale(0.98) !important;
+}
+
+.voucher-terms-toggle:hover {
+  text-decoration: underline;
 }
 
 .voucher-card-footer {
@@ -2206,24 +2797,26 @@ textarea,
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem;
-  padding-top: 0.75rem;
+  margin-top: auto;
+  padding-top: 0.65rem;
   border-top: 1px dashed var(--border-light);
 }
 
 .voucher-code-wrapper {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.3);
   border: 1px solid var(--border-light);
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: hidden;
+  max-width: 100%;
 }
 
 .voucher-code-text {
   font-family: monospace;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: #F3EDF9;
   padding: 0.35rem 0.6rem;
 }
@@ -2232,14 +2825,90 @@ textarea,
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.35rem 0.6rem;
+  min-height: 44px;
+  padding: 0 0.7rem;
   border: none;
-  background: rgba(168, 85, 247, 0.2);
+  background: rgba(168, 85, 247, 0.22);
   color: #D8B4FE;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
   transition: all var(--transition-fast);
+}
+
+.voucher-view-link-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  text-decoration: none;
+}
+
+.voucher-no-code-tag {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Deal Terms & Source Bottom Sheet Modal */
+.deal-terms-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.deal-terms-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.deal-terms-block {
+  padding: 0.85rem;
+  border-radius: 12px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.deal-terms-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+
+.deal-terms-full-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+.deal-terms-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.deal-terms-meta-cell {
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  font-size: 0.82rem;
+  color: var(--text-main);
+}
+
+.deal-terms-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
 .voucher-copy-btn:hover:not(:disabled) {
@@ -2336,9 +3005,14 @@ textarea,
    ========================================================================== */
 
 @media (max-width: 1024px) {
+  /* Remove heavy outer box-inside-a-box wrappers on mobile & tablet */
+  .explore-page-wrapper {
+    padding-bottom: 7rem;
+  }
+
   .explore-split-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
+    gap: 1rem;
   }
 
   .explore-map-column,
@@ -2347,13 +3021,35 @@ textarea,
     max-width: 100%;
   }
 
+  .map-wrapper-card,
+  .cafe-list-card,
+  .vouchers-outer-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
   .explore-map-container,
+  .explore-map-skeleton,
   .map-view-container {
-    height: 340px;
+    height: 55dvh;
+    min-height: 380px;
+    border-radius: 16px;
+    overflow: hidden;
   }
 
   .cafe-list-scrollable {
-    max-height: 440px;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+    gap: 0.75rem;
+  }
+
+  .vouchers-filter-tabs {
+    width: 100%;
   }
 }
 
@@ -2363,10 +3059,18 @@ textarea,
     align-items: flex-start;
   }
 
+  .explore-filters-card {
+    padding: 0.85rem;
+    margin-bottom: 0.85rem;
+    border-radius: 16px;
+  }
+
   .mobile-filter-toggle {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    width: 100%;
+    justify-content: center;
   }
 
   .explore-filters-body {
@@ -2390,18 +3094,62 @@ textarea,
   }
 
   .explore-map-container,
+  .explore-map-skeleton,
   .map-view-container {
-    height: 280px;
+    height: 55dvh;
+    min-height: 380px;
+    border-radius: 16px;
+    overflow: hidden;
   }
 
   .vouchers-header-row {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 0.65rem;
   }
 
   .vouchers-filter-tabs {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .vouchers-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .explore-seg-tab {
+    font-size: 0.8rem;
+    padding: 0 0.55rem;
+  }
+
+  .explore-view-toggle-btn {
+    font-size: 0.76rem;
+    padding: 0 0.55rem;
+  }
+
+  .explore-search-box .search-input {
+    min-height: 44px;
+  }
+
+  .filter-chip {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 375px) {
+  .explore-mobile-tabs-bar {
+    gap: 0.35rem;
+  }
+
+  .explore-seg-tab {
+    font-size: 0.76rem;
+    padding: 0 0.4rem;
+  }
+
+  .explore-view-toggle-btn {
+    font-size: 0.72rem;
+    padding: 0 0.45rem;
+    gap: 0.2rem;
   }
 }
 

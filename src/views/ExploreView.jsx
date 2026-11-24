@@ -21,7 +21,19 @@ import { USE_STATIC_MAP, DEFAULT_LOCATION } from '../config/mapConfig';
 import { auth } from '../firebase';
 import { loadCrawledPlaces, loadCrawledDeals, attachDealsToPlaces } from '../services/exploreCrawlerService';
 import { searchLocation } from '../services/geocodeService';
-import { MapPin, CheckCircle2, RotateCcw, AlertTriangle, Coffee, Navigation } from 'lucide-react';
+import {
+  MapPin,
+  CheckCircle2,
+  RotateCcw,
+  AlertTriangle,
+  Coffee,
+  Navigation,
+  List,
+  Map as MapIcon,
+  Wallet,
+  X,
+  ExternalLink
+} from 'lucide-react';
 
 const LAST_LOCATION_KEY_PREFIX = 'kk_explore_last_location_';
 
@@ -56,18 +68,41 @@ function MapLoadingSkeleton() {
   return (
     <div className="explore-map-skeleton">
       <div className="skeleton-spinner"></div>
-      <div className="skeleton-text">Loading OpenStreetMap tiles and venues...</div>
+      <div className="skeleton-text">Loading map tiles and venues...</div>
     </div>
   );
 }
 
-export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets, onNavigateToCommunity }) {
+export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets }) {
   const { user } = useAuth();
   const userId = user?.id;
   // Demo/pitch users keep the sample partner cafés and vouchers. Everyone else
   // gets crawled real places and deals for wherever they search.
   const isDemo = Boolean(user?.isDemoUser);
   const { budgets, categories, transactions } = useFinance();
+
+  // Desktop (>= 1025px) keeps the multi-column split layout; mobile/tablet uses segmented tabs
+  const [isDesktopLayout, setIsDesktopLayout] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return window.matchMedia('(min-width: 1025px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(min-width: 1025px)');
+    const handleChange = (e) => setIsDesktopLayout(e.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    mq.addListener(handleChange);
+    return () => mq.removeListener(handleChange);
+  }, []);
+
+  // Mobile Top-Level Segmented Navigation & Nearby View Toggle
+  const [activeSectionTab, setActiveSectionTab] = useState('nearby'); // 'nearby' | 'deals'
+  const [nearbyViewMode, setNearbyViewMode] = useState('list'); // 'list' | 'map'
+  const [isBudgetBannerDismissed, setIsBudgetBannerDismissed] = useState(false);
 
   // Active Search Location. Demo users start in Ipoh (the sample data is there).
   // Real users start at their last searched location, or none until GPS/search.
@@ -111,12 +146,10 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     }, 2800);
   };
 
-  // Load places and deals for the active location. They load independently so
-  // places show up even while the deal crawler is still checking websites.
+  // Load places and deals for the active location independently
   useEffect(() => {
     let isMounted = true;
     if (!currentLocation) {
-      // Nothing to load until the user picks a place or allows GPS.
       setCafes([]);
       setRawDeals([]);
       setIsLoading(false);
@@ -137,7 +170,6 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
             latitude,
             longitude,
             getIdToken,
-            // Cached areas show instantly; newer server data replaces them quietly.
             onUpdate: (fresh) => { if (isMounted) setCafes(fresh); }
           });
         if (isMounted) {
@@ -253,7 +285,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo, currentLocation]);
 
-  // Food Budget Calculation (Requirement 4 & 7.1)
+  // Food Budget Calculation
   const foodCategory = useMemo(() => {
     return categories.find((c) =>
       c.name.toLowerCase().includes('food') ||
@@ -304,11 +336,10 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     setHasVoucher(false);
     setStudyFriendly(false);
     setSortBy('rating');
-    // Real users keep their chosen place; only demo mode resets to Ipoh.
     if (isDemo) setCurrentLocation(DEFAULT_LOCATION);
   };
 
-  // Toggle Save Voucher (Requirement 6.3 & 7)
+  // Toggle Save Voucher
   const handleToggleSaveVoucher = async (voucherId) => {
     if (!userId) {
       showToast('Please sign in to save vouchers to your wallet.');
@@ -317,13 +348,13 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     const updated = await toggleSaveVoucherId(userId, voucherId);
     setSavedVoucherIds(updated);
     if (updated.includes(voucherId)) {
-      showToast('Voucher saved to your wallet! ★');
+      showToast('Deal saved to your wallet! ★');
     } else {
-      showToast('Voucher removed from saved.');
+      showToast('Deal removed from saved.');
     }
   };
 
-  // Copy Promo Code Handler (Requirement 6.2)
+  // Copy Promo Code Handler
   const handleCopyCode = async (code) => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -344,7 +375,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     }
   };
 
-  // Add to Expenses Flow (Requirement 4 & 7.2)
+  // Add to Expenses Flow
   const handleAddToExpenses = (cafe) => {
     if (!onOpenAddTransaction) return;
 
@@ -362,6 +393,177 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
     });
   };
 
+  // Focus a specific venue on the map (switches mobile to Nearby -> Map view seamlessly)
+  const handleFocusCafeOnMap = (cafeId) => {
+    setSelectedCafeId(cafeId);
+    if (!isDesktopLayout) {
+      setActiveSectionTab('nearby');
+      setNearbyViewMode('map');
+      return;
+    }
+    const scrollTarget = document.querySelector('.main-wrapper') || window;
+    scrollTarget.scrollTo({ top: 360, behavior: 'smooth' });
+  };
+
+  const showGeoapifyCredit = cafes.some((c) => c.dataSource === 'geoapify');
+  const showBudgetBanner = !foodBudgetStatus?.hasBudget && !isBudgetBannerDismissed;
+
+  const renderBudgetBanner = () => {
+    if (!showBudgetBanner) return null;
+    return (
+      <div className="explore-budget-banner" role="note" aria-label="Food budget notice">
+        <div className="explore-budget-banner-left">
+          <Wallet size={15} className="explore-budget-banner-icon" />
+          <span className="explore-budget-banner-text">No Food budget set</span>
+        </div>
+        <div className="explore-budget-banner-actions">
+          {onNavigateToBudgets && (
+            <button
+              type="button"
+              className="explore-budget-banner-cta pressable"
+              onClick={onNavigateToBudgets}
+            >
+              <span>Set in Budgets</span>
+              <ExternalLink size={12} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="explore-budget-banner-dismiss pressable"
+            onClick={() => setIsBudgetBannerDismissed(true)}
+            aria-label="Dismiss food budget notice"
+            title="Dismiss"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderMapBlock = () => (
+    USE_STATIC_MAP ? (
+      <MapView
+        cafes={filteredCafes}
+        selectedCafeId={selectedCafeId}
+        onSelectCafe={(cafeId) => setSelectedCafeId(cafeId)}
+        onOpenDetailsModal={(cafe) => setDetailsModalCafe(cafe)}
+      />
+    ) : (
+      <Suspense fallback={<MapLoadingSkeleton />}>
+        <ExploreMap
+          cafes={filteredCafes}
+          vouchers={vouchers}
+          selectedCafeId={selectedCafeId}
+          onSelectCafe={(cafeId) => setSelectedCafeId(cafeId)}
+          onOpenDetailsModal={(cafe) => setDetailsModalCafe(cafe)}
+          onAddToExpenses={handleAddToExpenses}
+          currentLocation={currentLocation}
+          onUseCurrentLocation={isDemo ? undefined : handleUseCurrentLocation}
+          isLocating={isLocating}
+        />
+      </Suspense>
+    )
+  );
+
+  const renderNearbyListBody = () => {
+    if (isLoading) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '0.25rem 0' }}>
+          <ExploreLoader
+            key={`${currentLocation.latitude},${currentLocation.longitude}`}
+            messages={[
+              `Finding food places near ${currentLocation.area && currentLocation.area !== 'Nearby' ? currentLocation.area : 'you'}`,
+              'Checking cafés, restaurants and stalls on the map',
+              'Still working. The first search in a new area takes longer',
+              'Almost there'
+            ]}
+            intervalMs={6000}
+            hint="Areas other students have searched load in a second."
+          />
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="explore-skeleton-card" style={{ animationDelay: `${idx * 0.12}s` }}>
+              <SkeletonLine width="62%" height={14} />
+              <SkeletonLine width="46%" />
+              <SkeletonLine width="100%" height={36} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (fetchError) {
+      return (
+        <div className="explore-empty-state" style={{ padding: '2rem 1rem', textAlign: 'center' }}>
+          <AlertTriangle size={30} color="var(--expense)" style={{ marginBottom: '0.5rem' }} />
+          <h4 style={{ margin: '0 0 0.35rem' }}>Couldn&apos;t load nearby places</h4>
+          <p style={{ margin: '0 0 0.85rem', color: 'var(--text-muted)', fontSize: '0.84rem' }}>{fetchError}</p>
+          <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={handleRetryLoad}>
+            <RotateCcw size={14} /> Retry
+          </button>
+        </div>
+      );
+    }
+
+    if (filteredCafes.length === 0) {
+      return (
+        <div className="explore-empty-state">
+          <Coffee size={34} color="var(--primary-light)" style={{ opacity: 0.45, marginBottom: '0.4rem' }} />
+          <h4>No places found</h4>
+          <p>
+            {cafes.length === 0
+              ? 'Could not find places for this area right now.'
+              : 'No places match your current filters.'}
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            {cafes.length === 0 ? (
+              <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={handleRetryLoad}>
+                <RotateCcw size={14} /> Retry
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={handleResetFilters}>
+                <RotateCcw size={14} /> Reset Filters
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return filteredCafes.map((cafe) => (
+      <CafeCard
+        key={cafe.id}
+        cafe={cafe}
+        isSelected={cafe.id === selectedCafeId}
+        onSelect={(id) => setSelectedCafeId(id)}
+        onOpenDetails={(c) => setDetailsModalCafe(c)}
+        onAddToExpenses={handleAddToExpenses}
+        vouchers={vouchers}
+        foodBudgetStatus={foodBudgetStatus}
+      />
+    ));
+  };
+
+  const renderAttributionFooter = () => (
+    <footer className="explore-attribution-footer">
+      <span>
+        Map &amp; place data ©{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          OpenStreetMap
+        </a>{' '}
+        contributors
+        {showGeoapifyCredit && (
+          <>
+            {' '}·{' '}
+            <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">
+              Geoapify
+            </a>
+          </>
+        )}
+      </span>
+    </footer>
+  );
+
   return (
     <div className="explore-page-wrapper view-fade-in">
       {/* Toast Notification */}
@@ -372,9 +574,9 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         </div>
       )}
 
-      {/* Compact Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+      {/* Compact Page Header */}
+      <div className="explore-top-header-row">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', minWidth: 0 }}>
           <h2 className="explore-main-title" style={{ margin: 0 }}>
             {currentLocation ? `Explore ${currentLocation.area || 'Nearby'}` : 'Explore'}
           </h2>
@@ -392,56 +594,113 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         </div>
       </div>
 
-      {/* Top Summary Cards or Loading Skeleton (never flash 0 Places / 0 Deals while loading) */}
-      {!currentLocation ? null : isLoading ? (
-        <div
-          aria-label="Loading explore summary"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-            gap: '0.75rem',
-            marginBottom: '1rem'
-          }}
-        >
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="card"
-              style={{ height: '78px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.45rem' }}
+      {/* Mobile Top-Level Segmented Tabs directly below page header */}
+      {!isDesktopLayout && currentLocation && (
+        <div className="explore-mobile-tabs-bar">
+          <div className="explore-segmented-tabs" role="tablist" aria-label="Explore sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSectionTab === 'nearby'}
+              className={`explore-seg-tab pressable ${activeSectionTab === 'nearby' ? 'active' : ''}`}
+              onClick={() => setActiveSectionTab('nearby')}
             >
-              <SkeletonLine width="55%" height={12} />
-              <SkeletonLine width="40%" height={20} />
+              <span>Nearby</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSectionTab === 'deals'}
+              className={`explore-seg-tab pressable ${activeSectionTab === 'deals' ? 'active' : ''}`}
+              onClick={() => setActiveSectionTab('deals')}
+            >
+              <span>Deals</span>
+              <span className="explore-seg-count">({vouchers.length})</span>
+            </button>
+          </div>
+
+          {activeSectionTab === 'nearby' && (
+            <div className="explore-view-toggle" role="group" aria-label="Nearby view mode">
+              <button
+                type="button"
+                className={`explore-view-toggle-btn pressable ${nearbyViewMode === 'list' ? 'active' : ''}`}
+                onClick={() => setNearbyViewMode('list')}
+                aria-pressed={nearbyViewMode === 'list'}
+                aria-label="List view"
+              >
+                <List size={15} />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                className={`explore-view-toggle-btn pressable ${nearbyViewMode === 'map' ? 'active' : ''}`}
+                onClick={() => setNearbyViewMode('map')}
+                aria-pressed={nearbyViewMode === 'map'}
+                aria-label="Map view"
+              >
+                <MapIcon size={15} />
+                <span>Map</span>
+              </button>
             </div>
-          ))}
+          )}
         </div>
-      ) : (
-        <ExploreSummaryCards cafes={cafes} vouchers={vouchers} />
       )}
 
-      {/* Filters & Location Controls */}
-      <ExploreFilters
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        category={category}
-        onCategoryChange={setCategory}
-        budgetPreset={budgetPreset}
-        onBudgetPresetChange={setBudgetPreset}
-        hasVoucher={hasVoucher}
-        onHasVoucherToggle={() => setHasVoucher((prev) => !prev)}
-        studyFriendly={studyFriendly}
-        onStudyFriendlyToggle={() => setStudyFriendly((prev) => !prev)}
-        sortBy={sortBy}
-        onSortByChange={setSortBy}
-        onResetFilters={handleResetFilters}
-        totalResults={filteredCafes.length}
-        currentLocation={currentLocation}
-        onLocationChange={setCurrentLocation}
-        onUseCurrentLocation={handleUseCurrentLocation}
-        isLocating={isLocating}
-        onSearchLocation={handleSearchLocation}
-        isSearchingLocation={isSearchingLocation}
-        resetIncludesLocation={isDemo}
-      />
+      {/* Desktop Top Summary Cards or Loading Skeleton */}
+      {isDesktopLayout && currentLocation && (
+        isLoading ? (
+          <div
+            aria-label="Loading explore summary"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+              gap: '0.75rem',
+              marginBottom: '1rem'
+            }}
+          >
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="card"
+                style={{ height: '78px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.45rem' }}
+              >
+                <SkeletonLine width="55%" height={12} />
+                <SkeletonLine width="40%" height={20} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <ExploreSummaryCards cafes={cafes} vouchers={vouchers} />
+        )
+      )}
+
+      {/* Filters & Location Controls (always visible on Desktop, or on Nearby tab / empty location on Mobile) */}
+      {(isDesktopLayout || !currentLocation || activeSectionTab === 'nearby') && (
+        <ExploreFilters
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          category={category}
+          onCategoryChange={setCategory}
+          budgetPreset={budgetPreset}
+          onBudgetPresetChange={setBudgetPreset}
+          hasVoucher={hasVoucher}
+          onHasVoucherToggle={() => setHasVoucher((prev) => !prev)}
+          studyFriendly={studyFriendly}
+          onStudyFriendlyToggle={() => setStudyFriendly((prev) => !prev)}
+          sortBy={sortBy}
+          onSortByChange={setSortBy}
+          onResetFilters={handleResetFilters}
+          totalResults={filteredCafes.length}
+          currentLocation={currentLocation}
+          onLocationChange={setCurrentLocation}
+          onUseCurrentLocation={handleUseCurrentLocation}
+          isLocating={isLocating}
+          onSearchLocation={handleSearchLocation}
+          isSearchingLocation={isSearchingLocation}
+          resetIncludesLocation={isDemo}
+        />
+      )}
 
       {!currentLocation ? (
         <div className="card explore-empty-state" style={{ padding: '2.5rem 1.25rem', textAlign: 'center', marginBottom: '2rem' }}>
@@ -464,159 +723,107 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
             </>
           )}
         </div>
-      ) : (
-      <>
-      {/* Main Split Area: Interactive Map on one side, Scrollable Venue List on the other */}
-      <div className="explore-split-layout">
-        {/* Map Column */}
-        <div className="explore-map-column">
-          <div className="card map-wrapper-card">
-            <div className="map-card-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <MapPin size={17} color="var(--primary-light)" />
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  Interactive OpenStreetMap
-                </h3>
-              </div>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                {isLoading ? <><span className="explore-inline-spinner" /> Loading map pins</> : `${filteredCafes.length} markers showing`}
-              </span>
-            </div>
+      ) : isDesktopLayout ? (
+        /* DESKTOP MULTI-COLUMN LAYOUT (intact on lg: / >= 1025px) */
+        <>
+          {renderBudgetBanner()}
 
-            {USE_STATIC_MAP ? (
-              <MapView
-                cafes={filteredCafes}
-                selectedCafeId={selectedCafeId}
-                onSelectCafe={(cafeId) => setSelectedCafeId(cafeId)}
-                onOpenDetailsModal={(cafe) => setDetailsModalCafe(cafe)}
-              />
-            ) : (
-              <Suspense fallback={<MapLoadingSkeleton />}>
-                <ExploreMap
-                  cafes={filteredCafes}
-                  selectedCafeId={selectedCafeId}
-                  onSelectCafe={(cafeId) => setSelectedCafeId(cafeId)}
-                  onOpenDetailsModal={(cafe) => setDetailsModalCafe(cafe)}
-                  onAddToExpenses={handleAddToExpenses}
-                  currentLocation={currentLocation}
-                />
-              </Suspense>
-            )}
-          </div>
-        </div>
-
-        {/* Venue List Column */}
-        <div className="explore-list-column">
-          <div className="card cafe-list-card">
-            <div className="cafe-list-header">
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Coffee size={17} color="var(--primary-light)" />
-                <span>Nearby Food & Dining</span>
-              </h3>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                {isLoading ? <span className="explore-inline-spinner" aria-label="Loading" /> : `${filteredCafes.length} results`}
-              </span>
-            </div>
-
-            {/* List Body with Scroll */}
-            <div className="cafe-list-scrollable">
-              {isLoading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '0.5rem 0' }}>
-                  <ExploreLoader
-                    key={`${currentLocation.latitude},${currentLocation.longitude}`}
-                    messages={[
-                      `Finding food places near ${currentLocation.area && currentLocation.area !== 'Nearby' ? currentLocation.area : 'you'}`,
-                      'Checking cafés, restaurants and stalls on the map',
-                      'Still working. The first search in a new area takes longer',
-                      'Almost there'
-                    ]}
-                    intervalMs={6000}
-                    hint="Areas other students have searched load in a second."
-                  />
-                  {[0, 1, 2].map((idx) => (
-                    <div key={idx} className="explore-skeleton-card" style={{ animationDelay: `${idx * 0.12}s` }}>
-                      <SkeletonLine width="65%" height={14} />
-                      <SkeletonLine width="45%" />
-                      <SkeletonLine width="80%" />
-                    </div>
-                  ))}
-                </div>
-              ) : fetchError ? (
-                <div className="explore-empty-state" style={{ padding: '2rem 1rem', textAlign: 'center' }}>
-                  <AlertTriangle size={30} color="var(--expense)" style={{ marginBottom: '0.5rem' }} />
-                  <h4 style={{ margin: '0 0 0.35rem' }}>Couldn&apos;t load nearby places</h4>
-                  <p style={{ margin: '0 0 0.85rem', color: 'var(--text-muted)', fontSize: '0.84rem' }}>{fetchError}</p>
-                  <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={handleRetryLoad}>
-                    <RotateCcw size={14} /> Retry
-                  </button>
-                </div>
-              ) : filteredCafes.length === 0 ? (
-                <div className="explore-empty-state">
-                  <Coffee size={36} color="var(--primary-light)" style={{ opacity: 0.45, marginBottom: '0.5rem' }} />
-                  <h4>No places found</h4>
-                  <p>
-                    {cafes.length === 0
-                      ? 'Could not find places for this area right now.'
-                      : 'No places match your current filters.'}
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                    {cafes.length === 0 ? (
-                      <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: '44px' }} onClick={handleRetryLoad}>
-                        <RotateCcw size={14} /> Retry
-                      </button>
-                    ) : (
-                      <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={handleResetFilters}>
-                        <RotateCcw size={14} /> Reset Filters
-                      </button>
-                    )}
+          <div className="explore-split-layout">
+            {/* Map Column */}
+            <div className="explore-map-column">
+              <div className="card map-wrapper-card">
+                <div className="map-card-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <MapPin size={17} color="var(--primary-light)" />
+                    <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Interactive Map
+                    </h3>
                   </div>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {isLoading ? <><span className="explore-inline-spinner" /> Loading pins</> : `${filteredCafes.length} places`}
+                  </span>
+                </div>
+
+                {renderMapBlock()}
+              </div>
+            </div>
+
+            {/* Venue List Column */}
+            <div className="explore-list-column">
+              <div className="card cafe-list-card">
+                <div className="cafe-list-header">
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <Coffee size={17} color="var(--primary-light)" />
+                    <span>Nearby Food &amp; Dining</span>
+                  </h3>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    {isLoading ? <span className="explore-inline-spinner" aria-label="Loading" /> : `${filteredCafes.length} results`}
+                  </span>
+                </div>
+
+                <div className="cafe-list-scrollable">
+                  {renderNearbyListBody()}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <VouchersSection
+            vouchers={vouchers}
+            savedVoucherIds={savedVoucherIds}
+            onCopyCode={handleCopyCode}
+            onToggleSave={handleToggleSaveVoucher}
+            onSelectCafe={handleFocusCafeOnMap}
+            copiedCode={copiedCode}
+            isLoading={dealsLoading}
+            {...(isDemo ? {} : {
+              title: 'Deals Near You',
+              subtitle: 'Current promotions from restaurant websites, linked to outlets near your search, plus deals suggested by students.'
+            })}
+          />
+
+          {renderAttributionFooter()}
+        </>
+      ) : (
+        /* MOBILE-FIRST TABBED LAYOUT (zero nested box-in-box clutter) */
+        <div key={`${activeSectionTab}-${nearbyViewMode}`} className="explore-tab-panel">
+          {activeSectionTab === 'nearby' ? (
+            <>
+              {renderBudgetBanner()}
+
+              {nearbyViewMode === 'map' ? (
+                <div className="explore-mobile-map-stage">
+                  {renderMapBlock()}
                 </div>
               ) : (
-                filteredCafes.map((cafe) => (
-                  <CafeCard
-                    key={cafe.id}
-                    cafe={cafe}
-                    isSelected={cafe.id === selectedCafeId}
-                    onSelect={(id) => setSelectedCafeId(id)}
-                    onOpenDetails={(c) => setDetailsModalCafe(c)}
-                    onAddToExpenses={handleAddToExpenses}
-                    vouchers={vouchers}
-                    foodBudgetStatus={foodBudgetStatus}
-                    onNavigateToBudgets={onNavigateToBudgets}
-                  />
-                ))
+                <div className="explore-mobile-list-stage">
+                  {renderNearbyListBody()}
+                </div>
               )}
-            </div>
-          </div>
+
+              {renderAttributionFooter()}
+            </>
+          ) : (
+            <>
+              <VouchersSection
+                vouchers={vouchers}
+                savedVoucherIds={savedVoucherIds}
+                onCopyCode={handleCopyCode}
+                onToggleSave={handleToggleSaveVoucher}
+                onSelectCafe={handleFocusCafeOnMap}
+                copiedCode={copiedCode}
+                isLoading={dealsLoading}
+                hideSectionHeader={true}
+                {...(isDemo ? {} : {
+                  title: 'Deals Near You',
+                  subtitle: 'Current promotions matched to outlets near your search.'
+                })}
+              />
+
+              {renderAttributionFooter()}
+            </>
+          )}
         </div>
-      </div>
-
-      {cafes.some((c) => c.dataSource === 'geoapify') && (
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-light)', margin: '-0.5rem 0 1rem', textAlign: 'right' }}>
-          Place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors ·{' '}
-          <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Powered by Geoapify</a>
-        </p>
-      )}
-
-      {/* Vouchers and Deals Section Below the Map (Requirement 7) */}
-      <VouchersSection
-        vouchers={vouchers}
-        savedVoucherIds={savedVoucherIds}
-        onCopyCode={handleCopyCode}
-        onToggleSave={handleToggleSaveVoucher}
-        onSelectCafe={(cafeId) => {
-          setSelectedCafeId(cafeId);
-          const scrollTarget = document.querySelector('.main-wrapper') || window;
-          scrollTarget.scrollTo({ top: 380, behavior: 'smooth' });
-        }}
-        copiedCode={copiedCode}
-        isLoading={dealsLoading}
-        {...(isDemo ? {} : {
-          title: 'Deals Near You',
-          subtitle: 'Current promotions from restaurant websites, linked to outlets near your search, plus deals suggested by students.'
-        })}
-      />
-      </>
       )}
 
       {/* Cafe Details Modal */}
@@ -628,9 +835,8 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets,
         foodBudgetStatus={foodBudgetStatus}
         onAddToExpenses={handleAddToExpenses}
         onLocateOnMap={(cafeId) => {
-          setSelectedCafeId(cafeId);
-          const scrollTarget = document.querySelector('.main-wrapper') || window;
-          scrollTarget.scrollTo({ top: 380, behavior: 'smooth' });
+          setDetailsModalCafe(null);
+          handleFocusCafeOnMap(cafeId);
         }}
         onCopyVoucherCode={handleCopyCode}
         onSaveVoucher={handleToggleSaveVoucher}
