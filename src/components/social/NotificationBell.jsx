@@ -81,12 +81,13 @@ export default function NotificationBell({ onNavigateTab }) {
     <div className="notification-bell-wrapper" ref={dropdownRef}>
       <button
         type="button"
-        className="notification-bell-btn"
+        className="btn btn-secondary btn-sm notification-bell-btn"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={`Notifications (${unreadCount} unread)`}
+        aria-expanded={isOpen}
         title="Notifications"
       >
-        <Bell size={18} />
+        <Bell size={15} />
         {unreadCount > 0 && (
           <span className="notification-unread-badge">
             {unreadCount > 9 ? '9+' : unreadCount}

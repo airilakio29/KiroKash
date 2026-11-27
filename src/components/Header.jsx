@@ -190,7 +190,6 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
             aria-label="Theme Selector"
             aria-expanded={isThemeOpen}
           >
-            <span>{currentTheme?.icon || '⚡'}</span>
             <span style={{ fontWeight: 600 }}>{currentTheme?.name || 'Theme'}</span>
             <ChevronDown size={14} style={{ transform: isThemeOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
           </button>
@@ -248,7 +247,6 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
                     }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span>{t.icon}</span>
                       <span>{t.name}</span>
                     </span>
                     <span

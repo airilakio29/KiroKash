@@ -22,9 +22,9 @@ export const STORAGE_KEY_BOOT = 'kampuskash_theme_boot';
 export const DEFAULT_PRESET_ID = 'light';
 
 export const THEME_MODES = [
-  { id: 'light', name: 'Light', icon: '☀️', description: 'Tinted light theme' },
-  { id: 'dark', name: 'Dark', icon: '🌙', description: 'Modern midnight dark theme' },
-  { id: 'system', name: 'System', icon: '💻', description: 'Sync with system preferences' }
+  { id: 'light', name: 'Light', icon: '', description: 'Tinted light theme' },
+  { id: 'dark', name: 'Dark', icon: '', description: 'Modern midnight dark theme' },
+  { id: 'system', name: 'System', icon: '', description: 'Sync with system preferences' }
 ];
 
 /* ==========================================================================
@@ -127,7 +127,7 @@ const THEME_SPECS = [
   {
     id: 'light',
     name: 'Fintech Light',
-    icon: '☀️',
+    icon: '',
     description: 'Soft indigo-tinted light theme (Recommended)',
     isDecorativeCat: false,
     isDark: false,
@@ -151,7 +151,7 @@ const THEME_SPECS = [
   {
     id: 'rose',
     name: 'Rose Minimal',
-    icon: '🌸',
+    icon: '',
     description: 'Soft rose-pink gradient with deep rose accents',
     isDecorativeCat: false,
     isDark: false,
@@ -175,7 +175,7 @@ const THEME_SPECS = [
   {
     id: 'cute_cat',
     name: 'Campus Lilac',
-    icon: '🐱',
+    icon: '',
     description: 'Friendly lilac gradient with deep violet accents',
     isDecorativeCat: true,
     isDark: false,
@@ -199,7 +199,7 @@ const THEME_SPECS = [
   {
     id: 'forest',
     name: 'Nordic Pine',
-    icon: '🌲',
+    icon: '',
     description: 'Fresh pine-green gradient with deep forest accents',
     isDecorativeCat: false,
     isDark: false,
@@ -225,7 +225,7 @@ const THEME_SPECS = [
   {
     id: 'kiro',
     name: 'Fintech Dark',
-    icon: '🌙',
+    icon: '',
     description: 'Deep indigo midnight theme with electric accents',
     isDecorativeCat: false,
     isDark: true,
@@ -248,7 +248,7 @@ const THEME_SPECS = [
   {
     id: 'ocean',
     name: 'Ocean Blue',
-    icon: '🌊',
+    icon: '',
     description: 'Deep navy and azure ocean theme',
     isDecorativeCat: false,
     isDark: true,
@@ -271,7 +271,7 @@ const THEME_SPECS = [
   {
     id: 'mint',
     name: 'Mint Emerald',
-    icon: '🌿',
+    icon: '',
     description: 'Fresh mint and emerald campus theme',
     isDecorativeCat: false,
     isDark: true,
@@ -294,7 +294,7 @@ const THEME_SPECS = [
   {
     id: 'sunset',
     name: 'Sunset Orange',
-    icon: '🌅',
+    icon: '',
     description: 'Warm dusk purple melting into sunset orange',
     isDecorativeCat: false,
     isDark: true,
@@ -317,7 +317,7 @@ const THEME_SPECS = [
   {
     id: 'dark',
     name: 'Onyx Monochrome',
-    icon: '⚡',
+    icon: '',
     description: 'Near-black onyx with a violet undertone',
     isDecorativeCat: false,
     isDark: true,
@@ -340,7 +340,7 @@ const THEME_SPECS = [
   {
     id: 'purple',
     name: 'Classic Violet',
-    icon: '🔮',
+    icon: '',
     description: 'Signature rich violet theme',
     isDecorativeCat: false,
     isDark: true,

@@ -546,7 +546,7 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span>{preset.icon}</span> {preset.name}
+                    {preset.name}
                   </span>
                   {isSelected && (
                     <span style={{
