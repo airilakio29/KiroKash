@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import ConfirmModal from '../components/ConfirmModal';
-import { PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
+import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
 import { PITCH_MODE_ENABLED } from '../config/appConstants';
 import {
   PlusCircle,
@@ -37,7 +37,9 @@ const getHexFromToken = (tokenValue) => {
 };
 
 const getPresetColors = (presetId) => {
-  const preset = PRESET_THEMES.find(t => t.id === presetId) || PRESET_THEMES[0];
+  const preset = PRESET_THEMES.find(t => t.id === presetId)
+    || PRESET_THEMES.find(t => t.id === DEFAULT_PRESET_ID)
+    || PRESET_THEMES[0];
   return {
     primary: getHexFromToken(preset.tokens['--primary']),
     bgApp: getHexFromToken(preset.tokens['--bg-app']),
@@ -129,11 +131,11 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
 
   const handleResetTheme = () => {
     setUseCustomColors(false);
-    const defaultConfig = { presetId: 'light', customColors: null };
+    const defaultConfig = { presetId: DEFAULT_PRESET_ID, mode: 'dark', customColors: null };
     setActiveThemeConfig(defaultConfig);
     saveTheme(defaultConfig);
-    setCustomColors(getPresetColors('light'));
-    setMsg({ text: 'Theme reset to default (Fintech Light).', isError: false });
+    setCustomColors(getPresetColors(DEFAULT_PRESET_ID));
+    setMsg({ text: 'Theme reset to default (Onyx Monochrome).', isError: false });
   };
 
   const handleFileUpload = (e) => {

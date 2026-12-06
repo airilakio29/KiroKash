@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { Menu, Calendar, ShieldCheck, FileText, LogOut, ChevronDown, User, Users, Settings, Sparkles, Globe } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
-import { PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
+import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
 import UserAvatar from './UserAvatar';
 import NotificationBell from './social/NotificationBell';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
@@ -22,9 +22,9 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
   const { shouldRender: renderProfileDropdown, state: profileDropdownState } = useAnimatedPresence(isProfileOpen, 200);
   const [currentThemeId, setCurrentThemeId] = useState(() => {
     if (typeof document !== 'undefined') {
-      return document.documentElement.getAttribute('data-theme-preset') || loadSavedTheme()?.presetId || 'kiro';
+      return document.documentElement.getAttribute('data-theme-preset') || loadSavedTheme()?.presetId || DEFAULT_PRESET_ID;
     }
-    return 'kiro';
+    return DEFAULT_PRESET_ID;
   });
 
   const dropdownRef = useRef(null);
@@ -46,7 +46,9 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
     setIsThemeOpen(false);
   };
 
-  const currentTheme = PRESET_THEMES.find(t => t.id === currentThemeId) || PRESET_THEMES[0];
+  const currentTheme = PRESET_THEMES.find(t => t.id === currentThemeId)
+    || PRESET_THEMES.find(t => t.id === DEFAULT_PRESET_ID)
+    || PRESET_THEMES[0];
 
   // Derive a clean display name — never show UID or technical identifiers
   const displayName = (() => {

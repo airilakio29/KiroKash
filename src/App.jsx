@@ -820,9 +820,9 @@ function AppAuthenticator() {
   });
   const [currentTheme, setCurrentTheme] = useState(() => {
     if (typeof document !== 'undefined') {
-      return document.documentElement.getAttribute('data-theme') || 'light';
+      return document.documentElement.getAttribute('data-theme') || 'dark';
     }
-    return 'light';
+    return 'dark';
   });
 
   const [loaderDone, setLoaderDone] = useState(() => {
