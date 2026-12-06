@@ -19,7 +19,7 @@
 export const STORAGE_KEY_THEME = 'kampuskash_theme_mode';
 export const STORAGE_KEY_LEGACY = 'student_tracker_theme_customization';
 export const STORAGE_KEY_BOOT = 'kampuskash_theme_boot';
-export const DEFAULT_PRESET_ID = 'light';
+export const DEFAULT_PRESET_ID = 'dark';
 
 export const THEME_MODES = [
   { id: 'light', name: 'Light', icon: '', description: 'Tinted light theme' },
@@ -128,7 +128,7 @@ const THEME_SPECS = [
     id: 'light',
     name: 'Fintech Light',
     icon: '',
-    description: 'Soft indigo-tinted light theme (Recommended)',
+    description: 'Soft indigo-tinted light theme',
     isDecorativeCat: false,
     isDark: false,
     bg: ['#CFD8FF', '#DAD6FF', '#E6D6FA'],
@@ -318,7 +318,7 @@ const THEME_SPECS = [
     id: 'dark',
     name: 'Onyx Monochrome',
     icon: '',
-    description: 'Near-black onyx with a violet undertone',
+    description: 'Near-black onyx with a violet undertone (Recommended)',
     isDecorativeCat: false,
     isDark: true,
     bg: ['#06040B', '#0D0916', '#150E26'],
@@ -505,7 +505,7 @@ export const PRESET_THEMES = THEME_SPECS.map((spec) => {
 });
 
 export const LIGHT_TOKENS = PRESET_THEMES.find((t) => t.id === 'light').tokens;
-export const DARK_TOKENS = PRESET_THEMES.find((t) => t.id === 'kiro').tokens;
+export const DARK_TOKENS = PRESET_THEMES.find((t) => t.id === 'dark').tokens;
 
 export function getSystemTheme() {
   if (typeof window === 'undefined' || !window.matchMedia) return 'light';
@@ -538,7 +538,7 @@ export function syncMetaThemeColor(color) {
 function resolvePresetId(themeConfig) {
   let id = themeConfig.presetId || DEFAULT_PRESET_ID;
   if (id === 'system') {
-    id = getSystemTheme() === 'dark' ? 'kiro' : 'light';
+    id = getSystemTheme() === 'dark' ? 'dark' : 'light';
   }
   return PRESET_THEMES.some((t) => t.id === id) ? id : DEFAULT_PRESET_ID;
 }
@@ -548,7 +548,9 @@ export function applyThemeTokens(themeConfig) {
   const root = document.documentElement;
 
   const presetId = resolvePresetId(themeConfig);
-  const preset = PRESET_THEMES.find((t) => t.id === presetId) || PRESET_THEMES[0];
+  const preset = PRESET_THEMES.find((t) => t.id === presetId)
+    || PRESET_THEMES.find((t) => t.id === DEFAULT_PRESET_ID)
+    || PRESET_THEMES[0];
   const { tokens, isDark } = themeConfig.customColors
     ? buildThemeTokens(preset.spec, themeConfig.customColors)
     : { tokens: preset.tokens, isDark: preset.isDark };
@@ -600,7 +602,7 @@ export function readSavedThemeConfig() {
       if (urlTheme === 'dark' || urlTheme === 'light') {
         return {
           mode: urlTheme,
-          presetId: urlTheme === 'dark' ? 'kiro' : 'light',
+          presetId: urlTheme === 'dark' ? 'dark' : 'light',
           customColors: null
         };
       }
@@ -611,7 +613,7 @@ export function readSavedThemeConfig() {
     if (typeof localStorage !== 'undefined') {
       // The full config is the source of truth for WHICH preset is active. (The
       // coarse mode key only ever stores light/dark/system, so reading it first
-      // used to silently revert e.g. "Rose Minimal" to "Fintech Light" on reload.)
+      // used to silently revert e.g. "Rose Minimal" to the default theme on reload.)
       const legacySaved = localStorage.getItem(STORAGE_KEY_LEGACY);
       if (legacySaved) {
         const config = JSON.parse(legacySaved);
@@ -623,9 +625,9 @@ export function readSavedThemeConfig() {
           mode: savedMode,
           presetId:
             savedMode === 'dark'
-              ? 'kiro'
+              ? 'dark'
               : savedMode === 'system'
-                ? (getSystemTheme() === 'dark' ? 'kiro' : 'light')
+                ? (getSystemTheme() === 'dark' ? 'dark' : 'light')
                 : 'light',
           customColors: null
         };
@@ -634,7 +636,7 @@ export function readSavedThemeConfig() {
   } catch (e) {
     console.warn('Failed to load theme from LocalStorage', e);
   }
-  return { presetId: DEFAULT_PRESET_ID, mode: 'light', customColors: null };
+  return { presetId: DEFAULT_PRESET_ID, mode: 'dark', customColors: null };
 }
 
 export function loadSavedTheme() {
@@ -658,7 +660,7 @@ export function saveTheme(themeConfig) {
 }
 
 export function setThemeMode(mode) {
-  const presetId = mode === 'dark' ? 'kiro' : (mode === 'system' ? (getSystemTheme() === 'dark' ? 'kiro' : 'light') : 'light');
+  const presetId = mode === 'dark' ? 'dark' : (mode === 'system' ? (getSystemTheme() === 'dark' ? 'dark' : 'light') : 'light');
   const config = { mode, presetId, customColors: null };
   saveTheme(config);
   return config;
