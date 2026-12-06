@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-theme-preset="dark" data-theme-mode="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -18,8 +18,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="KampusKash" />
     <meta name="application-name" content="KampusKash" />
-    <meta name="theme-color" content="#CFD8FF" />
-    <meta name="msapplication-TileColor" content="#CFD8FF" />
+    <meta name="theme-color" content="#06040B" />
+    <meta name="msapplication-TileColor" content="#06040B" />
+    <style>
+      html {
+        background-color: var(--bg-app, #0D0916);
+        background: var(--bg-app-gradient, linear-gradient(165deg, #06040B 0%, #0D0916 52%, #150E26 100%));
+        color: var(--text-main, #F5F0FF);
+        color-scheme: dark;
+      }
+    </style>
     <script>
       (function() {
         try {
@@ -33,7 +41,8 @@
               }
               r.style.colorScheme = data.isDark ? 'dark' : 'light';
               r.setAttribute('data-theme', data.isDark ? 'dark' : 'light');
-              r.setAttribute('data-theme-preset', data.presetId || 'light');
+              r.setAttribute('data-theme-preset', data.presetId || 'dark');
+              r.setAttribute('data-theme-mode', data.isDark ? 'dark' : 'light');
               if (data.presetId === 'kiro') r.setAttribute('data-kiro', 'true');
               var tc = data.tokens['--theme-color'];
               if (tc) {

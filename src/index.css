@@ -3,67 +3,68 @@
    ========================================================================== */
 
 :root {
-  /* Clean Fintech Light Tokens (Default theme) */
-  --bg-app: #DAD6FF;
-  --bg-app-gradient: linear-gradient(165deg, #CFD8FF 0%, #DAD6FF 52%, #E6D6FA 100%);
-  --bg-card: #EEF0FF;
-  --bg-card-subtle: #E0E4FF;
-  --bg-sidebar: #2A3392;
-  --bg-sidebar-active: #4A52C8;
+  /* Onyx Monochrome Tokens (Default theme) */
+  color-scheme: dark;
+  --bg-app: #0D0916;
+  --bg-app-gradient: linear-gradient(165deg, #06040B 0%, #0D0916 52%, #150E26 100%);
+  --bg-card: #150F22;
+  --bg-card-subtle: #1D1530;
+  --bg-sidebar: #040207;
+  --bg-sidebar-active: #4C1D95;
 
-  --primary: #4338CA;
-  --primary-hover: #382FAA;
-  --primary-light: #C7CEFF;
-  --primary-badge: #BFC8FF;
-  --accent-fg: #3730A3;
+  --primary: #B26BFA;
+  --primary-hover: #BE83FB;
+  --primary-light: #E5D0FF;
+  --primary-badge: #C99BFF;
+  --accent-fg: #E5D0FF;
 
-  --text-main: #171A45;
-  --text-muted: #40467F;
-  --text-light: #4B5189;
-  --text-white: #FFFFFF;
-  --text-on-primary: #FFFFFF;
-  --text-on-income: #FFFFFF;
-  --text-on-expense: #FFFFFF;
+  --text-main: #F5F0FF;
+  --text-muted: #C9BEDF;
+  --text-light: #B3A6CE;
+  --text-white: #040207;
+  --text-on-primary: #040207;
+  --text-on-income: #040207;
+  --text-on-expense: #040207;
 
-  --income: #065F46;
-  --income-bg: color-mix(in srgb, #065F46 14%, transparent);
-  --expense: #991B1B;
-  --expense-bg: color-mix(in srgb, #991B1B 14%, transparent);
-  --warning: #8F4108;
-  --warning-bg: color-mix(in srgb, #8F4108 16%, transparent);
+  --income: #2DD4BF;
+  --income-bg: color-mix(in srgb, #2DD4BF 20%, transparent);
+  --expense: #FDA4AF;
+  --expense-bg: color-mix(in srgb, #FDA4AF 20%, transparent);
+  --warning: #FBBF24;
+  --warning-bg: color-mix(in srgb, #FBBF24 20%, transparent);
 
-  --border-light: rgba(67, 56, 202, 0.26);
-  --border-focus: #4338CA;
+  --border-light: rgba(190, 150, 255, 0.24);
+  --border-focus: #B26BFA;
 
-  --overlay-rgb: 23, 26, 69;
-  --shadow-rgb: 17, 20, 52;
-  --surface-solid: #EEF0FF;
-  --input-bg: #E0E4FF;
-  --input-border: color-mix(in srgb, #171A45 30%, transparent);
-  --tooltip-bg: #2A3392;
+  --overlay-rgb: 255, 255, 255;
+  --shadow-rgb: 0, 0, 0;
+  --surface-solid: #211B2D;
+  --input-bg: #1D1530;
+  --input-border: color-mix(in srgb, #F5F0FF 30%, transparent);
+  --tooltip-bg: #040207;
   --tooltip-text: #FFFFFF;
-  --chart-bg: #E0E4FF;
-  --scrim: rgba(17, 20, 52, 0.55);
+  --chart-bg: #1D1530;
+  --scrim: rgba(0, 0, 0, 0.7);
 
   --sidebar-text: #FFFFFF;
-  --sidebar-text-muted: #BFC2DE;
+  --sidebar-text-muted: #B4B3B5;
   --sidebar-active-text: #FFFFFF;
   --sidebar-overlay-rgb: 255, 255, 255;
 
-  --provider-btn-bg: #F7F8FF;
+  --provider-btn-bg: #F9F3FF;
   --provider-btn-text: #1F2937;
   --provider-btn-border: rgba(31, 41, 55, 0.28);
-  --theme-color: #CFD8FF;
+  --theme-color: #06040B;
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-xl: 18px;
 
-  --shadow-sm: 0 1px 3px 0 rgba(17, 20, 52, 0.1);
-  --shadow-card: 0 4px 14px -2px rgba(17, 20, 52, 0.18), 0 1px 3px rgba(17, 20, 52, 0.1);
-  --shadow-hover: 0 14px 28px -6px rgba(17, 20, 52, 0.24);
-  --shadow-modal: 0 24px 48px -12px rgba(17, 20, 52, 0.34);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 4px 14px -2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-hover: 0 14px 28px -6px rgba(0, 0, 0, 0.6);
+  --shadow-modal: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
   --shadow-lg: var(--shadow-modal);
   --shadow-glow: var(--shadow-card);
 
@@ -86,7 +87,7 @@
   --success: var(--income);
   --danger: var(--expense);
   --shadow-md: var(--shadow-card);
-  --accent-glow: color-mix(in srgb, var(--primary) 14%, transparent);
+  --accent-glow: color-mix(in srgb, var(--primary) 20%, transparent);
   --gold-sparkle: var(--warning);
 
   --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
