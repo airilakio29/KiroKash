@@ -1,75 +1,77 @@
 import React from 'react';
-import { PieChart, Wallet, PiggyBank, FileText } from 'lucide-react';
+import { Utensils, Flame, Receipt } from 'lucide-react';
 
-const COMPACT_PROMPTS = [
+const KASH_SUGGESTED_PROMPTS = [
   {
-    label: 'Analyse spending',
-    prompt: 'Analyse my spending.',
-    Icon: PieChart
+    label: 'Can I afford dinner tonight?',
+    prompt: 'Can I afford dinner tonight?',
+    Icon: Utensils
   },
   {
-    label: 'Budget RM900',
-    prompt: 'Create a monthly budget of RM900.',
-    Icon: Wallet
+    label: 'Roast my spending this week',
+    prompt: 'Roast my spending this week',
+    Icon: Flame
   },
   {
-    label: 'Save RM1,000',
-    prompt: 'Help me create a savings plan to save RM1,000.',
-    Icon: PiggyBank
-  },
-  {
-    label: 'Monthly summary',
-    prompt: 'Give me a monthly financial summary.',
-    Icon: FileText
+    label: 'Log a RM12 lunch expense',
+    prompt: 'Log a RM12 lunch expense',
+    Icon: Receipt
   }
 ];
 
 export default function SuggestedQuestions({ onSelectQuestion, disabled = false }) {
   return (
     <div
-      className="ai-suggested-prompts-bar no-scrollbar"
+      className="kash-suggested-prompts"
       role="group"
-      aria-label="Quick AI prompts"
+      aria-label="Suggested prompts for Kash"
       style={{
         display: 'flex',
-        flexWrap: 'nowrap',
-        alignItems: 'center',
-        gap: '0.45rem',
-        overflowX: 'auto',
-        padding: '0.5rem 0.9rem 0.45rem',
-        borderTop: '1px solid var(--border-light)',
-        background: 'var(--bg-card)',
-        WebkitOverflowScrolling: 'touch',
-        flexShrink: 0
+        flexDirection: 'column',
+        gap: '0.15rem',
+        width: '100%',
+        maxWidth: '520px',
+        margin: '0 auto',
+        padding: '0.25rem 0.75rem 0.35rem',
+        flexShrink: 0,
+        boxSizing: 'border-box'
       }}
     >
-      {COMPACT_PROMPTS.map(({ label, prompt, Icon }) => (
+      {KASH_SUGGESTED_PROMPTS.map(({ label, prompt, Icon }) => (
         <button
           key={label}
           type="button"
           onClick={() => onSelectQuestion(prompt)}
           disabled={disabled}
-          className="ai-suggestion-chip"
+          className="kash-suggestion-row"
           style={{
-            display: 'inline-flex',
+            display: 'flex',
             alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.38rem 0.72rem',
-            borderRadius: '999px',
-            background: 'var(--bg-card-subtle)',
-            border: '1px solid var(--border-light)',
-            color: 'var(--text-main)',
-            fontSize: '0.76rem',
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
+            gap: '0.75rem',
+            width: '100%',
+            padding: '0.62rem 0.85rem',
+            borderRadius: '14px',
+            background: 'transparent',
+            border: 'none',
+            color: '#E4E4E7',
+            fontSize: '0.9rem',
+            fontWeight: 500,
+            textAlign: 'left',
             cursor: disabled ? 'not-allowed' : 'pointer',
-            transition: 'all 0.16s ease',
-            opacity: disabled ? 0.6 : 1
+            transition: 'background 0.16s ease, color 0.16s ease, transform 0.14s ease',
+            opacity: disabled ? 0.5 : 1,
+            minHeight: '42px',
+            boxSizing: 'border-box'
           }}
         >
-          <Icon size={13} color="var(--primary)" style={{ flexShrink: 0 }} />
-          <span>{label}</span>
+          <Icon
+            size={17}
+            strokeWidth={1.6}
+            style={{ color: '#A78BFA', flexShrink: 0, opacity: 0.9 }}
+          />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {label}
+          </span>
         </button>
       ))}
     </div>

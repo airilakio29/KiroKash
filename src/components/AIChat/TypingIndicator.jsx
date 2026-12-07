@@ -1,12 +1,12 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import KashSparkleIcon from './KashSparkleIcon';
 
 export default function TypingIndicator() {
   return (
     <div
       style={{
         display: 'flex',
-        alignItems: 'flex-start',
+        alignItems: 'center',
         gap: '0.65rem',
         marginBottom: '1rem',
         animation: 'fadeIn 0.25s ease-out'
@@ -14,43 +14,39 @@ export default function TypingIndicator() {
     >
       <div
         style={{
-          width: '32px',
-          height: '32px',
+          width: '30px',
+          height: '30px',
           borderRadius: '50%',
-          background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)',
+          background: 'rgba(168, 85, 247, 0.12)',
+          border: '1px solid rgba(168, 85, 247, 0.24)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#FFFFFF',
-          flexShrink: 0,
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)'
+          flexShrink: 0
         }}
       >
-        <Sparkles size={16} />
+        <KashSparkleIcon size={17} />
       </div>
 
       <div
         style={{
-          padding: '0.85rem 1.15rem',
-          borderRadius: '16px',
-          borderBottomLeftRadius: '4px',
-          background: 'var(--bg-card-subtle)',
-          border: '1px solid var(--border-light)',
+          padding: '0.65rem 1rem',
+          borderRadius: '18px',
+          background: 'rgba(255, 255, 255, 0.04)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           display: 'flex',
           alignItems: 'center',
-          gap: '0.4rem',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+          gap: '0.45rem'
         }}
       >
         <span
           style={{
             fontSize: '0.82rem',
-            color: 'var(--text-muted)',
-            marginRight: '0.35rem',
+            color: '#A1A1AA',
             fontWeight: 500
           }}
         >
-          KampusKash AI is analyzing
+          Kash is thinking
         </span>
         <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
           <span className="ai-typing-dot" style={{ animationDelay: '0ms' }} />

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import ChatWindow from './ChatWindow';
+import KashSparkleIcon from './KashSparkleIcon';
 import { useVisualViewport, useIosBodyScrollLock } from '../../hooks/useVisualViewport';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
-export default function FloatingChatButton({ isOpen, onToggle }) {
+export default function FloatingChatButton({ isOpen, onToggle, onOpenAddTransaction }) {
   const [hasBeenOpened, setHasBeenOpened] = useState(false);
   const overlayRef = useRef(null);
   const { isMobileViewport } = useVisualViewport({
@@ -39,14 +40,14 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
       <button
         onClick={() => onToggle(!isOpen)}
         className="kampuskash-ai-fab"
-        aria-label="KampusKash AI Financial Assistant"
-        title="KampusKash AI Personal Assistant"
+        aria-label="Kash Financial Assistant"
+        title="Ask Kash"
       >
         {isOpen ? (
           <X size={22} />
         ) : (
           <>
-            <Sparkles size={22} />
+            <KashSparkleIcon size={24} />
             <span
               style={{
                 position: 'absolute',
@@ -70,7 +71,7 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
           className="kampuskash-ai-backdrop"
           data-state={backdropState}
           onClick={() => onToggle(false)}
-          aria-label="Close AI Assistant overlay"
+          aria-label="Close Kash overlay"
         />
       )}
 
@@ -100,6 +101,7 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
           <div className={`kampuskash-ai-sheet-inner ${isOpen ? 'is-open' : 'is-closed'}`}>
             <ChatWindow
               onClose={() => onToggle(false)}
+              onOpenAddTransaction={onOpenAddTransaction}
               isModal={true}
             />
           </div>
