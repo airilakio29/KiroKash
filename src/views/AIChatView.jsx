@@ -65,17 +65,31 @@ export default function AIChatView({ onBack }) {
           flexWrap: 'nowrap',
           gap: '0.5rem',
           padding: isMobileViewport
-            ? 'max(0.5rem, env(safe-area-inset-top, 0px)) 0.85rem 0.5rem'
-            : '0.6rem 0.9rem',
+            ? 'max(0.5rem, env(safe-area-inset-top, 0px)) 0.75rem 0.5rem'
+            : '0.55rem 0.85rem',
           background: 'var(--bg-card-subtle)',
           borderBottom: '1px solid var(--border-light)',
           flexShrink: 0,
-          overflowX: 'auto',
-          WebkitOverflowScrolling: 'touch',
+          width: '100%',
+          minWidth: 0,
+          boxSizing: 'border-box',
+          overflow: 'hidden',
           touchAction: 'none'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+        <div
+          className="ai-chat-top-tabs"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            minWidth: 0,
+            flex: '0 1 auto',
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            WebkitOverflowScrolling: 'touch'
+          }}
+        >
           {onBack && (
             <button
               type="button"
@@ -101,11 +115,11 @@ export default function AIChatView({ onBack }) {
           <button
             onClick={() => setActiveTab('chat')}
             style={{
-              padding: '0.45rem 0.85rem',
+              padding: '0.45rem 0.8rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'chat' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'chat' ? '#FFFFFF' : 'var(--text-muted)',
+              color: activeTab === 'chat' ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-muted)',
               fontWeight: 700,
               fontSize: '0.82rem',
               cursor: 'pointer',
@@ -113,6 +127,7 @@ export default function AIChatView({ onBack }) {
               alignItems: 'center',
               gap: '0.35rem',
               whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'background 0.2s ease, color 0.2s ease'
             }}
           >
@@ -123,11 +138,11 @@ export default function AIChatView({ onBack }) {
           <button
             onClick={() => setActiveTab('insights')}
             style={{
-              padding: '0.45rem 0.85rem',
+              padding: '0.45rem 0.8rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'insights' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'insights' ? '#FFFFFF' : 'var(--text-muted)',
+              color: activeTab === 'insights' ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-muted)',
               fontWeight: 700,
               fontSize: '0.82rem',
               cursor: 'pointer',
@@ -135,6 +150,7 @@ export default function AIChatView({ onBack }) {
               alignItems: 'center',
               gap: '0.35rem',
               whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'background 0.2s ease, color 0.2s ease'
             }}
           >
@@ -145,11 +161,11 @@ export default function AIChatView({ onBack }) {
           <button
             onClick={() => setActiveTab('report')}
             style={{
-              padding: '0.45rem 0.85rem',
+              padding: '0.45rem 0.8rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'report' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'report' ? '#FFFFFF' : 'var(--text-muted)',
+              color: activeTab === 'report' ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-muted)',
               fontWeight: 700,
               fontSize: '0.82rem',
               cursor: 'pointer',
@@ -157,6 +173,7 @@ export default function AIChatView({ onBack }) {
               alignItems: 'center',
               gap: '0.35rem',
               whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'background 0.2s ease, color 0.2s ease'
             }}
           >
@@ -165,7 +182,20 @@ export default function AIChatView({ onBack }) {
           </button>
         </div>
 
-        <div style={{ fontSize: '0.74rem', color: 'var(--text-light)', opacity: 0.85, whiteSpace: 'nowrap' }} className="hidden-on-mobile">
+        <div
+          className="hidden-on-mobile ai-suite-subtitle"
+          style={{
+            fontSize: '0.74rem',
+            color: 'var(--text-light)',
+            opacity: 0.85,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            minWidth: 0,
+            flex: '0 1 auto',
+            textAlign: 'right'
+          }}
+        >
           KampusKash Intelligence Suite • Groq LPU AI
         </div>
       </div>
@@ -188,6 +218,14 @@ export default function AIChatView({ onBack }) {
       <style>{`
         .ai-mobile-back-btn {
           display: none;
+        }
+        .ai-chat-top-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        @media (max-width: 1120px) {
+          .ai-suite-subtitle {
+            display: none !important;
+          }
         }
         @media (max-width: 768px) {
           .ai-mobile-back-btn {

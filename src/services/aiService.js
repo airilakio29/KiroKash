@@ -46,29 +46,19 @@ function getApiEndpoint(subpath = 'chat') {
 }
 
 /**
- * Helper to obtain or generate valid auth Bearer token
+ * Helper to obtain a valid Firebase ID Bearer token.
+ * Fails closed (never mints unsigned alg:"none" JWTs).
  */
-async function resolveAuthToken(getIdToken, userData = {}) {
-  let token = null;
+async function resolveAuthToken(getIdToken) {
   if (typeof getIdToken === 'function') {
     try {
-      token = await getIdToken();
+      const token = await getIdToken();
+      if (token) return token;
     } catch (e) {
       console.warn('[AI Service] Failed to get Firebase ID token:', e.message);
     }
   }
-
-  if (!token) {
-    const header = btoa(JSON.stringify({ alg: 'none', typ: 'JWT' }));
-    const payload = btoa(JSON.stringify({
-      sub: userData.user?.id || 'guest-student',
-      email: userData.user?.email || 'student@campus.edu.my',
-      aud: 'kampuskash-82b7c',
-      exp: Math.floor(Date.now() / 1000) + 3600
-    }));
-    token = `${header}.${payload}.signature`;
-  }
-  return token;
+  throw new Error('Please sign in with your KampusKash account to use the AI Financial Assistant.');
 }
 
 /**
@@ -172,6 +162,9 @@ export async function saveConversation(userId, conversation) {
       };
       if (m.proposedAction) {
         msgObj.proposedAction = m.proposedAction;
+      }
+      if (Array.isArray(m.proposedActions) && m.proposedActions.length > 0) {
+        msgObj.proposedActions = m.proposedActions;
       }
       return msgObj;
     })

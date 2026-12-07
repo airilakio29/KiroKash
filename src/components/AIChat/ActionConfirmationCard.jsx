@@ -92,7 +92,15 @@ export default function ActionConfirmationCard({
   if (!action) return null;
 
   const resolvedActionId = action.actionId || action.id;
-  const { actionType, summary, details, amount, category, account, date, status, expiresAt } = action;
+  const details = action.details || action.payload || {};
+  const actionType = action.actionType || action.type;
+  const summary = action.summary;
+  const amount = action.amount ?? details.amount ?? details.monthlyLimit ?? details.targetAmount;
+  const category = action.category || details.categoryName || details.category || null;
+  const account = action.account || details.accountName || details.account || null;
+  const date = action.date || details.date || details.targetDate || null;
+  const status = action.status || 'pending';
+  const expiresAt = action.expiresAt;
   const meta = getActionMeta(actionType);
 
   const isExpired = expiresAt && Date.now() > expiresAt;
@@ -449,7 +457,7 @@ export default function ActionConfirmationCard({
                 justifyContent: 'center',
                 gap: '0.35rem',
                 background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)',
-                color: '#FFFFFF',
+                color: 'var(--text-on-primary, #FFFFFF)',
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
                 flex: '1 1 auto',
                 cursor: isSubmitting || disabled ? 'not-allowed' : 'pointer'

@@ -31,6 +31,8 @@ import TypingIndicator from './TypingIndicator';
 import ConversationDrawer from './ConversationDrawer';
 import ActionHistoryDrawer from './ActionHistoryDrawer';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
+import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
+import { getLocalDateString } from '../../services/transactionService';
 
 export default function ChatWindow({
   onClose,
@@ -171,10 +173,30 @@ export default function ChatWindow({
         getIdToken: getIdTokenFn
       });
 
+      const strippedReply = extractAndStripActionBlocks(response.reply || '');
+      let resolvedActions = Array.isArray(response.proposedActions) && response.proposedActions.length > 0
+        ? response.proposedActions
+        : (response.proposedAction ? [response.proposedAction] : []);
+
+      // Defensive fallback: if any raw action JSON slipped past backend, turn into confirmation cards
+      if (resolvedActions.length === 0 && strippedReply.actions.length > 0) {
+        const seed = String(Date.now());
+        resolvedActions = strippedReply.actions.map((act, idx) => toClientConfirmationAction(act, idx, seed));
+      }
+
+      const cleanReplyText = strippedReply.cleanText || (
+        resolvedActions.length > 0
+          ? (resolvedActions.length === 1
+            ? `I've prepared this action for your review: **${resolvedActions[0].summary || 'Financial Action'}**. Please confirm or cancel below.`
+            : `I've prepared **${resolvedActions.length} actions** for your review. Please confirm or cancel each card below.`)
+          : response.reply
+      );
+
       const aiMessageObj = {
         role: 'assistant',
-        content: response.reply,
-        proposedAction: response.proposedAction || null,
+        content: cleanReplyText,
+        proposedAction: resolvedActions[0] || null,
+        proposedActions: resolvedActions.length > 0 ? resolvedActions : null,
         timestamp: response.timestamp || new Date().toISOString()
       };
 
@@ -216,7 +238,88 @@ export default function ChatWindow({
     }
   };
 
-  // Confirm and Execute an AI Action Proposal (Feature 2 & 6)
+  // Helper to update a single action card's status across proposedActions & proposedAction
+  const updateActionStatusInMessages = (prevMessages, targetActionId, nextStatus, fallbackAction) =>
+    prevMessages.map(msg => {
+      let changed = false;
+      let nextProposedActions = msg.proposedActions;
+      let nextProposedAction = msg.proposedAction;
+
+      if (Array.isArray(msg.proposedActions) && msg.proposedActions.length > 0) {
+        nextProposedActions = msg.proposedActions.map(act => {
+          const aid = act?.actionId || act?.id;
+          if (aid === targetActionId) {
+            changed = true;
+            return { ...act, status: nextStatus };
+          }
+          return act;
+        });
+      }
+
+      const msgActionId = msg.proposedAction?.actionId || msg.proposedAction?.id;
+      if (msgActionId === targetActionId) {
+        changed = true;
+        nextProposedAction = { ...msg.proposedAction, status: nextStatus };
+      }
+
+      // If this was a client-extracted action from a legacy raw-JSON message, hydrate proposedActions cleanly
+      if (!changed && fallbackAction?.isClientFallback && (msg.role === 'assistant' || msg.role === 'model') && !msg.proposedActions && !msg.proposedAction) {
+        const { cleanText, actions: legacyExtracted } = extractAndStripActionBlocks(msg.content || '');
+        if (legacyExtracted.length > 0) {
+          const seed = String(msg.timestamp || 'legacy').replace(/[^a-zA-Z0-9]/g, '').slice(-8) || 'msg';
+          const hydrated = legacyExtracted.map((a, idx) => toClientConfirmationAction(a, idx, seed));
+          if (hydrated.some(h => (h.actionId || h.id) === targetActionId)) {
+            const updatedList = hydrated.map(h =>
+              (h.actionId || h.id) === targetActionId ? { ...h, status: nextStatus } : h
+            );
+            return {
+              ...msg,
+              content: cleanText || msg.content,
+              proposedActions: updatedList,
+              proposedAction: updatedList[0] || null
+            };
+          }
+        }
+      }
+
+      if (!changed) return msg;
+      return {
+        ...msg,
+        proposedAction: nextProposedAction,
+        proposedActions: nextProposedActions
+      };
+    });
+
+  // Resolve category/account IDs against FinanceContext when confirming fallback actions
+  const resolveCategoryIdLocal = (details, txType = 'expense') => {
+    if (details.categoryId) return details.categoryId;
+    const allCats = Array.isArray(financeData?.categories) ? financeData.categories : [];
+    const nameQuery = String(details.categoryName || details.category || '').trim().toLowerCase();
+    const scoped = allCats.filter(c => !c.type || c.type === txType);
+    if (nameQuery) {
+      const exact = scoped.find(c => String(c.name || '').toLowerCase() === nameQuery)
+        || allCats.find(c => String(c.name || '').toLowerCase() === nameQuery);
+      if (exact) return exact.id;
+      const partial = scoped.find(c => String(c.name || '').toLowerCase().includes(nameQuery) || nameQuery.includes(String(c.name || '').toLowerCase()))
+        || allCats.find(c => String(c.name || '').toLowerCase().includes(nameQuery));
+      if (partial) return partial.id;
+    }
+    return scoped[0]?.id || allCats[0]?.id || (txType === 'income' ? 'cat-1' : 'cat-6');
+  };
+
+  const resolveAccountIdLocal = (details) => {
+    if (details.accountId) return details.accountId;
+    const nameQuery = String(details.accountName || details.account || '').trim().toLowerCase();
+    if (!nameQuery) return null;
+    const allAccs = Array.isArray(financeData?.accounts) ? financeData.accounts : [];
+    const match = allAccs.find(a =>
+      String(a.accountName || '').toLowerCase().includes(nameQuery) ||
+      String(a.institution || '').toLowerCase().includes(nameQuery)
+    );
+    return match?.accountId || null;
+  };
+
+  // Confirm and Execute an AI Action Proposal (writes to Firestore via FinanceContext ONLY when clicked)
   const handleConfirmAction = async (action) => {
     if (!action) return;
     const targetActionId = action.actionId || action.id;
@@ -224,63 +327,65 @@ export default function ChatWindow({
       console.error('[Action Confirmation] Missing actionId on proposed action:', action);
       throw new Error('Missing required actionId parameter.');
     }
-    const getIdTokenFn = auth?.currentUser
-      ? () => auth.currentUser.getIdToken(false)
-      : null;
 
-    // 1. Call execution backend with token and complete user financial data
-    const res = await executeAIAction({
-      actionId: targetActionId,
-      getIdToken: getIdTokenFn,
-      userData: {
-        user,
-        accounts: financeData?.accounts || [],
-        transactions: financeData?.transactions || [],
-        budgets: financeData?.budgets || [],
-        savingsGoals: financeData?.savingsGoals || [],
-        categories: financeData?.categories || []
+    const resolvedActionType = action.actionType || action.type;
+    const isServerRegistered = !action.isClientFallback && String(targetActionId).startsWith('act-');
+
+    // 1. Call execution backend for server-registered actions
+    if (isServerRegistered) {
+      const getIdTokenFn = auth?.currentUser
+        ? () => auth.currentUser.getIdToken(false)
+        : null;
+
+      const res = await executeAIAction({
+        actionId: targetActionId,
+        getIdToken: getIdTokenFn,
+        userData: {
+          user,
+          accounts: financeData?.accounts || [],
+          transactions: financeData?.transactions || [],
+          budgets: financeData?.budgets || [],
+          savingsGoals: financeData?.savingsGoals || [],
+          categories: financeData?.categories || []
+        }
+      });
+
+      if (!res || !res.success) {
+        throw new Error(res?.error || 'Execution failed on server.');
       }
-    });
-
-    if (!res || !res.success) {
-      throw new Error(res?.error || 'Execution failed on server.');
     }
 
-    // 2. Mark action as approved in message list
-    setMessages(prev => prev.map(msg => {
-      const msgActionId = msg.proposedAction?.actionId || msg.proposedAction?.id;
-      if (msgActionId === targetActionId) {
-        return {
-          ...msg,
-          proposedAction: { ...msg.proposedAction, status: 'approved' }
-        };
-      }
-      return msg;
-    }));
+    // 2. Mark this specific action card as approved in message list
+    setMessages(prev => updateActionStatusInMessages(prev, targetActionId, 'approved', action));
 
-    // 3. Immediately synchronize local FinanceContext state so the dashboard updates
+    // 3. Synchronize FinanceContext (persists to Firestore)
     const details = action.details || action.payload || {};
     try {
-      switch (action.actionType) {
+      switch (resolvedActionType) {
         case 'CREATE_BUDGET':
-        case 'UPDATE_BUDGET':
-          if (details.categoryId && details.monthlyLimit !== undefined && financeData?.upsertBudget) {
-            financeData.upsertBudget(details.categoryId, Number(details.monthlyLimit));
+        case 'UPDATE_BUDGET': {
+          const catId = resolveCategoryIdLocal(details, 'expense');
+          const limit = Number(details.monthlyLimit ?? action.amount ?? 0);
+          if (catId && Number.isFinite(limit) && limit > 0 && financeData?.upsertBudget) {
+            financeData.upsertBudget(catId, limit);
           }
           break;
+        }
         case 'CREATE_SAVINGS_GOAL':
           if (financeData?.addSavingsGoal) {
-            const targetAmount = Math.max(0, Number(details.targetAmount ?? action.amount ?? 2000));
+            const targetAmount = Math.max(0, Number(details.targetAmount ?? action.amount ?? 0));
             const currentAmount = Math.max(0, Number(details.currentAmount || 0));
-            const targetDate = details.targetDate || action.date || '2027-05-31';
-            const title = details.title || action.summary || 'New Phone';
+            const targetDate = details.targetDate || action.date || getLocalDateString(new Date(Date.now() + 90 * 86400000));
+            const title = details.title || action.summary || 'Savings Goal';
 
-            financeData.addSavingsGoal({
-              title,
-              targetAmount,
-              targetDate,
-              currentAmount
-            });
+            if (targetAmount > 0) {
+              financeData.addSavingsGoal({
+                title,
+                targetAmount,
+                targetDate,
+                currentAmount
+              });
+            }
           }
           break;
         case 'UPDATE_SAVINGS_GOAL':
@@ -290,15 +395,21 @@ export default function ChatWindow({
           break;
         case 'CREATE_TRANSACTION':
           if (financeData?.addTransaction) {
-            financeData.addTransaction({
-              title: details.title,
-              amount: details.amount,
-              type: details.type || 'expense',
-              categoryId: details.categoryId,
-              accountId: details.accountId || null,
-              date: details.date,
-              note: details.note || 'Created via KampusKash AI'
-            });
+            const txType = details.type === 'income' ? 'income' : 'expense';
+            const catId = resolveCategoryIdLocal(details, txType);
+            const accId = resolveAccountIdLocal(details);
+            const amt = Number(details.amount ?? action.amount ?? 0);
+            if (Number.isFinite(amt) && amt > 0) {
+              financeData.addTransaction({
+                title: details.title || action.summary || (txType === 'income' ? 'Income' : 'Expense'),
+                amount: amt,
+                type: txType,
+                categoryId: catId,
+                accountId: accId,
+                date: details.date || action.date || getLocalDateString(),
+                note: details.note || 'Created via KampusKash AI'
+              });
+            }
           }
           break;
         case 'GENERATE_FINANCIAL_REPORT':
@@ -313,19 +424,19 @@ export default function ChatWindow({
       console.warn('[FinanceContext Sync Warning]', syncErr);
     }
 
-    // 4. Formulate verified natural language confirmation message per Feature 8
+    // 4. Formulate verified natural language confirmation message
     let confirmText = 'Action executed and saved successfully.';
-    if (action.actionType === 'CREATE_BUDGET') {
-      confirmText = `Your monthly ${action.category || 'selected'} budget has been created successfully.`;
-    } else if (action.actionType === 'UPDATE_BUDGET') {
-      confirmText = `Your budget for ${action.category || 'selected category'} has been updated successfully to RM${Number(action.amount || details.monthlyLimit || 0).toFixed(2)}.`;
-    } else if (action.actionType === 'CREATE_SAVINGS_GOAL') {
+    if (resolvedActionType === 'CREATE_BUDGET') {
+      confirmText = `Your monthly ${action.category || details.categoryName || 'selected'} budget has been created successfully.`;
+    } else if (resolvedActionType === 'UPDATE_BUDGET') {
+      confirmText = `Your budget for ${action.category || details.categoryName || 'selected category'} has been updated successfully to RM${Number(action.amount ?? details.monthlyLimit ?? 0).toFixed(2)}.`;
+    } else if (resolvedActionType === 'CREATE_SAVINGS_GOAL') {
       confirmText = `Your savings goal "${details.title || 'Savings Goal'}" has been created successfully.`;
-    } else if (action.actionType === 'UPDATE_SAVINGS_GOAL') {
+    } else if (resolvedActionType === 'UPDATE_SAVINGS_GOAL') {
       confirmText = `Your savings goal "${details.title || 'Savings Goal'}" has been updated successfully.`;
-    } else if (action.actionType === 'CREATE_TRANSACTION') {
-      confirmText = `${details.type === 'income' ? 'Income' : 'Expense'} transaction of RM${Number(action.amount || 0).toFixed(2)} for "${details.title || 'Transaction'}" has been recorded successfully.`;
-    } else if (action.actionType === 'GENERATE_FINANCIAL_REPORT') {
+    } else if (resolvedActionType === 'CREATE_TRANSACTION') {
+      confirmText = `${details.type === 'income' ? 'Income' : 'Expense'} transaction of RM${Number(action.amount ?? details.amount ?? 0).toFixed(2)} for "${details.title || 'Transaction'}" has been recorded successfully.`;
+    } else if (resolvedActionType === 'GENERATE_FINANCIAL_REPORT') {
       confirmText = 'Your financial summary report has been generated successfully and exported.';
     }
 
@@ -356,29 +467,23 @@ export default function ChatWindow({
     const targetActionId = action.actionId || action.id;
     if (!targetActionId) return;
 
-    const getIdTokenFn = auth?.currentUser
-      ? () => auth.currentUser.getIdToken(false)
-      : null;
+    const isServerRegistered = !action.isClientFallback && String(targetActionId).startsWith('act-');
+    if (isServerRegistered) {
+      const getIdTokenFn = auth?.currentUser
+        ? () => auth.currentUser.getIdToken(false)
+        : null;
 
-    try {
-      await cancelAIAction({
-        actionId: targetActionId,
-        getIdToken: getIdTokenFn
-      });
-    } catch (e) {
-      console.warn('Failed to register cancellation on backend:', e);
+      try {
+        await cancelAIAction({
+          actionId: targetActionId,
+          getIdToken: getIdTokenFn
+        });
+      } catch (e) {
+        console.warn('Failed to register cancellation on backend:', e);
+      }
     }
 
-    setMessages(prev => prev.map(msg => {
-      const msgActionId = msg.proposedAction?.actionId || msg.proposedAction?.id;
-      if (msgActionId === targetActionId) {
-        return {
-          ...msg,
-          proposedAction: { ...msg.proposedAction, status: 'cancelled' }
-        };
-      }
-      return msg;
-    }));
+    setMessages(prev => updateActionStatusInMessages(prev, targetActionId, 'cancelled', action));
 
     const followUpMsg = {
       role: 'assistant',
@@ -443,49 +548,52 @@ export default function ChatWindow({
 
       {/* Header */}
       <div
-        className="chat-window-header"
+        className={`chat-window-header ${isModal && !isExpanded ? 'chat-window-header--compact' : ''}`}
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: isModal
-            ? 'max(0.65rem, env(safe-area-inset-top, 0px)) 0.9rem 0.65rem'
-            : '0.65rem 0.9rem',
+            ? 'max(0.6rem, env(safe-area-inset-top, 0px)) 0.75rem 0.6rem'
+            : '0.6rem 0.85rem',
           background: 'var(--bg-card-subtle)',
           borderBottom: '1px solid var(--border-light)',
           flexShrink: 0,
           gap: '0.5rem',
+          width: '100%',
           minWidth: 0,
+          boxSizing: 'border-box',
+          overflow: 'hidden',
           touchAction: 'none'
         }}
       >
         {/* Brand & Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: '1 1 auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0, flex: '1 1 0', overflow: 'hidden' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '12px',
+              width: '36px',
+              height: '36px',
+              borderRadius: '11px',
               background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#FFFFFF',
+              color: 'var(--text-on-primary, #FFFFFF)',
               boxShadow: '0 4px 14px rgba(0, 0, 0, 0.3)',
               flexShrink: 0
             }}
           >
-            <Sparkles size={20} />
+            <Sparkles size={19} />
           </div>
 
-          <div style={{ minWidth: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.96rem', color: 'var(--text-main)', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
+          <div style={{ minWidth: 0, flex: '1 1 0', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+              <span style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text-main)', letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 KampusKash AI
               </span>
               <span
                 style={{
-                  fontSize: '0.65rem',
+                  fontSize: '0.64rem',
                   padding: '0.12rem 0.4rem',
                   borderRadius: '10px',
                   background: 'rgba(16, 185, 129, 0.15)',
@@ -502,72 +610,84 @@ export default function ChatWindow({
               </span>
             </div>
 
-            <div className="hidden-on-mobile" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="hidden-on-mobile ai-header-subtitle" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Personal Student Financial Assistant • Groq AI
             </div>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+        <div className="chat-window-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
           <button
             type="button"
             onClick={() => setIsActionDrawerOpen(prev => !prev)}
-            className="btn btn-secondary"
+            className="btn btn-secondary ai-header-action-btn"
             style={{
-              padding: '0.4rem 0.6rem',
-              fontSize: '0.78rem',
-              display: 'flex',
+              padding: '0.38rem 0.55rem',
+              fontSize: '0.76rem',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
+              justifyContent: 'center',
+              gap: '0.3rem',
               borderRadius: '8px',
-              minHeight: '38px'
+              minHeight: '36px',
+              minWidth: '36px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
             title="AI Action History"
             aria-label="Action History"
           >
             <Activity size={14} />
-            <span className="hidden-on-mobile">Actions</span>
+            <span className="hidden-on-mobile ai-header-btn-label">Actions</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsDrawerOpen(prev => !prev)}
-            className="btn btn-secondary"
+            className="btn btn-secondary ai-header-action-btn"
             style={{
-              padding: '0.4rem 0.6rem',
-              fontSize: '0.78rem',
-              display: 'flex',
+              padding: '0.38rem 0.55rem',
+              fontSize: '0.76rem',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
+              justifyContent: 'center',
+              gap: '0.3rem',
               borderRadius: '8px',
-              minHeight: '38px'
+              minHeight: '36px',
+              minWidth: '36px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
             title="Chat History"
             aria-label="Chat History"
           >
             <History size={14} />
-            <span className="hidden-on-mobile">History</span>
+            <span className="hidden-on-mobile ai-header-btn-label">History</span>
           </button>
 
           <button
             type="button"
             onClick={handleNewConversation}
-            className="btn btn-secondary"
+            className="btn btn-secondary ai-header-action-btn"
             style={{
-              padding: '0.4rem 0.6rem',
-              fontSize: '0.78rem',
-              display: 'flex',
+              padding: '0.38rem 0.55rem',
+              fontSize: '0.76rem',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
+              justifyContent: 'center',
+              gap: '0.3rem',
               borderRadius: '8px',
-              minHeight: '38px'
+              minHeight: '36px',
+              minWidth: '36px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
             title="Start New Chat"
             aria-label="New Chat"
           >
             <RotateCcw size={14} />
-            <span className="hidden-on-mobile">New Chat</span>
+            <span className="hidden-on-mobile ai-header-btn-label">New Chat</span>
           </button>
 
           {isModal && (
@@ -769,6 +889,17 @@ export default function ChatWindow({
           }}
         />
       </div>
+      <style>{`
+        .chat-window-header--compact .ai-header-btn-label,
+        .chat-window-header--compact .ai-header-subtitle {
+          display: none;
+        }
+        @media (max-width: 1080px) {
+          .chat-window-header .ai-header-btn-label {
+            display: none;
+          }
+        }
+      `}</style>
     </div>
   );
 }

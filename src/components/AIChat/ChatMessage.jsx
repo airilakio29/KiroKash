@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Sparkles, User, Copy, Check } from 'lucide-react';
 import ActionConfirmationCard from './ActionConfirmationCard';
 import UserAvatar from '../UserAvatar';
+import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
 
 function formatTimestamp(isoString) {
   if (!isoString) return '';
@@ -436,9 +437,41 @@ export default function ChatMessage({
   const isAI = message.role === 'assistant' || message.role === 'model';
   const [copied, setCopied] = useState(false);
 
+  // Defensively strip ALL action JSON blocks (```json, ```action, ```, or raw JSON) from AI messages
+  // and gather all confirmation cards (server-registered proposedActions or legacy extracted blocks).
+  const { cleanDisplayText, actionCards } = useMemo(() => {
+    const rawContent = message.content || '';
+    if (!isAI) {
+      return { cleanDisplayText: sanitizeChatText(rawContent), actionCards: [] };
+    }
+
+    const { cleanText, actions: extractedFromText } = extractAndStripActionBlocks(rawContent);
+    const sanitized = sanitizeChatText(cleanText);
+
+    let cards = [];
+    if (Array.isArray(message.proposedActions) && message.proposedActions.length > 0) {
+      cards = message.proposedActions;
+    } else if (message.proposedAction) {
+      cards = [message.proposedAction];
+    } else if (extractedFromText.length > 0) {
+      const seed = String(message.timestamp || 'legacy').replace(/[^a-zA-Z0-9]/g, '').slice(-8) || 'msg';
+      cards = extractedFromText.map((act, idx) => toClientConfirmationAction(act, idx, seed));
+    }
+
+    const finalDisplay = sanitized || (cards.length > 0
+      ? (cards.length === 1
+        ? `I've prepared this action for your review. Please confirm or cancel below.`
+        : `I've prepared **${cards.length} actions** for your review. Please confirm or cancel each card below.`)
+      : '');
+
+    return { cleanDisplayText: finalDisplay, actionCards: cards };
+  }, [isAI, message.content, message.proposedAction, message.proposedActions, message.timestamp]);
+
+  const hasActions = isAI && actionCards.length > 0;
+
   const handleCopy = () => {
-    if (!message.content) return;
-    navigator.clipboard.writeText(message.content).then(() => {
+    if (!cleanDisplayText) return;
+    navigator.clipboard.writeText(cleanDisplayText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }).catch(() => {});
@@ -492,12 +525,12 @@ export default function ChatMessage({
       {/* Message Bubble Container */}
       <div
         style={{
-          maxWidth: isAI && message.proposedAction ? '100%' : '84%',
+          maxWidth: hasActions ? '100%' : '84%',
           minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
           alignItems: isAI ? 'flex-start' : 'flex-end',
-          width: isAI && message.proposedAction ? '100%' : 'auto',
+          width: hasActions ? '100%' : 'auto',
           boxSizing: 'border-box'
         }}
       >
@@ -542,12 +575,12 @@ export default function ChatMessage({
             maxWidth: '100%',
             minWidth: 0,
             boxSizing: 'border-box',
-            width: isAI && message.proposedAction ? '100%' : 'auto'
+            width: hasActions ? '100%' : 'auto'
           }}
         >
           {isAI ? (
             <div style={{ maxWidth: '100%', minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word', boxSizing: 'border-box' }}>
-              {renderMarkdownContent(sanitizeChatText(message.content))}
+              {renderMarkdownContent(cleanDisplayText)}
             </div>
           ) : (
             <div
@@ -562,7 +595,7 @@ export default function ChatMessage({
                 whiteSpace: 'pre-wrap'
               }}
             >
-              {sanitizeChatText(message.content)}
+              {cleanDisplayText}
             </div>
           )}
 
@@ -601,14 +634,17 @@ export default function ChatMessage({
           )}
         </div>
 
-        {/* Action Confirmation Card (Feature 2) */}
-        {isAI && message.proposedAction && (
-          <div style={{ width: '100%' }}>
-            <ActionConfirmationCard
-              action={message.proposedAction}
-              onConfirm={onConfirmAction}
-              onCancel={onCancelAction}
-            />
+        {/* Action Confirmation Cards (supports 1 or multiple actions per AI reply) */}
+        {hasActions && (
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            {actionCards.map((act, idx) => (
+              <ActionConfirmationCard
+                key={act.actionId || act.id || `act-card-${idx}`}
+                action={act}
+                onConfirm={onConfirmAction}
+                onCancel={onCancelAction}
+              />
+            ))}
           </div>
         )}
       </div>
