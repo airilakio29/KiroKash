@@ -13,10 +13,10 @@
 
     "typing": {
       "$conversationId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (root.child('conversationMembers/' + $conversationId + '/' + auth.uid).val() === true || $conversationId.contains(auth.uid))",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "!newData.exists() || newData.child('userId').val() === $uid"
+          ".write": "auth != null && auth.uid === $uid && (root.child('conversationMembers/' + $conversationId + '/' + auth.uid).val() === true || $conversationId.contains(auth.uid))",
+          ".validate": "!newData.exists() || (newData.child('userId').val() === $uid)"
         }
       }
     }

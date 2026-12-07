@@ -1818,6 +1818,7 @@ export async function acceptFriendRequest(actorUser, requestIdOrSenderId) {
     if (!friendship) {
         friendship = {
             id: friendshipId,
+            requestId: req.id,
             users: [userA, userB],
             userA,
             userB,
