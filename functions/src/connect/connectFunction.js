@@ -4,7 +4,8 @@
  * duplicate requests, blocked interactions, and validates friendship transitions.
  */
 
-import { verifyFirebaseTokenClaims, checkRateLimit } from '../ai/chatFunction.js';
+import { checkRateLimit } from '../ai/chatFunction.js';
+import { verifyFirebaseAuthToken } from '../auth/verifyToken.js';
 
 /**
  * Validates a friend request operation on the server side.
@@ -194,7 +195,7 @@ export function validateConnectOperation({ actorUid, action, payload = {}, exist
 /**
  * Express/Firebase HTTPS Handler for KampusKash Connect operations
  */
-export async function handleConnectRequest(req, res) {
+export async function handleConnectRequest(req, res, options = {}) {
   try {
     const authHeader = req.headers.authorization || req.headers.Authorization || '';
     if (!authHeader.startsWith('Bearer ')) {
@@ -202,9 +203,10 @@ export async function handleConnectRequest(req, res) {
     }
 
     const token = authHeader.split('Bearer ')[1].trim();
+    const verifier = typeof options.verifyToken === 'function' ? options.verifyToken : verifyFirebaseAuthToken;
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await verifier(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
     }
@@ -235,7 +237,8 @@ export async function handleConnectRequest(req, res) {
       ...validation
     });
   } catch (err) {
-    return res.status(500).json({ error: err?.message || 'Internal server error in Connect handler.' });
+    console.error('[Connect Handler Error]', err);
+    return res.status(500).json({ error: 'Internal server error in Connect handler.' });
   }
 }
 

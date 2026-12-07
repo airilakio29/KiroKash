@@ -4,7 +4,8 @@
  * updates, leaderboard privacy opt-outs, and community moderation privileges.
  */
 
-import { verifyFirebaseTokenClaims, checkRateLimit } from '../ai/chatFunction.js';
+import { checkRateLimit } from '../ai/chatFunction.js';
+import { verifyFirebaseAuthToken } from '../auth/verifyToken.js';
 
 export function validateGroupCommunityOperation({
   actorUid,
@@ -127,18 +128,25 @@ export function validateGroupCommunityOperation({
   }
 }
 
-export async function handleGroupCommunityRequest(req, res) {
+export async function handleGroupCommunityRequest(req, res, options = {}) {
   try {
     const authHeader = req.headers.authorization || req.headers.Authorization || '';
     if (!authHeader.startsWith('Bearer ')) {
       return res.status(401).json({ error: 'Unauthorized: Missing Bearer token.' });
     }
     const idToken = authHeader.slice(7).trim();
-    const claims = verifyFirebaseTokenClaims(idToken);
-    const actorUid = claims.user_id || claims.sub;
+    const verifier = typeof options.verifyToken === 'function' ? options.verifyToken : verifyFirebaseAuthToken;
+    let claims;
+    try {
+      claims = await verifier(idToken, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+    } catch (authErr) {
+      return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
+    }
+    const actorUid = claims.uid;
 
-    if (!checkRateLimit(actorUid)) {
-      return res.status(429).json({ error: 'Rate limit exceeded. Please try again shortly.' });
+    const rate = checkRateLimit(actorUid);
+    if (!rate.allowed) {
+      return res.status(429).json({ error: rate.error || 'Rate limit exceeded. Please try again shortly.' });
     }
 
     const { action, payload, group, challenge, community } = req.body || {};
@@ -162,7 +170,8 @@ export async function handleGroupCommunityRequest(req, res) {
       ...result
     });
   } catch (err) {
-    return res.status(401).json({ error: err.message || 'Authentication failed.' });
+    console.error('[Group Community Handler Error]', err);
+    return res.status(500).json({ error: 'Internal server error in Group/Community handler.' });
   }
 }
 

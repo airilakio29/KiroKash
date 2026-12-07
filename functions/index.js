@@ -13,13 +13,25 @@ import { handleGroupCommunityRequest } from './src/connect/groupCommunityFunctio
 // Secure Secret Manager declaration for GEMINI_API_KEY
 export const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
+const ALLOWED_CORS_ORIGINS = [
+  'https://kampuskash-82b7c.web.app',
+  'https://kampuskash-82b7c.firebaseapp.com',
+  'https://kampuskash.vercel.app',
+  'https://kirokash.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+    : [])
+];
+
 /**
  * KampusKash AI Chat Cloud Function
- * Exposed securely with CORS and secret injection
+ * Exposed securely with CORS allowlist and secret injection
  */
 export const chatFunction = onRequest(
   {
-    cors: true,
+    cors: ALLOWED_CORS_ORIGINS,
     secrets: [geminiApiKey],
     region: 'asia-southeast1', // Singapore (low latency for Malaysia)
     maxInstances: 10
@@ -35,7 +47,7 @@ export const chatFunction = onRequest(
  */
 export const connectFunction = onRequest(
   {
-    cors: true,
+    cors: ALLOWED_CORS_ORIGINS,
     region: 'asia-southeast1',
     maxInstances: 10
   },
@@ -49,7 +61,7 @@ export const connectFunction = onRequest(
  */
 export const demoWalletFunction = onRequest(
   {
-    cors: true,
+    cors: ALLOWED_CORS_ORIGINS,
     region: 'asia-southeast1',
     maxInstances: 10
   },
@@ -63,7 +75,7 @@ export const demoWalletFunction = onRequest(
  */
 export const groupCommunityFunction = onRequest(
   {
-    cors: true,
+    cors: ALLOWED_CORS_ORIGINS,
     region: 'asia-southeast1',
     maxInstances: 10
   },

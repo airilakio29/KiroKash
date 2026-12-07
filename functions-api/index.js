@@ -51,7 +51,7 @@ app.use('/api/ai', async (req, res, next) => {
     return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
   }
   try {
-    await getAuth().verifyIdToken(token);
+    req.verifiedUser = await getAuth().verifyIdToken(token);
     return next();
   } catch {
     return res.status(401).json({ error: 'Unauthorized: Invalid or expired sign-in. Please log in again.' });

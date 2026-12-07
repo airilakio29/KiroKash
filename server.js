@@ -29,8 +29,32 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+const ALLOWED_ORIGINS = new Set([
+  'https://kampuskash-82b7c.web.app',
+  'https://kampuskash-82b7c.firebaseapp.com',
+  'https://kampuskash.vercel.app',
+  'https://kirokash.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+    : [])
+]);
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || ALLOWED_ORIGINS.has(origin)) return callback(null, true);
+    return callback(new Error('Not allowed by CORS'));
+  }
+}));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+app.use('/api/ai/receipt', express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '256kb' }));
 
 // Ensure compatibility with Vercel serverless rewrites (whether /api prefix is stripped or preserved)
 app.use((req, res, next) => {
@@ -40,8 +64,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// The shared AI handlers only decode the ID token, so check its signature
-// here before any /api/ai request can use the Groq key.
+// Verify Firebase ID token RS256 signature before any /api/ai request can use the Groq key.
 const FIREBASE_PROJECT_ID = process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c';
 app.use('/api/ai', async (req, res, next) => {
   const header = req.headers.authorization || '';
@@ -50,7 +73,7 @@ app.use('/api/ai', async (req, res, next) => {
     return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
   }
   try {
-    await verifyFirebaseIdToken(token, FIREBASE_PROJECT_ID);
+    req.verifiedUser = await verifyFirebaseIdToken(token, FIREBASE_PROJECT_ID);
     return next();
   } catch (err) {
     console.warn('[Auth] Rejected AI request:', err.message);

@@ -6,9 +6,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const from = join(here, '..', '..', 'functions', 'src', 'ai');
-const to = join(here, '..', 'src', 'ai');
+const fromAi = join(here, '..', '..', 'functions', 'src', 'ai');
+const toAi = join(here, '..', 'src', 'ai');
+const fromAuth = join(here, '..', '..', 'functions', 'src', 'auth');
+const toAuth = join(here, '..', 'src', 'auth');
 
-rmSync(to, { recursive: true, force: true });
-cpSync(from, to, { recursive: true, filter: (src) => !src.endsWith('.md') });
-console.log(`[sync-ai] copied ${from} -> ${to}`);
+rmSync(toAi, { recursive: true, force: true });
+cpSync(fromAi, toAi, { recursive: true, filter: (src) => !src.endsWith('.md') });
+rmSync(toAuth, { recursive: true, force: true });
+cpSync(fromAuth, toAuth, { recursive: true, filter: (src) => !src.endsWith('.md') });
+console.log(`[sync-ai] copied ${fromAi} -> ${toAi} and ${fromAuth} -> ${toAuth}`);

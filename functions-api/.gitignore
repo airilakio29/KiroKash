@@ -1,2 +1,3 @@
-# Copied from functions/src/ai by scripts/sync-ai.mjs at deploy time
+# Copied from functions/src/ai and functions/src/auth by scripts/sync-ai.mjs at deploy time
 src/ai/
+src/auth/
