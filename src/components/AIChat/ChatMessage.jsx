@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { Sparkles, User, Copy, Check } from 'lucide-react';
+import { Copy, Check } from 'lucide-react';
 import ActionConfirmationCard from './ActionConfirmationCard';
+import KashSparkleIcon from './KashSparkleIcon';
 import UserAvatar from '../UserAvatar';
 import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
 
@@ -496,22 +497,19 @@ export default function ChatMessage({
       {isAI ? (
         <div
           style={{
-            width: '34px',
-            height: '34px',
+            width: '32px',
+            height: '32px',
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)',
-            border: 'none',
+            background: 'rgba(168, 85, 247, 0.12)',
+            border: '1px solid rgba(168, 85, 247, 0.25)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#FFFFFF',
-            fontSize: '0.9rem',
             flexShrink: 0,
-            overflow: 'hidden',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
+            overflow: 'hidden'
           }}
         >
-          <Sparkles size={17} />
+          <KashSparkleIcon size={17} />
         </div>
       ) : (
         <UserAvatar
@@ -550,7 +548,7 @@ export default function ChatMessage({
             whiteSpace: 'nowrap'
           }}
         >
-          <span style={{ fontWeight: 600 }}>{isAI ? 'KampusKash AI' : 'You'}</span>
+          <span style={{ fontWeight: 600 }}>{isAI ? 'Kash' : 'You'}</span>
           <span>•</span>
           <span>{formatTimestamp(message.timestamp)}</span>
         </div>
@@ -560,16 +558,18 @@ export default function ChatMessage({
           className="kampuskash-chat-message-bubble"
           style={{
             position: 'relative',
-            padding: '0.85rem 1.15rem',
-            borderRadius: '16px',
-            borderTopLeftRadius: isAI ? '4px' : '16px',
-            borderTopRightRadius: isAI ? '16px' : '4px',
+            padding: isAI ? '0.7rem 0.95rem' : '0.75rem 1.05rem',
+            borderRadius: '18px',
+            borderTopLeftRadius: isAI ? '6px' : '18px',
+            borderTopRightRadius: isAI ? '18px' : '6px',
             background: isAI
-              ? 'var(--bg-card-subtle)'
-              : 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)',
-            color: isAI ? 'var(--text-main)' : '#FFFFFF',
-            border: isAI ? '1px solid var(--border-light)' : 'none',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)',
+              ? 'rgba(255, 255, 255, 0.045)'
+              : 'rgba(139, 92, 246, 0.22)',
+            color: '#F4F4F5',
+            border: isAI
+              ? '1px solid rgba(255, 255, 255, 0.07)'
+              : '1px solid rgba(178, 107, 250, 0.34)',
+            boxShadow: 'none',
             overflowWrap: 'anywhere',
             wordBreak: 'break-word',
             maxWidth: '100%',
