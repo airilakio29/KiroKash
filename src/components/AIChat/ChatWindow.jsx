@@ -1,27 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Sparkles,
+  Menu,
+  ArrowLeft,
   History,
-  RotateCcw,
+  SquarePen,
   X,
   Maximize2,
   Minimize2,
   AlertTriangle,
-  ShieldCheck,
   Activity
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { auth } from '../../firebase';
 import {
-  AI_WELCOME_MESSAGE,
   getConversations,
   saveConversation,
   deleteConversation,
   clearAllConversations,
   sendMessageToAI,
   executeAIAction,
-  cancelAIAction
+  cancelAIAction,
+  scanReceiptImage
 } from '../../services/aiService';
 
 import ChatMessage from './ChatMessage';
@@ -30,12 +30,33 @@ import SuggestedQuestions from './SuggestedQuestions';
 import TypingIndicator from './TypingIndicator';
 import ConversationDrawer from './ConversationDrawer';
 import ActionHistoryDrawer from './ActionHistoryDrawer';
+import KashSparkleIcon from './KashSparkleIcon';
+import KashTabPill from './KashTabPill';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
 import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
 import { getLocalDateString } from '../../services/transactionService';
 
+function extractFriendlyFirstName(user) {
+  const raw = String(user?.displayName || user?.username || user?.name || '').trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (lower === 'student' || lower === 'demo student' || lower === 'user' || lower === 'guest') {
+    return null;
+  }
+  if (/^[a-f0-9]{20,}$/i.test(raw.replace(/[\s-]/g, ''))) {
+    return null;
+  }
+  const first = raw.split(/\s+/)[0];
+  return first && first.length >= 2 && first.length <= 24 ? first : null;
+}
+
 export default function ChatWindow({
   onClose,
+  onBack,
+  onOpenMobileMenu,
+  onOpenAddTransaction,
+  activeTab = 'chat',
+  onChangeTab,
   isModal = false
 }) {
   const { user } = useAuth();
@@ -43,9 +64,10 @@ export default function ChatWindow({
   const userId = user?.id;
 
   const [conversationId, setConversationId] = useState(() => `conv-${Date.now()}`);
-  const [messages, setMessages] = useState([AI_WELCOME_MESSAGE]);
+  const [messages, setMessages] = useState([]);
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isScanningReceipt, setIsScanningReceipt] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isActionDrawerOpen, setIsActionDrawerOpen] = useState(false);
   const [error, setError] = useState(null);
@@ -77,12 +99,12 @@ export default function ChatWindow({
   });
 
   useEffect(() => {
-    if (messages.length > 1 || isLoading) {
+    if (messages.length > 0 || isLoading) {
       scrollToBottom(true);
     }
   }, [messages, isLoading]);
 
-  // Support Escape key to close the chatbot
+  // Support Escape key to close the chatbot modal
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && onClose) {
@@ -110,7 +132,7 @@ export default function ChatWindow({
   const handleNewConversation = () => {
     const newId = `conv-${Date.now()}`;
     setConversationId(newId);
-    setMessages([AI_WELCOME_MESSAGE]);
+    setMessages([]);
     setError(null);
   };
 
@@ -118,7 +140,7 @@ export default function ChatWindow({
   const handleSelectConversation = (conv) => {
     if (!conv) return;
     setConversationId(conv.conversationId);
-    setMessages(conv.messages && conv.messages.length > 0 ? conv.messages : [AI_WELCOME_MESSAGE]);
+    setMessages(conv.messages && conv.messages.length > 0 ? conv.messages : []);
     setError(null);
   };
 
@@ -204,7 +226,7 @@ export default function ChatWindow({
       setMessages(finalMessages);
 
       // Derive title for new conversation
-      const convTitle = messages.length <= 1
+      const convTitle = messages.length === 0
         ? (userText.length > 32 ? `${userText.slice(0, 32)}...` : userText)
         : (conversations.find(c => c.conversationId === conversationId)?.title || userText.slice(0, 32));
 
@@ -218,7 +240,6 @@ export default function ChatWindow({
           messages: finalMessages
         };
         await saveConversation(userId, updatedConv);
-        // Refresh local list
         setConversations(prev => {
           const idx = prev.findIndex(c => c.conversationId === conversationId);
           if (idx >= 0) {
@@ -229,12 +250,57 @@ export default function ChatWindow({
           return [updatedConv, ...prev];
         });
       }
-
     } catch (err) {
-      console.error('[AI Chat Error]', err);
-      setError(err.message || 'Failed to reach AI assistant. Please try again.');
+      console.error('[Kash Chat Error]', err);
+      setError(err.message || 'Failed to reach Kash. Please try again.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Upload & scan receipt photo from the `+` quick menu, then propose logging via Kash
+  const handleUploadReceipt = async (file) => {
+    if (!file || isScanningReceipt || isLoading) return;
+    setError(null);
+    setIsScanningReceipt(true);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read receipt photo.'));
+        reader.readAsDataURL(file);
+      });
+
+      const getIdTokenFn = auth?.currentUser
+        ? () => auth.currentUser.getIdToken(false)
+        : null;
+
+      const expenseCategoryNames = (financeData?.categories || [])
+        .filter((c) => c.type === 'expense')
+        .map((c) => c.name);
+
+      const receipt = await scanReceiptImage({
+        image: dataUrl,
+        categories: expenseCategoryNames,
+        today: getLocalDateString(),
+        getIdToken: getIdTokenFn,
+        userData: { user }
+      });
+
+      const scannedTotal = Number(receipt?.total ?? receipt?.amount ?? 0);
+      if (receipt && Number.isFinite(scannedTotal) && scannedTotal > 0) {
+        const title = receipt.merchant || receipt.title || 'Receipt Expense';
+        const cat = receipt.category || receipt.categoryName || 'Food & Dining';
+        const dateStr = receipt.date || getLocalDateString();
+        setIsScanningReceipt(false);
+        await handleSendMessage(`Log a RM${scannedTotal.toFixed(2)} expense for "${title}" under ${cat} on ${dateStr}.`);
+        return;
+      }
+      setError('Could not read a total amount from that receipt. Try a clearer photo or type the amount.');
+    } catch (err) {
+      setError(err?.message || 'Receipt scanning failed. Please try again.');
+    } finally {
+      setIsScanningReceipt(false);
     }
   };
 
@@ -262,7 +328,6 @@ export default function ChatWindow({
         nextProposedAction = { ...msg.proposedAction, status: nextStatus };
       }
 
-      // If this was a client-extracted action from a legacy raw-JSON message, hydrate proposedActions cleanly
       if (!changed && fallbackAction?.isClientFallback && (msg.role === 'assistant' || msg.role === 'model') && !msg.proposedActions && !msg.proposedAction) {
         const { cleanText, actions: legacyExtracted } = extractAndStripActionBlocks(msg.content || '');
         if (legacyExtracted.length > 0) {
@@ -290,7 +355,6 @@ export default function ChatWindow({
       };
     });
 
-  // Resolve category/account IDs against FinanceContext when confirming fallback actions
   const resolveCategoryIdLocal = (details, txType = 'expense') => {
     if (details.categoryId) return details.categoryId;
     const allCats = Array.isArray(financeData?.categories) ? financeData.categories : [];
@@ -331,7 +395,6 @@ export default function ChatWindow({
     const resolvedActionType = action.actionType || action.type;
     const isServerRegistered = !action.isClientFallback && String(targetActionId).startsWith('act-');
 
-    // 1. Call execution backend for server-registered actions
     if (isServerRegistered) {
       const getIdTokenFn = auth?.currentUser
         ? () => auth.currentUser.getIdToken(false)
@@ -355,10 +418,8 @@ export default function ChatWindow({
       }
     }
 
-    // 2. Mark this specific action card as approved in message list
     setMessages(prev => updateActionStatusInMessages(prev, targetActionId, 'approved', action));
 
-    // 3. Synchronize FinanceContext (persists to Firestore)
     const details = action.details || action.payload || {};
     try {
       switch (resolvedActionType) {
@@ -407,7 +468,7 @@ export default function ChatWindow({
                 categoryId: catId,
                 accountId: accId,
                 date: details.date || action.date || getLocalDateString(),
-                note: details.note || 'Created via KampusKash AI'
+                note: details.note || 'Created via Kash'
               });
             }
           }
@@ -424,7 +485,6 @@ export default function ChatWindow({
       console.warn('[FinanceContext Sync Warning]', syncErr);
     }
 
-    // 4. Formulate verified natural language confirmation message
     let confirmText = 'Action executed and saved successfully.';
     if (resolvedActionType === 'CREATE_BUDGET') {
       confirmText = `Your monthly ${action.category || details.categoryName || 'selected'} budget has been created successfully.`;
@@ -461,7 +521,7 @@ export default function ChatWindow({
     });
   };
 
-  // Cancel an AI Action Proposal (Feature 2 & 9)
+  // Cancel an AI Action Proposal
   const handleCancelAction = async (action) => {
     if (!action) return;
     const targetActionId = action.actionId || action.id;
@@ -506,13 +566,14 @@ export default function ChatWindow({
     });
   };
 
-
+  const hasConversationStarted = messages.length > 0;
   const collapseMobileClutter = isMobileViewport && (isInputFocused || isKeyboardOpen);
-  const hasSuggestedQuestions = messages.length <= 1;
+  const firstName = extractFriendlyFirstName(user);
+  const greetingText = firstName ? `Hi ${firstName}, let's get into it` : "Hi there, let's get into it";
 
   return (
     <div
-      className={`kampuskash-ai-window ${isExpanded ? 'ai-window-expanded' : ''}`}
+      className={`kampuskash-ai-window kash-window ${isExpanded ? 'ai-window-expanded' : ''}`}
       style={{
         position: 'relative',
         display: 'flex',
@@ -520,13 +581,27 @@ export default function ChatWindow({
         height: isModal ? (isExpanded ? '88vh' : '640px') : '100%',
         maxHeight: isModal ? '90vh' : '100%',
         width: '100%',
-        background: 'var(--bg-card)',
-        borderRadius: isModal ? '20px' : '0',
-        border: isModal ? '1px solid var(--border-light)' : 'none',
-        boxShadow: isModal ? '0 24px 64px rgba(0, 0, 0, 0.5)' : 'none',
+        background: '#050507',
+        borderRadius: isModal ? '24px' : '0',
+        border: isModal ? '1px solid rgba(255, 255, 255, 0.1)' : 'none',
+        boxShadow: isModal ? '0 24px 64px rgba(0, 0, 0, 0.7)' : 'none',
         overflow: 'hidden'
       }}
     >
+      {/* Subtle Ambient Bottom Violet/Indigo Radial Glow */}
+      <div
+        className="kash-ambient-glow"
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'radial-gradient(ellipse 90% 42% at 50% 104%, rgba(139, 92, 246, 0.24) 0%, rgba(79, 70, 229, 0.11) 44%, transparent 76%)',
+          pointerEvents: 'none',
+          zIndex: 0
+        }}
+      />
+
       {/* Slide-over Conversation Drawer */}
       <ConversationDrawer
         isOpen={isDrawerOpen}
@@ -536,181 +611,224 @@ export default function ChatWindow({
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
-        onClearAllConversations={handleClearAll}
+        onClearAll={handleClearAll}
       />
 
-      {/* Slide-over Action History Drawer (Feature 7) */}
+      {/* Slide-over Action History Drawer */}
       <ActionHistoryDrawer
         isOpen={isActionDrawerOpen}
         onClose={() => setIsActionDrawerOpen(false)}
         userId={userId}
       />
 
-      {/* Header */}
+      {/* Minimalist Top Bar (Gemini-inspired) */}
       <div
-        className={`chat-window-header ${isModal && !isExpanded ? 'chat-window-header--compact' : ''}`}
+        className="chat-window-header kash-top-bar"
         style={{
+          position: 'relative',
+          zIndex: 5,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: isModal
-            ? 'max(0.6rem, env(safe-area-inset-top, 0px)) 0.75rem 0.6rem'
-            : '0.6rem 0.85rem',
-          background: 'var(--bg-card-subtle)',
-          borderBottom: '1px solid var(--border-light)',
+            ? 'max(0.65rem, env(safe-area-inset-top, 0px)) 0.85rem 0.55rem'
+            : isMobileViewport
+              ? 'max(0.65rem, env(safe-area-inset-top, 0px)) 0.85rem 0.55rem'
+              : '0.75rem 1rem 0.6rem',
+          background: 'transparent',
           flexShrink: 0,
           gap: '0.5rem',
           width: '100%',
           minWidth: 0,
           boxSizing: 'border-box',
-          overflow: 'hidden',
           touchAction: 'none'
         }}
       >
-        {/* Brand & Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0, flex: '1 1 0', overflow: 'hidden' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '11px',
-              background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-on-primary, #FFFFFF)',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.3)',
-              flexShrink: 0
-            }}
-          >
-            <Sparkles size={19} />
-          </div>
+        {/* Left: Minimal Menu / Back Trigger + "Kash" Wordmark */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
+          {!isModal && onOpenMobileMenu && (
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              className="kash-circle-icon-btn kash-mobile-menu-trigger"
+              aria-label="Open navigation menu"
+              title="Menu"
+              style={{
+                width: '36px',
+                height: '36px',
+                minWidth: '36px',
+                minHeight: '36px',
+                borderRadius: '50%',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#E4E4E7',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+            >
+              <Menu size={18} strokeWidth={1.8} />
+            </button>
+          )}
 
-          <div style={{ minWidth: 0, flex: '1 1 0', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
-              <span style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text-main)', letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                KampusKash AI
-              </span>
-              <span
-                style={{
-                  fontSize: '0.64rem',
-                  padding: '0.12rem 0.4rem',
-                  borderRadius: '10px',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  color: 'var(--income, #10B981)',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  flexShrink: 0
-                }}
-              >
-                <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--income, #10B981)' }} />
-                Online
-              </span>
-            </div>
+          {!isModal && !onOpenMobileMenu && onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="kash-circle-icon-btn"
+              aria-label="Back to Dashboard"
+              title="Back"
+              style={{
+                width: '36px',
+                height: '36px',
+                minWidth: '36px',
+                minHeight: '36px',
+                borderRadius: '50%',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#E4E4E7',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+            >
+              <ArrowLeft size={17} strokeWidth={1.8} />
+            </button>
+          )}
 
-            <div className="hidden-on-mobile ai-header-subtitle" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Personal Student Financial Assistant • Groq AI
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+            <span
+              style={{
+                fontFamily: 'Plus Jakarta Sans, var(--font-sans)',
+                fontWeight: 700,
+                fontSize: '1.1rem',
+                color: '#F4F4F5',
+                letterSpacing: '-0.025em',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              Kash
+            </span>
+            <span
+              title="Kash Online"
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                background: '#34D399',
+                boxShadow: '0 0 8px rgba(52, 211, 153, 0.7)',
+                flexShrink: 0
+              }}
+            />
           </div>
         </div>
 
-        {/* Action Controls */}
-        <div className="chat-window-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={() => setIsActionDrawerOpen(prev => !prev)}
-            className="btn btn-secondary ai-header-action-btn"
-            style={{
-              padding: '0.38rem 0.55rem',
-              fontSize: '0.76rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.3rem',
-              borderRadius: '8px',
-              minHeight: '36px',
-              minWidth: '36px',
-              whiteSpace: 'nowrap',
-              flexShrink: 0
-            }}
-            title="AI Action History"
-            aria-label="Action History"
-          >
-            <Activity size={14} />
-            <span className="hidden-on-mobile ai-header-btn-label">Actions</span>
-          </button>
+        {/* Right: Clean Circular Translucent Icon Buttons (Never Clips) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+          {hasConversationStarted && (
+            <button
+              type="button"
+              onClick={handleNewConversation}
+              className="kash-circle-icon-btn"
+              title="New Chat"
+              aria-label="Start New Chat"
+              style={{
+                width: '36px',
+                height: '36px',
+                minWidth: '36px',
+                minHeight: '36px',
+                borderRadius: '50%',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: '#E4E4E7',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+            >
+              <SquarePen size={16} strokeWidth={1.8} />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setIsDrawerOpen(prev => !prev)}
-            className="btn btn-secondary ai-header-action-btn"
+            className="kash-circle-icon-btn"
+            title="Chat History"
+            aria-label="Chat History"
             style={{
-              padding: '0.38rem 0.55rem',
-              fontSize: '0.76rem',
+              width: '36px',
+              height: '36px',
+              minWidth: '36px',
+              minHeight: '36px',
+              borderRadius: '50%',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(255, 255, 255, 0.06)',
+              color: '#E4E4E7',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.3rem',
-              borderRadius: '8px',
-              minHeight: '36px',
-              minWidth: '36px',
-              whiteSpace: 'nowrap',
+              cursor: 'pointer',
               flexShrink: 0
             }}
-            title="Chat History"
-            aria-label="Chat History"
           >
-            <History size={14} />
-            <span className="hidden-on-mobile ai-header-btn-label">History</span>
+            <History size={16} strokeWidth={1.8} />
           </button>
 
           <button
             type="button"
-            onClick={handleNewConversation}
-            className="btn btn-secondary ai-header-action-btn"
+            onClick={() => setIsActionDrawerOpen(prev => !prev)}
+            className="kash-circle-icon-btn"
+            title="Action History"
+            aria-label="Action History"
             style={{
-              padding: '0.38rem 0.55rem',
-              fontSize: '0.76rem',
+              width: '36px',
+              height: '36px',
+              minWidth: '36px',
+              minHeight: '36px',
+              borderRadius: '50%',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(255, 255, 255, 0.06)',
+              color: '#E4E4E7',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.3rem',
-              borderRadius: '8px',
-              minHeight: '36px',
-              minWidth: '36px',
-              whiteSpace: 'nowrap',
+              cursor: 'pointer',
               flexShrink: 0
             }}
-            title="Start New Chat"
-            aria-label="New Chat"
           >
-            <RotateCcw size={14} />
-            <span className="hidden-on-mobile ai-header-btn-label">New Chat</span>
+            <Activity size={16} strokeWidth={1.8} />
           </button>
 
           {isModal && (
             <button
               type="button"
               onClick={() => setIsExpanded(prev => !prev)}
-              className="hidden-on-mobile"
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-                padding: '0.4rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: '38px',
-                minHeight: '38px'
-              }}
+              className="hidden-on-mobile kash-circle-icon-btn"
               title={isExpanded ? 'Minimize' : 'Expand'}
               aria-label={isExpanded ? 'Minimize' : 'Expand'}
+              style={{
+                width: '36px',
+                height: '36px',
+                minWidth: '36px',
+                minHeight: '36px',
+                borderRadius: '50%',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: '#E4E4E7',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
             >
-              {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
           )}
 
@@ -718,70 +836,37 @@ export default function ChatWindow({
             <button
               type="button"
               onClick={onClose}
-              className="chat-header-close-btn"
-              title="Close AI Assistant"
-              aria-label="Close KampusKash AI Assistant"
+              className="chat-header-close-btn kash-circle-icon-btn"
+              title="Close Kash"
+              aria-label="Close Kash"
               style={{
-                width: '44px',
-                height: '44px',
-                minWidth: '44px',
-                minHeight: '44px',
+                width: '36px',
+                height: '36px',
+                minWidth: '36px',
+                minHeight: '36px',
                 borderRadius: '50%',
-                background: 'rgba(255, 255, 255, 0.1)',
-                border: '1px solid var(--border-light, rgba(255, 255, 255, 0.2))',
-                color: 'var(--text-main, #FFFFFF)',
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                color: '#F4F4F5',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                flexShrink: 0,
-                marginLeft: '0.25rem',
-                transition: 'all 0.2s ease',
-                zIndex: 10
+                flexShrink: 0
               }}
             >
-              <X size={20} />
+              <X size={17} />
             </button>
           )}
         </div>
       </div>
 
-      {/* Slim Single-Line Security Notice (smoothly collapses on mobile keyboard focus — zero layout teleport) */}
-      <div
-        className={`chat-collapsible-slot ${collapseMobileClutter ? 'is-collapsed' : ''}`}
-        aria-hidden={collapseMobileClutter}
-      >
-        <div className="chat-collapsible-inner">
-          <div
-            className="ai-slim-notice-bar"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.28rem 1rem',
-              background: 'rgba(255, 255, 255, 0.025)',
-              borderBottom: '1px solid var(--border-light)',
-              fontSize: '0.7rem',
-              color: 'var(--text-muted)',
-              flexShrink: 0,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              touchAction: 'none'
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <ShieldCheck size={12} color="var(--income)" style={{ flexShrink: 0 }} />
-              <span>Uses your records • Confirms before acting</span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Message Stream */}
+      {/* Main Message Area / Centered Gemini Empty State */}
       <div
         ref={messageListRef}
         style={{
+          position: 'relative',
+          zIndex: 2,
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
@@ -789,38 +874,84 @@ export default function ChatWindow({
           overscrollBehavior: 'contain',
           WebkitOverflowScrolling: 'touch',
           touchAction: 'pan-y',
-          padding: '1rem 0.9rem',
+          padding: hasConversationStarted ? '0.75rem 1rem 1rem' : '1rem 1.25rem',
           display: 'flex',
           flexDirection: 'column',
           width: '100%',
-          maxWidth: '100%',
+          maxWidth: '760px',
+          margin: '0 auto',
           minWidth: 0,
           boxSizing: 'border-box'
         }}
       >
-        {messages.map((msg, index) => (
-          <ChatMessage
-            key={index}
-            message={msg}
-            userAvatar={user?.avatar}
-            onConfirmAction={handleConfirmAction}
-            onCancelAction={handleCancelAction}
-          />
-        ))}
+        {!hasConversationStarted ? (
+          <div
+            className="kash-empty-state"
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              gap: '1.15rem',
+              padding: '2rem 0.5rem 1rem',
+              minHeight: '160px'
+            }}
+          >
+            <KashSparkleIcon size={48} glow={true} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxWidth: '340px' }}>
+              <h1
+                style={{
+                  margin: 0,
+                  fontFamily: 'Plus Jakarta Sans, var(--font-sans)',
+                  fontSize: isMobileViewport ? '1.45rem' : '1.65rem',
+                  fontWeight: 500,
+                  letterSpacing: '-0.025em',
+                  lineHeight: 1.28,
+                  color: '#F4F4F5'
+                }}
+              >
+                {greetingText}
+              </h1>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '0.78rem',
+                  color: '#71717A',
+                  fontWeight: 400
+                }}
+              >
+                Aware of your KampusKash records · Confirms before saving
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            {messages.map((msg, index) => (
+              <ChatMessage
+                key={index}
+                message={msg}
+                userAvatar={user?.avatar}
+                onConfirmAction={handleConfirmAction}
+                onCancelAction={handleCancelAction}
+              />
+            ))}
+          </>
+        )}
 
-
-        {isLoading && <TypingIndicator />}
+        {(isLoading || isScanningReceipt) && <TypingIndicator />}
 
         {error && (
           <div
             style={{
               padding: '0.75rem 1rem',
-              borderRadius: '12px',
+              borderRadius: '14px',
               background: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: 'var(--expense, #EF4444)',
+              border: '1px solid rgba(239, 68, 68, 0.28)',
+              color: '#FCA5A5',
               fontSize: '0.84rem',
-              marginBottom: '1rem',
+              marginBottom: '0.75rem',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -828,18 +959,24 @@ export default function ChatWindow({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <AlertTriangle size={16} />
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
               <span>{error}</span>
             </div>
             <button
-              onClick={() => handleSendMessage(messages[messages.length - 1]?.content)}
+              type="button"
+              onClick={() => {
+                const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
+                if (lastUserMsg) handleSendMessage(lastUserMsg.content);
+              }}
               style={{
                 background: 'none',
-                border: 'underline',
+                border: 'none',
+                textDecoration: 'underline',
                 color: 'inherit',
                 fontWeight: 600,
                 fontSize: '0.78rem',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                flexShrink: 0
               }}
             >
               Retry
@@ -850,54 +987,103 @@ export default function ChatWindow({
         <div ref={messagesEndRef} style={{ height: '1px' }} />
       </div>
 
-      {/* Compact Quick-Prompt Row directly above Chat Input (smoothly collapses on focus instead of snapping) */}
-      {hasSuggestedQuestions && (
-        <div
-          className={`chat-collapsible-slot ${collapseMobileClutter ? 'is-collapsed' : ''}`}
-          aria-hidden={collapseMobileClutter}
-        >
-          <div className="chat-collapsible-inner">
-            <SuggestedQuestions
-              onSelectQuestion={handleSendMessage}
-              disabled={isLoading}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Input Area */}
+      {/* Bottom Floating Dock: 3 Minimalist Suggestions + Pill Mode Toggle + Floating Pill Input */}
       <div
+        className="kash-bottom-dock"
         style={{
-          padding: isModal
-            ? '0.5rem 0.75rem max(0.55rem, env(safe-area-inset-bottom, 0px))'
-            : '0.5rem 0.75rem max(0.55rem, env(safe-area-inset-bottom, 0px))',
-          background: 'var(--bg-card)',
-          borderTop: hasSuggestedQuestions && !collapseMobileClutter ? 'none' : '1px solid var(--border-light)',
+          position: 'relative',
+          zIndex: 4,
+          display: 'flex',
+          flexDirection: 'column',
           flexShrink: 0,
+          width: '100%',
+          boxSizing: 'border-box',
           touchAction: 'none'
         }}
       >
-        <ChatInput
-          onSendMessage={handleSendMessage}
-          isLoading={isLoading}
-          onInputFocus={() => {
-            setIsInputFocused(true);
-            requestAnimationFrame(() => scrollToBottom(true));
+        {/* 3 Borderless Suggestion Rows (Empty State Only, Collapses on Keyboard Focus) */}
+        {!hasConversationStarted && (
+          <div
+            className={`chat-collapsible-slot ${collapseMobileClutter ? 'is-collapsed' : ''}`}
+            aria-hidden={collapseMobileClutter}
+          >
+            <div className="chat-collapsible-inner">
+              <SuggestedQuestions
+                onSelectQuestion={handleSendMessage}
+                disabled={isLoading || isScanningReceipt}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Centered Floating Pill Segmented Toggle (Chat / Insights / Report) */}
+        {typeof onChangeTab === 'function' && (
+          <div
+            className={`chat-collapsible-slot ${collapseMobileClutter ? 'is-collapsed' : ''}`}
+            aria-hidden={collapseMobileClutter}
+          >
+            <div className="chat-collapsible-inner">
+              <KashTabPill activeTab={activeTab} onChangeTab={onChangeTab} />
+            </div>
+          </div>
+        )}
+
+        {/* Floating Pill Input Bar */}
+        <div
+          style={{
+            padding: '0.25rem 0.85rem max(0.7rem, env(safe-area-inset-bottom, 0px))',
+            background: 'transparent',
+            flexShrink: 0
           }}
-          onInputBlur={() => {
-            setIsInputFocused(false);
-          }}
-        />
+        >
+          <ChatInput
+            onSendMessage={handleSendMessage}
+            onOpenAddTransaction={onOpenAddTransaction}
+            onUploadReceipt={handleUploadReceipt}
+            isLoading={isLoading}
+            isScanningReceipt={isScanningReceipt}
+            onInputFocus={() => {
+              setIsInputFocused(true);
+              requestAnimationFrame(() => scrollToBottom(true));
+            }}
+            onInputBlur={() => {
+              setIsInputFocused(false);
+            }}
+          />
+        </div>
       </div>
+
       <style>{`
-        .chat-window-header--compact .ai-header-btn-label,
-        .chat-window-header--compact .ai-header-subtitle {
+        .kash-circle-icon-btn {
+          transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
+        }
+        .kash-circle-icon-btn:hover {
+          background: rgba(255, 255, 255, 0.12) !important;
+          color: #FFFFFF !important;
+        }
+        .kash-circle-icon-btn:active {
+          transform: scale(0.94);
+        }
+        .kash-mobile-menu-trigger {
           display: none;
         }
-        @media (max-width: 1080px) {
-          .chat-window-header .ai-header-btn-label {
-            display: none;
+        @media (max-width: 960px) {
+          .kash-mobile-menu-trigger {
+            display: inline-flex !important;
           }
+        }
+        .kash-suggestion-row:hover {
+          background: rgba(255, 255, 255, 0.05) !important;
+          color: #FFFFFF !important;
+        }
+        .kash-suggestion-row:active {
+          transform: scale(0.99);
+        }
+        .kash-quick-menu-item:hover {
+          background: rgba(255, 255, 255, 0.07) !important;
+        }
+        .kash-tab-pill-btn:hover:not(.is-active) {
+          color: #E4E4E7 !important;
         }
       `}</style>
     </div>
