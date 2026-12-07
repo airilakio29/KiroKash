@@ -6,7 +6,7 @@ import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
-import { filterTransactions } from '../services/transactionService';
+import { filterTransactions, sortTransactionsByDateDesc } from '../services/transactionService';
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
 import ReceiptSourceSheet from '../components/ReceiptSourceSheet';
@@ -81,15 +81,17 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
 
   const filtered = useMemo(
     () =>
-      filterTransactions(transactions, {
-        search: searchTerm,
-        type: selectedType,
-        categoryId: selectedCategory,
-        accountId: selectedAccount,
-        dateFrom,
-        dateTo,
-        _categoryNameMap: categoryNameMap
-      }),
+      sortTransactionsByDateDesc(
+        filterTransactions(transactions, {
+          search: searchTerm,
+          type: selectedType,
+          categoryId: selectedCategory,
+          accountId: selectedAccount,
+          dateFrom,
+          dateTo,
+          _categoryNameMap: categoryNameMap
+        })
+      ),
     [transactions, searchTerm, selectedType, selectedCategory, selectedAccount, dateFrom, dateTo, categoryNameMap]
   );
 

@@ -6,6 +6,7 @@
  */
 
 import { db, doc, setDoc } from '../firebase.js';
+import { getLocalMonthKey } from './transactionService.js';
 
 /**
  * Create a new budget object with proper defaults.
@@ -37,7 +38,7 @@ export function validateBudget(budget) {
 /**
  * Calculate spending and status for a given budget limit and category transactions.
  */
-export function calculateBudgetStatus(budget, transactions = []) {
+export function calculateBudgetStatus(budget, transactions = [], monthKey = getLocalMonthKey()) {
   if (!budget) {
     return {
       spent: 0,
@@ -52,9 +53,10 @@ export function calculateBudgetStatus(budget, transactions = []) {
     };
   }
 
+  const targetMonth = monthKey || getLocalMonthKey();
   const limit = Number(budget.monthlyLimit) || 0;
   const spent = transactions
-    .filter(t => t.type === 'expense' && t.categoryId === budget.categoryId)
+    .filter(t => t.type === 'expense' && t.categoryId === budget.categoryId && (!t.date || String(t.date).startsWith(targetMonth)))
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
   const remaining = Math.max(limit - spent, 0);

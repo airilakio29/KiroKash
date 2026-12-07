@@ -5,6 +5,39 @@
  */
 
 
+export const MAX_TRANSACTION_AMOUNT = 1_000_000_000;
+
+/**
+ * Format a Date object as local YYYY-MM-DD (avoids UTC off-by-one in UTC+ timezones like MYT).
+ */
+export function getLocalDateString(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Format a Date object as local YYYY-MM (avoids UTC off-by-one at midnight on the 1st of the month).
+ */
+export function getLocalMonthKey(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Sort transactions descending by transaction date (tie-break by createdAt descending).
+ */
+export function sortTransactionsByDateDesc(transactions = []) {
+  return [...transactions].sort((a, b) => {
+    const dateA = String(a?.date || '');
+    const dateB = String(b?.date || '');
+    if (dateA !== dateB) return dateB.localeCompare(dateA);
+    return String(b?.createdAt || '').localeCompare(String(a?.createdAt || ''));
+  });
+}
+
 /**
  * Create a new transaction with proper defaults.
  */
@@ -19,7 +52,7 @@ export function createTransaction({
     amount: Number(amount) || 0,
     categoryId: categoryId || '',
     accountId: accountId || null,
-    date: date || new Date().toISOString().split('T')[0],
+    date: date || getLocalDateString(),
     source: source || 'manual',
     isRecurring: Boolean(isRecurring),
     note: (note || '').trim(),
@@ -38,6 +71,9 @@ export function validateTransaction(tx) {
   const amount = Number(tx.amount);
   if (!amount || amount <= 0 || isNaN(amount) || !isFinite(amount)) {
     return 'Please enter a valid amount greater than RM 0';
+  }
+  if (amount > MAX_TRANSACTION_AMOUNT) {
+    return 'Amount exceeds the maximum allowed value';
   }
   if (!tx.categoryId) {
     return 'Please select a category';
@@ -74,10 +110,13 @@ export function calculateTransactionBalance(transactions = []) {
 }
 
 /**
- * Calculate spending per category.
+ * Calculate spending per category (buckets expenses from deleted/unknown categories under Uncategorized).
  */
 export function calculateCategorySpending(transactions = [], categories = []) {
-  return categories
+  const knownExpenseIds = new Set(
+    categories.filter(cat => cat.type === 'expense').map(cat => cat.id)
+  );
+  const items = categories
     .filter(cat => cat.type === 'expense')
     .map(cat => {
       const spent = transactions
@@ -91,14 +130,29 @@ export function calculateCategorySpending(transactions = [], categories = []) {
       };
     })
     .filter(item => item.amount > 0);
+
+  const uncategorizedSpent = transactions
+    .filter(t => t.type === 'expense' && !knownExpenseIds.has(t.categoryId))
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  if (uncategorizedSpent > 0) {
+    items.push({
+      id: '__uncategorized',
+      name: 'Uncategorized',
+      color: '#94A3B8',
+      amount: uncategorizedSpent
+    });
+  }
+  return items;
 }
 
 /**
- * Calculate budget usage for a specific category.
+ * Calculate monthly budget usage for a specific category (filtered to local YYYY-MM when tx has a date).
  */
-export function calculateBudgetUsage(transactions = [], categoryId) {
+export function calculateBudgetUsage(transactions = [], categoryId, monthKey = getLocalMonthKey()) {
+  const targetMonth = monthKey || getLocalMonthKey();
   return transactions
-    .filter(t => t.type === 'expense' && t.categoryId === categoryId)
+    .filter(t => t.type === 'expense' && t.categoryId === categoryId && (!t.date || String(t.date).startsWith(targetMonth)))
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 }
 
@@ -107,9 +161,9 @@ export function calculateBudgetUsage(transactions = [], categoryId) {
  */
 export function calculateSavingsProgress(goal) {
   if (!goal) return { percentage: 0, remaining: 0 };
-  const current = Number(goal.currentAmount || 0);
-  const target = Number(goal.targetAmount || 1);
-  const pct = Math.min(100, (current / target) * 100);
+  const current = Math.max(0, Number(goal.currentAmount || 0));
+  const target = Number(goal.targetAmount || 0);
+  const pct = target > 0 ? Math.min(100, (current / target) * 100) : 0;
   return {
     percentage: pct,
     remaining: Math.max(0, target - current)
@@ -156,7 +210,7 @@ export function getMonthlyAggregates(transactions = [], monthsBack = 6) {
   const months = [];
   for (let i = monthsBack - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = d.toISOString().slice(0, 7); // YYYY-MM
+    const key = getLocalMonthKey(d); // Local YYYY-MM (fixes UTC+8 off-by-one month shift)
     const label = d.toLocaleDateString('en-MY', { month: 'short', year: 'numeric' });
     const monthTx = transactions.filter(t => (t.date || '').startsWith(key));
     months.push({

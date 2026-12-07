@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { ACCOUNT_TYPE_ICONS, KAMPUSKASH_ACCOUNT_ID } from '../services/accountService';
+import { getLocalMonthKey, sortTransactionsByDateDesc } from '../services/transactionService';
 import { formatRM } from '../utils/formatCurrency';
 import {
   PlusCircle,
@@ -30,15 +31,18 @@ export default function DashboardView({
     isDemoMode
   } = useFinance();
 
-  const recentTransactions = transactions.slice(0, 5);
+  const recentTransactions = useMemo(
+    () => sortTransactionsByDateDesc(transactions).slice(0, 5),
+    [transactions]
+  );
 
   // Account balances already include transactions linked to an account.
   // Transactions with no (existing) account are not in any balance, so add their net here.
-  // Without this, income/expenses saved as "No Account" never changed Total Balance,
-  // because every user always has the built-in KampusKash account.
+  // Exclude transactions orphaned by account deletion so they are not double-subtracted.
   const unassignedNet = useMemo(() => {
     const accountIds = new Set(accounts.map((a) => a.accountId));
     return transactions.reduce((sum, t) => {
+      if (t.accountDeleted) return sum;
       if (t.accountId && accountIds.has(t.accountId)) return sum;
       // Demo wallet (Pay) money is not part of a real user's balance
       if (t.accountId === KAMPUSKASH_ACCOUNT_ID) return sum;
@@ -51,20 +55,20 @@ export default function DashboardView({
 
   const displayBalance = accounts.length > 0 ? totalAccountBalance + unassignedNet : totalBalance;
 
+  const currentMonthKey = getLocalMonthKey();
+
   // Expenses dated in the current calendar month
   const spentThisMonth = useMemo(() => {
-    const now = new Date();
-    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     return transactions
-      .filter((t) => t.type === 'expense' && String(t.date || '').startsWith(ym))
+      .filter((t) => t.type === 'expense' && String(t.date || '').startsWith(currentMonthKey))
       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-  }, [transactions]);
+  }, [transactions, currentMonthKey]);
 
-  // Budget Health calculation (real % + visually capped bar at 100%)
+  // Budget Health calculation for the current month (real % + visually capped bar at 100%)
   const totalBudgetedLimit = budgets.reduce((sum, b) => sum + Number(b.monthlyLimit || 0), 0);
   const totalBudgetedSpent = budgets.reduce((sum, b) => {
     const catSpent = transactions
-      .filter((t) => t.type === 'expense' && t.categoryId === b.categoryId)
+      .filter((t) => t.type === 'expense' && t.categoryId === b.categoryId && (!t.date || String(t.date).startsWith(currentMonthKey)))
       .reduce((s, t) => s + Number(t.amount || 0), 0);
     return sum + catSpent;
   }, 0);

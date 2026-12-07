@@ -85,36 +85,44 @@ export const DEMO_SAVINGS_GOALS = [
 export const DEMO_BUDGETS = [
   {
     id: 'b-demo-food',
-    categoryId: 'cat-6', // Food & Dining: Limit RM 600, Spent RM 355.50 (59.3% -> Healthy)
-    monthlyLimit: 600,
+    categoryId: 'cat-6', // Food & Dining: Limit RM 250, Current month spent RM 136.30 (54.5% -> Healthy)
+    monthlyLimit: 250,
     isDemo: true
   },
   {
     id: 'b-demo-transport',
-    categoryId: 'cat-8', // Transport: Limit RM 320, Spent RM 270.00 (84.4% -> Near limit warning)
-    monthlyLimit: 320,
+    categoryId: 'cat-8', // Transport: Limit RM 120, Current month spent RM 100.00 (83.3% -> Near limit warning)
+    monthlyLimit: 120,
     isDemo: true
   },
   {
     id: 'b-demo-books',
-    categoryId: 'cat-7', // Books & Supplies: Limit RM 200, Spent RM 231.50 (115.8% -> Over limit warning)
-    monthlyLimit: 200,
+    categoryId: 'cat-7', // Books & Supplies: Limit RM 100, Current month spent RM 124.00 (124.0% -> Over limit warning)
+    monthlyLimit: 100,
     isDemo: true
   },
   {
     id: 'b-demo-leisure',
-    categoryId: 'cat-9', // Entertainment: Limit RM 450, Spent RM 205.00 (45.6% -> Healthy)
-    monthlyLimit: 450,
+    categoryId: 'cat-9', // Entertainment: Limit RM 220, Current month spent RM 100.00 (45.5% -> Healthy)
+    monthlyLimit: 220,
     isDemo: true
   }
 ];
 
 /**
  * Format relative date helper: YYYY-MM-DD
+ * For current-month M0 entries (daysAgo <= 22), keeps dates inside the current calendar month
+ * so monthly budgets always reflect the full M0 dataset regardless of day-of-month.
  */
 function getRelativeDateStr(baseDate, daysAgo = 0) {
   const d = new Date(baseDate);
-  d.setDate(d.getDate() - daysAgo);
+  if (daysAgo <= 22) {
+    const todayDay = d.getDate();
+    const clampedDay = Math.max(1, todayDay - Math.floor((daysAgo / 22) * Math.max(0, todayDay - 1)));
+    d.setDate(clampedDay);
+  } else {
+    d.setDate(d.getDate() - daysAgo);
+  }
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');

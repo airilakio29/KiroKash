@@ -4,7 +4,9 @@ import { generateDemoDataset } from '../demo/demoData';
 import {
   calculateTotalIncome,
   calculateTotalExpenses,
-  calculateCategorySpending
+  calculateCategorySpending,
+  getLocalDateString,
+  MAX_TRANSACTION_AMOUNT
 } from '../services/transactionService';
 import {
   calculateTotalAccountBalance,
@@ -249,7 +251,12 @@ export function DemoModeProvider({ children, isTourActive, onExitTour }) {
   }, []);
 
   const deleteDemoCategory = useCallback((id) => {
-    setDemoData(prev => prev ? { ...prev, categories: prev.categories.filter(c => c.id !== id) } : null);
+    if (id === 'cat-wallet-transfer' || id === 'cat-savings') return;
+    setDemoData(prev => prev ? {
+      ...prev,
+      categories: prev.categories.filter(c => c.id !== id),
+      budgets: prev.budgets.filter(b => b.categoryId !== id)
+    } : null);
   }, []);
 
   const upsertDemoBudget = useCallback((categoryId, monthlyLimit) => {
@@ -302,20 +309,21 @@ export function DemoModeProvider({ children, isTourActive, onExitTour }) {
   }, []);
 
   const depositToDemoSavingsGoal = useCallback((goalId, amount) => {
-    const numAmount = Math.max(0, Number(amount));
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0 || numAmount > MAX_TRANSACTION_AMOUNT) return;
     setDemoData(prev => {
       if (!prev) return null;
       const updatedGoals = prev.savingsGoals.map(g =>
-        g.id === goalId ? { ...g, currentAmount: g.currentAmount + numAmount } : g
+        g.id === goalId ? { ...g, currentAmount: Number(g.currentAmount || 0) + numAmount } : g
       );
       const goal = prev.savingsGoals.find(g => g.id === goalId);
       const depositTx = {
         id: `tx-demo-dep-${Date.now()}`,
-        date: new Date().toISOString().split('T')[0],
+        date: getLocalDateString(),
         title: `Savings Deposit: ${goal ? goal.title : 'Goal'}`,
         amount: numAmount,
         type: 'expense',
-        categoryId: 'cat-6',
+        categoryId: 'cat-savings',
         accountId: null,
         isRecurring: false,
         source: 'manual',

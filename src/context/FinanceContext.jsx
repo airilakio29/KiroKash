@@ -5,7 +5,9 @@ import { db, doc, onSnapshot, setDoc } from '../firebase';
 import {
   calculateTotalIncome,
   calculateTotalExpenses,
-  calculateCategorySpending
+  calculateCategorySpending,
+  getLocalDateString,
+  MAX_TRANSACTION_AMOUNT
 } from '../services/transactionService';
 import {
   calculateTotalAccountBalance,
@@ -38,8 +40,38 @@ const WALLET_TRANSFER_CATEGORY = {
   name: 'Transfer',
   type: 'expense',
   color: '#0EA5E9',
-  icon: 'Wallet'
+  icon: 'Wallet',
+  isSystem: true
 };
+
+const SAVINGS_CATEGORY = {
+  id: 'cat-savings',
+  name: 'Savings',
+  type: 'expense',
+  color: '#06B6D4',
+  icon: 'PiggyBank',
+  isSystem: true
+};
+
+const SYSTEM_CATEGORY_IDS = new Set(['cat-wallet-transfer', 'cat-savings']);
+
+function sanitizeCsvCell(val) {
+  let str = String(val ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+function stripDangerousKeys(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+  const clean = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    clean[k] = v;
+  }
+  return clean;
+}
 
 const defaultCategories = [
   { id: 'cat-1', name: 'Allowance', type: 'income', color: '#10B981', icon: 'Wallet' },
@@ -51,7 +83,8 @@ const defaultCategories = [
   { id: 'cat-7', name: 'Books & Supplies', type: 'expense', color: '#EC4899', icon: 'BookOpen' },
   { id: 'cat-8', name: 'Transport & Commute', type: 'expense', color: '#14B8A6', icon: 'Bus' },
   { id: 'cat-9', name: 'Entertainment & Leisure', type: 'expense', color: '#6366F1', icon: 'Film' },
-  WALLET_TRANSFER_CATEGORY
+  WALLET_TRANSFER_CATEGORY,
+  SAVINGS_CATEGORY
 ];
 
 function ensureWalletTransferCategory(catList = []) {
@@ -62,7 +95,10 @@ function ensureWalletTransferCategory(catList = []) {
   if (existingIdx === -1) {
     list.push(WALLET_TRANSFER_CATEGORY);
   } else {
-    list[existingIdx] = { ...list[existingIdx], id: 'cat-wallet-transfer', name: 'Transfer' };
+    list[existingIdx] = { ...list[existingIdx], id: 'cat-wallet-transfer', name: 'Transfer', isSystem: true };
+  }
+  if (!list.some((c) => c.id === 'cat-savings')) {
+    list.push(SAVINGS_CATEGORY);
   }
   return list;
 }
@@ -459,7 +495,7 @@ export function FinanceProvider({ children }) {
     if (targetAcc && (targetAcc.accountType === KAMPUSKASH_ACCOUNT_TYPE || targetAcc.cannotDelete)) return;
 
     const updatedTx = transactions.map(t =>
-      t.accountId === accountId ? { ...t, accountId: null } : t
+      t.accountId === accountId ? { ...t, accountId: null, accountDeleted: true } : t
     );
     const updatedAccounts = accounts.filter(a => a.accountId !== accountId);
     setTransactions(updatedTx);
@@ -469,10 +505,15 @@ export function FinanceProvider({ children }) {
 
   // ==================== Transaction CRUD ====================
   const addTransaction = useCallback((newTx) => {
+    const parsedAmount = Number(newTx?.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > MAX_TRANSACTION_AMOUNT) {
+      throw new Error('Please enter a valid positive transaction amount.');
+    }
     const created = {
       ...newTx,
       id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      amount: Number(newTx.amount),
+      amount: parsedAmount,
+      date: newTx.date || getLocalDateString(),
       accountId: newTx.accountId || null,
       source: newTx.source || 'manual',
       createdAt: new Date().toISOString(),
@@ -499,6 +540,10 @@ export function FinanceProvider({ children }) {
   }, [transactions, accounts, categories, budgets, savingsGoals, persistUserData]);
 
   const updateTransaction = useCallback((id, updatedTx) => {
+    const parsedAmount = Number(updatedTx?.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > MAX_TRANSACTION_AMOUNT) {
+      throw new Error('Please enter a valid positive transaction amount.');
+    }
     const oldTx = transactions.find(t => t.id === id);
     let updatedAccounts = [...accounts];
 
@@ -519,8 +564,8 @@ export function FinanceProvider({ children }) {
         updatedAccounts = updatedAccounts.map(a => {
           if (a.accountId === newAccountId) {
             let bal = Number(a.balance);
-            if (updatedTx.type === 'expense') bal -= Number(updatedTx.amount);
-            else if (updatedTx.type === 'income') bal += Number(updatedTx.amount);
+            if (updatedTx.type === 'expense') bal -= parsedAmount;
+            else if (updatedTx.type === 'income') bal += parsedAmount;
             return { ...a, balance: bal, updatedAt: new Date().toISOString() };
           }
           return a;
@@ -530,7 +575,7 @@ export function FinanceProvider({ children }) {
 
     const updatedList = transactions.map(t =>
       t.id === id
-        ? { ...t, ...updatedTx, amount: Number(updatedTx.amount), accountId: updatedTx.accountId || null, updatedAt: new Date().toISOString() }
+        ? { ...t, ...updatedTx, amount: parsedAmount, accountId: updatedTx.accountId || null, updatedAt: new Date().toISOString() }
         : t
     );
 
@@ -575,9 +620,12 @@ export function FinanceProvider({ children }) {
   }, [categories, transactions, budgets, savingsGoals, accounts, persistUserData]);
 
   const deleteCategory = useCallback((id) => {
-    const updated = categories.filter(c => c.id !== id);
-    setCategories(updated);
-    persistUserData(updated, transactions, budgets, savingsGoals, accounts);
+    if (SYSTEM_CATEGORY_IDS.has(id)) return;
+    const updatedCategories = categories.filter(c => c.id !== id);
+    const updatedBudgets = budgets.filter(b => b.categoryId !== id);
+    setCategories(updatedCategories);
+    setBudgets(updatedBudgets);
+    persistUserData(updatedCategories, transactions, updatedBudgets, savingsGoals, accounts);
   }, [categories, transactions, budgets, savingsGoals, accounts, persistUserData]);
 
   // ==================== Budget CRUD ====================
@@ -629,10 +677,13 @@ export function FinanceProvider({ children }) {
   }, [savingsGoals, categories, transactions, budgets, accounts, persistUserData]);
 
   const depositToSavingsGoal = useCallback((goalId, amount) => {
-    const numAmount = Math.max(0, Number(amount));
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0 || numAmount > MAX_TRANSACTION_AMOUNT) {
+      throw new Error('Please enter a valid positive deposit amount.');
+    }
     const updatedGoals = savingsGoals.map(g => {
       if (g.id === goalId) {
-        return { ...g, currentAmount: g.currentAmount + numAmount };
+        return { ...g, currentAmount: Number(g.currentAmount || 0) + numAmount };
       }
       return g;
     });
@@ -643,11 +694,11 @@ export function FinanceProvider({ children }) {
     if (goal) {
       const depositTx = {
         id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        date: new Date().toISOString().split('T')[0],
+        date: getLocalDateString(),
         title: `Savings Deposit: ${goal.title}`,
         amount: numAmount,
         type: 'expense',
-        categoryId: 'cat-6',
+        categoryId: 'cat-savings',
         accountId: null,
         isRecurring: false,
         source: 'manual',
@@ -686,16 +737,16 @@ export function FinanceProvider({ children }) {
       const cat = categories.find(c => c.id === t.categoryId);
       const acc = accounts.find(a => a.accountId === t.accountId);
       return [
-        t.id,
-        t.date,
-        t.type,
-        `"${(t.title || '').replace(/"/g, '""')}"`,
-        Number(t.amount).toFixed(2),
-        `"${cat ? cat.name : (t.category || 'Uncategorized')}"`,
-        `"${acc ? acc.accountName : 'Unassigned'}"`,
-        t.source || 'manual',
+        sanitizeCsvCell(t.id),
+        sanitizeCsvCell(t.date),
+        sanitizeCsvCell(t.type),
+        sanitizeCsvCell(t.title || ''),
+        Number(t.amount || 0).toFixed(2),
+        sanitizeCsvCell(cat ? cat.name : (t.category || 'Uncategorized')),
+        sanitizeCsvCell(acc ? acc.accountName : 'Unassigned'),
+        sanitizeCsvCell(t.source || 'manual'),
         t.isRecurring ? 'Yes' : 'No',
-        `"${(t.note || '').replace(/"/g, '""')}"`
+        sanitizeCsvCell(t.note || '')
       ];
     });
 
@@ -705,7 +756,7 @@ export function FinanceProvider({ children }) {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `kirokash_transactions_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `kirokash_transactions_${getLocalDateString()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -725,7 +776,7 @@ export function FinanceProvider({ children }) {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(dataBundle, null, 2))}`;
     const link = document.createElement('a');
     link.setAttribute('href', jsonString);
-    link.setAttribute('download', `kirokash_backup_${new Date().toISOString().split('T')[0]}.json`);
+    link.setAttribute('download', `kirokash_backup_${getLocalDateString()}.json`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -733,11 +784,77 @@ export function FinanceProvider({ children }) {
 
   const importJSONBackup = useCallback((jsonData) => {
     try {
-      const newCat = ensureWalletTransferCategory(jsonData.categories || categories);
-      const newTx = jsonData.transactions || transactions;
-      const newBud = jsonData.budgets || budgets;
-      const newSav = jsonData.savingsGoals || savingsGoals;
-      const newAcc = jsonData.accounts || accounts;
+      if (!jsonData || typeof jsonData !== 'object' || Array.isArray(jsonData)) return false;
+
+      const MAX_RECORDS = 5000;
+      const sanitizeList = (arr, fallback, validator) => {
+        if (arr === undefined) return fallback;
+        if (!Array.isArray(arr) || arr.length > MAX_RECORDS) throw new Error('Invalid backup array.');
+        return arr.map((item) => stripDangerousKeys(item)).filter(validator);
+      };
+
+      const rawCategories = sanitizeList(
+        jsonData.categories,
+        categories,
+        (c) => c && typeof c.id === 'string' && typeof c.name === 'string' && c.name.length <= 80 && (c.type === 'expense' || c.type === 'income')
+      );
+      const newCat = ensureWalletTransferCategory(rawCategories);
+
+      const newTx = sanitizeList(
+        jsonData.transactions,
+        transactions,
+        (t) =>
+          t &&
+          typeof t.id === 'string' &&
+          typeof t.title === 'string' &&
+          t.title.length <= 200 &&
+          (t.type === 'expense' || t.type === 'income') &&
+          Number.isFinite(Number(t.amount)) &&
+          Number(t.amount) > 0 &&
+          Number(t.amount) <= MAX_TRANSACTION_AMOUNT
+      ).map((t) => ({ ...t, amount: Number(t.amount) }));
+
+      const newBud = sanitizeList(
+        jsonData.budgets,
+        budgets,
+        (b) =>
+          b &&
+          typeof b.categoryId === 'string' &&
+          Number.isFinite(Number(b.monthlyLimit)) &&
+          Number(b.monthlyLimit) > 0 &&
+          Number(b.monthlyLimit) <= MAX_TRANSACTION_AMOUNT
+      ).map((b) => ({ ...b, monthlyLimit: Number(b.monthlyLimit) }));
+
+      const newSav = sanitizeList(
+        jsonData.savingsGoals,
+        savingsGoals,
+        (g) =>
+          g &&
+          typeof g.id === 'string' &&
+          typeof g.title === 'string' &&
+          g.title.length <= 120 &&
+          Number.isFinite(Number(g.targetAmount)) &&
+          Number(g.targetAmount) > 0 &&
+          Number(g.targetAmount) <= MAX_TRANSACTION_AMOUNT
+      ).map((g) => ({
+        ...g,
+        targetAmount: Number(g.targetAmount),
+        currentAmount: Math.max(0, Number.isFinite(Number(g.currentAmount)) ? Number(g.currentAmount) : 0)
+      }));
+
+      const newAcc = ensureKampusKashAccount(
+        sanitizeList(
+          jsonData.accounts,
+          accounts,
+          (a) =>
+            a &&
+            typeof a.accountId === 'string' &&
+            typeof a.accountName === 'string' &&
+            a.accountName.length <= 100 &&
+            Number.isFinite(Number(a.balance))
+        ).map((a) => ({ ...a, balance: Number(a.balance) }))
+      );
+
       setCategories(newCat);
       setTransactions(newTx);
       setBudgets(newBud);
