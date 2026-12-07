@@ -184,7 +184,10 @@ describe('Groq Migration & Financial Actions Restoration Suite', () => {
       provider: 'groq'
     });
 
-    await handleAIChatRequest(req, res, { executeAIChat: mockExecutor });
+    await handleAIChatRequest(req, res, {
+      verifyToken: async () => ({ uid: 'student-test-uid-123', email: 'student@campus.edu.my' }),
+      executeAIChat: mockExecutor
+    });
 
     assert.equal(statusCode, 200);
     assert.ok(responseData.success);

@@ -469,15 +469,10 @@ test('PART 5: Safety checks, sanitization, and Firestore Security Rules tamperin
     assert.ok(rulesContent.includes('match /spotSaves/{saveId}'));
     assert.ok(rulesContent.includes('resource.data.userId == request.auth.uid'));
 
-    // Wallets must enforce owner read and non-negative balance
+    // Wallets and walletLedger must enforce owner/participant read and deny direct client writes
     assert.ok(rulesContent.includes('match /wallets/{userId}'));
-    assert.ok(rulesContent.includes('request.resource.data.balance >= 0'));
-
-    // Ledger must be append-only, enforce no self-transfer, and max RM200 per transfer
     assert.ok(rulesContent.includes('match /walletLedger/{ledgerId}'));
-    assert.ok(rulesContent.includes('request.resource.data.senderId != request.resource.data.receiverId'));
-    assert.ok(rulesContent.includes('request.resource.data.amount <= 200'));
-    assert.ok(rulesContent.includes('allow update, delete: if false;'));
+    assert.ok(rulesContent.includes('allow create, update, delete: if false;'));
 });
 
 test('PART 6: Dedicated Pay Section, CIMB OCTO Mobile Bottom Nav & Accounts Shortcuts', () => {

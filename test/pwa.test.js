@@ -30,8 +30,14 @@ describe('KampusKash Progressive Web App (PWA) Validation', () => {
     assert.strictEqual(manifest.start_url, '/');
     assert.strictEqual(manifest.display, 'standalone');
     assert.strictEqual(manifest.orientation, 'portrait-primary');
-    assert.ok(manifest.background_color === '#180F2B' || manifest.background_color === '#0A0A0F', 'Valid dark background color');
-    assert.strictEqual(manifest.theme_color, '#8B5CF6');
+    assert.ok(
+      ['#06040B', '#180F2B', '#0A0A0F'].includes(manifest.background_color),
+      'Valid dark background color'
+    );
+    assert.ok(
+      ['#06040B', '#8B5CF6'].includes(manifest.theme_color),
+      'Valid dark theme color'
+    );
 
     assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4, 'Manifest must declare required icons');
 

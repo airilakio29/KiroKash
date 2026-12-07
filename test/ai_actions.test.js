@@ -353,7 +353,9 @@ describe('KampusKash Phase 3 — AI Actions & Financial Automation Suite', () =>
         json: (data) => { jsonPayload = data; return res; }
       };
 
-      await handleExecuteActionRequest(req, res);
+      await handleExecuteActionRequest(req, res, {
+        verifyToken: async () => ({ uid: 'student-user-123', email: 'student@campus.edu.my' })
+      });
       assert.equal(statusCode, 400);
       assert.equal(jsonPayload.success, false);
       assert.ok(jsonPayload.error.includes('not found'));
@@ -390,7 +392,9 @@ describe('KampusKash Phase 3 — AI Actions & Financial Automation Suite', () =>
         json: (data) => { jsonPayload = data; return res; }
       };
 
-      await handleActionHistoryRequest(req, res);
+      await handleActionHistoryRequest(req, res, {
+        verifyToken: async () => ({ uid: 'student-audit-user', email: 'audit@campus.edu.my' })
+      });
       assert.equal(statusCode, 200);
       assert.equal(jsonPayload.success, true);
       assert.ok(Array.isArray(jsonPayload.history));

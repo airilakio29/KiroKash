@@ -404,7 +404,9 @@ describe('KampusKash Phase 2 — AI Financial Intelligence Test Suite', () => {
         json: (d) => { data = d; return res; }
       };
 
-      await handleFinancialInsightsRequest(req, res);
+      await handleFinancialInsightsRequest(req, res, {
+        verifyToken: async () => ({ uid: 'student-phase2-uid', email: 'student@phase2.edu.my' })
+      });
       assert.equal(code, 200);
       assert.equal(data.success, true);
       assert.equal(data.cashFlow.totalExpense, 50.00);
@@ -427,7 +429,9 @@ describe('KampusKash Phase 2 — AI Financial Intelligence Test Suite', () => {
         json: (d) => { data = d; return res; }
       };
 
-      await handleBudgetRecommendationRequest(req, res);
+      await handleBudgetRecommendationRequest(req, res, {
+        verifyToken: async () => ({ uid: 'student-phase2-uid', email: 'student@phase2.edu.my' })
+      });
       assert.equal(code, 200);
       assert.equal(data.recommendation.monthlyIncome, 1000);
       assert.equal(data.recommendation.needsBudget, 550);
@@ -450,7 +454,9 @@ describe('KampusKash Phase 2 — AI Financial Intelligence Test Suite', () => {
         json: (d) => { data = d; return res; }
       };
 
-      await handleSavingsPlanRequest(req, res);
+      await handleSavingsPlanRequest(req, res, {
+        verifyToken: async () => ({ uid: 'student-phase2-uid', email: 'student@phase2.edu.my' })
+      });
       assert.equal(code, 200);
       assert.equal(data.plan.feasibilityTier, 'High');
       assert.equal(data.plan.requiredMonthlySavings, 200);

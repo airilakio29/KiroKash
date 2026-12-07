@@ -205,14 +205,14 @@ describe('KampusKash AI Financial Assistant Suite', () => {
 
   // Test 7 & 8: Token Verification & User Data Isolation
   describe('7. Authentication Token Verification & Scoping', () => {
-    it('should decode valid Firebase ID token claims correctly', () => {
-      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64');
+    it('should decode valid RS256 Firebase ID token claims correctly', () => {
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'test-key' })).toString('base64url');
       const payload = Buffer.from(JSON.stringify({
         sub: 'student-uid-12345',
         email: 'alex@campus.edu.my',
         aud: 'kampuskash-82b7c',
         exp: Math.floor(Date.now() / 1000) + 3600
-      })).toString('base64');
+      })).toString('base64url');
       const token = `${header}.${payload}.mockSignature`;
 
       const claims = verifyFirebaseTokenClaims(token, 'kampuskash-82b7c');
@@ -220,13 +220,27 @@ describe('KampusKash AI Financial Assistant Suite', () => {
       assert.equal(claims.email, 'alex@campus.edu.my');
     });
 
+    it('should reject unsigned alg:"none" tokens', () => {
+      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+      const payload = Buffer.from(JSON.stringify({
+        sub: 'student-uid-12345',
+        aud: 'kampuskash-82b7c',
+        exp: Math.floor(Date.now() / 1000) + 3600
+      })).toString('base64url');
+      const token = `${header}.${payload}.mockSignature`;
+
+      assert.throws(() => {
+        verifyFirebaseTokenClaims(token, 'kampuskash-82b7c');
+      }, /unsigned|algorithm/i);
+    });
+
     it('should reject expired Firebase ID tokens', () => {
-      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64');
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'test-key' })).toString('base64url');
       const payload = Buffer.from(JSON.stringify({
         sub: 'student-uid-12345',
         aud: 'kampuskash-82b7c',
         exp: Math.floor(Date.now() / 1000) - 600 // Expired 10 mins ago
-      })).toString('base64');
+      })).toString('base64url');
       const token = `${header}.${payload}.mockSignature`;
 
       assert.throws(() => {
@@ -352,14 +366,34 @@ describe('KampusKash AI Financial Assistant Suite', () => {
       assert.ok(jsonPayload.error.includes('Missing or invalid Bearer token'));
     });
 
+    it('should reject unsigned alg:"none" tokens in handleAIChatRequest with 401', async () => {
+      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+      const payload = Buffer.from(JSON.stringify({
+        sub: 'attacker-uid',
+        aud: 'kampuskash-82b7c',
+        exp: Math.floor(Date.now() / 1000) + 3600
+      })).toString('base64url');
+      const req = {
+        headers: { authorization: `Bearer ${header}.${payload}.sig` },
+        body: { message: 'Analyse my spending.' }
+      };
+      let statusCode = null;
+      const res = {
+        status: (code) => { statusCode = code; return res; },
+        json: () => res
+      };
+      await handleAIChatRequest(req, res);
+      assert.equal(statusCode, 401);
+    });
+
     it('should process valid authenticated request and return successful reply', async () => {
-      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64');
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'test-key' })).toString('base64url');
       const payload = Buffer.from(JSON.stringify({
         sub: 'test-student-e2e',
         email: 'e2e@campus.edu.my',
         aud: 'kampuskash-82b7c',
         exp: Math.floor(Date.now() / 1000) + 3600
-      })).toString('base64');
+      })).toString('base64url');
       const validToken = `Bearer ${header}.${payload}.sig`;
 
       const req = {
@@ -385,6 +419,7 @@ describe('KampusKash AI Financial Assistant Suite', () => {
       };
 
       await handleAIChatRequest(req, res, {
+        verifyToken: async () => ({ uid: 'test-student-e2e', email: 'e2e@campus.edu.my' }),
         executeAIChat: async () => ({
           reply: 'Here is your financial summary. You spent RM35.00 on Campus Meals recently.',
           provider: 'test-mock'
