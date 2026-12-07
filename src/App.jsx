@@ -331,7 +331,13 @@ function AppLayout({
           />
         );
       case 'ai-chat':
-        return <AIChatView onBack={() => handleTabChange('dashboard')} />;
+        return (
+          <AIChatView
+            onBack={() => handleTabChange('dashboard')}
+            onOpenMobileMenu={() => setIsMobileOpen(true)}
+            onOpenAddTransaction={handleOpenAddTransaction}
+          />
+        );
       case 'reports':
         return <ReportsView />;
       case 'settings':
@@ -359,7 +365,7 @@ function AppLayout({
   const getPageTitle = () => {
     switch (activeTab) {
       case 'dashboard': return 'Financial Dashboard';
-      case 'ai-chat': return 'KampusKash AI Assistant';
+      case 'ai-chat': return 'Kash';
       case 'transactions': return 'Transaction Records';
       case 'budgets': return 'Category Budgets';
       case 'savings': return 'Student Savings Goals';
@@ -486,11 +492,12 @@ function AppLayout({
         onClose={() => setActiveReceiptModal(null)}
       />
 
-      {/* Floating KampusKash AI Assistant Button & Popup Panel (hidden on AI Assistant, Scan QR, and open Messages chat) */}
+      {/* Floating Kash Assistant Button & Popup Panel (hidden on Kash, Scan QR, and open Messages chat) */}
       {!hideFloatingAiFab && (
         <FloatingChatButton
           isOpen={isAiChatOpen}
           onToggle={setIsAiChatOpen}
+          onOpenAddTransaction={handleOpenAddTransaction}
         />
       )}
 

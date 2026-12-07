@@ -112,7 +112,7 @@ export default function Sidebar({
       badge: hasVisitedPay ? null : 'New',
       isHighlight: true
     },
-    { id: 'ai-chat', label: 'KampusKash AI', icon: Sparkles, badge: 'AI' },
+    { id: 'ai-chat', label: 'Kash', icon: Sparkles, badge: 'AI' },
     {
       id: 'connect',
       label: CONNECT_SECTION_NAME,

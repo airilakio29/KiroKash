@@ -66,7 +66,7 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
       title: 'Savings Goals & AI Assistant',
       subtitle: 'Plan ahead and get intelligent advice',
       description:
-        'Save towards your dream laptop, emergency fund, or graduation trip. Chat with KampusKash AI anytime for instant spending analysis, budget checks, and student saving tips.',
+        'Save towards your dream laptop, emergency fund, or graduation trip. Chat with Kash anytime for instant spending analysis, budget checks, and student saving tips.',
       icon: Sparkles,
       badge: 'Step 3 of 3',
       highlights: [

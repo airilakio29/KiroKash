@@ -241,7 +241,7 @@ export function generateMonthlyIntelligencePDF({ reportData = {}, user = {} }) {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
-  doc.text('KAMPUSKASH AI — FINANCIAL INTELLIGENCE REPORT', 14, 13);
+  doc.text('KASH — FINANCIAL INTELLIGENCE REPORT', 14, 13);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
@@ -504,7 +504,7 @@ export function generateMonthlyIntelligencePDF({ reportData = {}, user = {} }) {
     doc.setDrawColor(226, 232, 240);
     doc.line(14, 282, 196, 282);
 
-    doc.text('KampusKash AI Financial Intelligence Statement | Confidential Student Financial Record', 14, 287);
+    doc.text('Kash Financial Statement | Confidential Student Financial Record', 14, 287);
     doc.text(`Page ${i} of ${pageCount}`, 196, 287, { align: 'right' });
   }
 

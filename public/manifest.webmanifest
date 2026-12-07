@@ -54,9 +54,9 @@
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "AI Financial Assistant",
-      "short_name": "AI Chat",
-      "description": "Open KampusKash AI Chatbot",
+      "name": "Kash Assistant",
+      "short_name": "Kash",
+      "description": "Open Kash Financial Assistant",
       "url": "/?tab=ai-chat",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },

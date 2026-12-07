@@ -258,7 +258,7 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
             <div className="feature-icon-wrapper">
               <Sparkles size={24} color="var(--accent-fg)" />
             </div>
-            <h3 className="feature-card-title">KampusKash AI Assistant</h3>
+            <h3 className="feature-card-title">Kash Financial Assistant</h3>
             <p className="feature-card-desc">
               Powered by Google Gemini. Ask questions in plain language:
               "How much did I spend this week?" or "Create a monthly food budget of RM300".
