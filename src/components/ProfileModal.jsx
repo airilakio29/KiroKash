@@ -320,7 +320,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
                   height: '32px',
                   borderRadius: '50%',
                   background: 'var(--primary)',
-                  color: '#FFFFFF',
+                  color: 'var(--text-on-primary, #FFFFFF)',
                   border: '2px solid var(--bg-card)',
                   display: 'flex',
                   alignItems: 'center',
@@ -452,7 +452,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
           </div>
 
           {/* Form Fields */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} data-tour="profile-fields">
+          <div className="profile-form-grid-2" data-tour="profile-fields">
             <div className="form-group">
               <label className="form-label" htmlFor="profile-username">
                 Full / Display Name *
@@ -501,7 +501,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="profile-form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="profile-university">
                 University / Campus Institution
@@ -577,14 +577,14 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
               KampusKash Connect Privacy Settings
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.55rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <label htmlFor="profile-visibility-select" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   Profile Visibility
                 </label>
                 <select
                   id="profile-visibility-select"
                   className="form-control"
-                  style={{ width: 'auto', minWidth: '165px', padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+                  style={{ width: 'auto', minWidth: '140px', maxWidth: '100%', padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
                   value={profileVisibility}
                   onChange={(e) => setProfileVisibility(e.target.value)}
                 >
@@ -613,7 +613,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="profile-form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="profile-budget">
                 Private Monthly Budget ({currency})
@@ -622,7 +622,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
                 id="profile-budget"
                 type="number"
                 min="0"
-                step="10"
+                step="0.01"
                 className="form-control"
                 value={monthlyBudget}
                 onChange={(e) => setMonthlyBudget(e.target.value)}
@@ -767,10 +767,23 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
           height: 16px;
           border-radius: 50%;
           background: var(--primary);
-          color: #FFFFFF;
+          color: var(--text-on-primary, #FFFFFF);
           display: flex;
           align-items: center;
           justify-content: center;
+        }
+
+        .profile-form-grid-2 {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        @media (max-width: 600px) {
+          .profile-form-grid-2 {
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+          }
         }
 
         .spin-animation {

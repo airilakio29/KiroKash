@@ -12,6 +12,27 @@ import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
  *   - mobileVariant="sheet" (default): slides up/down smoothly from the bottom.
  *   - mobileVariant="scale": stays centered and scales + fades smoothly.
  */
+let openModalLockCount = 0;
+let previousBodyOverflow = '';
+
+function lockBodyScroll() {
+  if (typeof document === 'undefined' || !document.body) return () => {};
+  if (openModalLockCount === 0) {
+    previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  openModalLockCount += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openModalLockCount = Math.max(0, openModalLockCount - 1);
+    if (openModalLockCount === 0 && document.body) {
+      document.body.style.overflow = previousBodyOverflow;
+    }
+  };
+}
+
 export function AnimatedModal({
   isOpen,
   onClose,
@@ -30,6 +51,11 @@ export function AnimatedModal({
   exitDurationMs = 220
 }) {
   const { shouldRender, state } = useAnimatedPresence(isOpen, exitDurationMs);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return lockBodyScroll();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !closeOnEscape || typeof onClose !== 'function') return undefined;
@@ -100,6 +126,11 @@ export function AnimatedDrawer({
   exitDurationMs = 220
 }) {
   const { shouldRender, state } = useAnimatedPresence(isOpen, exitDurationMs);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return lockBodyScroll();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !closeOnEscape || typeof onClose !== 'function') return undefined;

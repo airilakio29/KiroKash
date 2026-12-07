@@ -167,14 +167,22 @@ export default function ExploreMap({
         pinLabel = cafe.category || 'Food';
       }
 
+      const safeAccentColor = /^#[0-9a-fA-F]{6}$/.test(String(cafe.accentColor || '')) ? cafe.accentColor : '#A78BFA';
+      const escapedPinLabel = String(pinLabel)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
       const customDivIcon = L.divIcon({
         className: 'custom-cafe-marker-wrapper',
         html: `
-          <div class="custom-cafe-marker ${isSelected ? 'marker-selected' : ''} ${isPartner ? 'marker-partner' : ''}" style="--accent-color: ${cafe.accentColor || '#A78BFA'}">
+          <div class="custom-cafe-marker ${isSelected ? 'marker-selected' : ''} ${isPartner ? 'marker-partner' : ''}" style="--accent-color: ${safeAccentColor}">
             <div class="marker-pulse"></div>
             <div class="marker-pin ${isPartner ? 'pin-partner-glow' : ''}">
               <span class="marker-icon">${iconSvg}</span>
-              <span class="marker-price">${pinLabel}</span>
+              <span class="marker-price">${escapedPinLabel}</span>
             </div>
             <div class="marker-tip"></div>
           </div>

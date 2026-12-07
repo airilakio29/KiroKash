@@ -326,24 +326,43 @@ export default function ThreadDetailModal({
                   <MapPin size={15} className="text-primary flex-shrink-0" />
                   <span className="address-text">{resolvedAddress || placeName}</span>
                 </div>
-                {resolvedMapUrl && (
-                  <a
-                    href={resolvedMapUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: 'var(--primary)',
-                      textDecoration: 'none'
-                    }}
-                  >
-                    <ExternalLink size={13} /> Buka Peta
-                  </a>
-                )}
+                {(() => {
+                  let safeHref = null;
+                  if (resolvedMapUrl) {
+                    try {
+                      const parsed = new URL(resolvedMapUrl);
+                      const host = parsed.hostname.toLowerCase();
+                      const allowedMapHosts = [
+                        'google.com', 'www.google.com', 'maps.google.com', 'maps.app.goo.gl', 'goo.gl',
+                        'maps.apple.com', 'openstreetmap.org', 'www.openstreetmap.org', 'waze.com', 'www.waze.com', 'ul.waze.com'
+                      ];
+                      if (parsed.protocol === 'https:' && allowedMapHosts.some((h) => host === h || host.endsWith(`.${h}`))) {
+                        safeHref = parsed.toString();
+                      }
+                    } catch {
+                      safeHref = null;
+                    }
+                  }
+                  if (!safeHref) return null;
+                  return (
+                    <a
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        color: 'var(--primary)',
+                        textDecoration: 'none'
+                      }}
+                    >
+                      <ExternalLink size={13} /> Buka Peta
+                    </a>
+                  );
+                })()}
               </div>
             )}
 

@@ -202,22 +202,24 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
         <h2 style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
           Settings
         </h2>
-        <button
-          type="button"
-          onClick={handleToggleDevTools}
-          style={{
-            background: 'none',
-            border: '1px solid var(--border-light)',
-            borderRadius: '999px',
-            padding: '0.35rem 0.75rem',
-            minHeight: '36px',
-            fontSize: '0.74rem',
-            color: 'var(--text-muted)',
-            cursor: 'pointer'
-          }}
-        >
-          {showDevTools ? 'Hide Developer Tools' : 'Developer'}
-        </button>
+        {PITCH_MODE_ENABLED && (
+          <button
+            type="button"
+            onClick={handleToggleDevTools}
+            style={{
+              background: 'none',
+              border: '1px solid var(--border-light)',
+              borderRadius: '999px',
+              padding: '0.35rem 0.75rem',
+              minHeight: '36px',
+              fontSize: '0.74rem',
+              color: 'var(--text-muted)',
+              cursor: 'pointer'
+            }}
+          >
+            {showDevTools ? 'Hide Developer Tools' : 'Developer'}
+          </button>
+        )}
       </div>
 
       {msg.text && (
@@ -772,9 +774,9 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
       <ConfirmModal
         isOpen={Boolean(categoryToDelete)}
         title="Delete Category"
-        message={`Are you sure you want to delete "${categoryToDelete?.name}"? Existing transactions categorized under this will retain their record.`}
-        confirmLabel="Delete Category"
-        isDanger={true}
+        message={`Are you sure you want to delete "${categoryToDelete?.name}"? Any monthly budget linked to this category will also be removed, while existing transactions will appear under Uncategorized.`}
+        confirmText="Delete Category"
+        isDestructive={true}
         onConfirm={() => {
           if (categoryToDelete) {
             deleteCategory(categoryToDelete.id);

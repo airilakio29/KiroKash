@@ -336,7 +336,7 @@ export default function OnboardingWizard({ onCompleteProfile }) {
                 id="onboarding-budget"
                 type="number"
                 min="0"
-                step="10"
+                step="0.01"
                 value={monthlyBudget}
                 onChange={(e) => setMonthlyBudget(e.target.value)}
                 placeholder="e.g. 600"

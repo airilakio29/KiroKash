@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 
 /**
@@ -31,10 +31,23 @@ export default function CategoryCombobox({
   const inputId = id || `category-combobox-${generatedId}`;
   const listId = `${inputId}-list`;
   const inputRef = useRef(null);
+  const containerRef = useRef(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleOutsidePointerDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setIsOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown);
+  }, [isOpen]);
 
   const selected = categories.find((c) => c.id === value) || null;
   const selectedLabel = selected ? selected.name : emptyOptionLabel && !value ? emptyOptionLabel : '';
@@ -102,7 +115,7 @@ export default function CategoryCombobox({
   const activeOption = isOpen ? options[highlight] : null;
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={containerRef} style={{ position: 'relative' }}>
       <input
         ref={inputRef}
         id={inputId}
@@ -126,7 +139,6 @@ export default function CategoryCombobox({
           setHighlight(0);
           if (!isOpen) setIsOpen(true);
         }}
-        onBlur={close}
         onKeyDown={handleKeyDown}
       />
       <ChevronDown

@@ -1749,48 +1749,60 @@ export default function MessagesView() {
                                                                     >
                                                                         {msg.location.lat}, {msg.location.lng}
                                                                     </div>
-                                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                                                        <a
-                                                                            href={msg.location.googleMapsUrl}
-                                                                            target="_blank"
-                                                                            rel="noopener noreferrer"
-                                                                            style={{
-                                                                                display: 'inline-flex',
-                                                                                alignItems: 'center',
-                                                                                gap: 4,
-                                                                                padding: '5px 9px',
-                                                                                borderRadius: 8,
-                                                                                background: 'var(--bg-card)',
-                                                                                color: 'var(--text-primary)',
-                                                                                fontSize: '0.73rem',
-                                                                                fontWeight: 700,
-                                                                                textDecoration: 'none'
-                                                                            }}
-                                                                        >
-                                                                            <span>Google Maps</span>
-                                                                            <ExternalLink size={12} />
-                                                                        </a>
-                                                                        <a
-                                                                            href={msg.location.appleMapsUrl}
-                                                                            target="_blank"
-                                                                            rel="noopener noreferrer"
-                                                                            style={{
-                                                                                display: 'inline-flex',
-                                                                                alignItems: 'center',
-                                                                                gap: 4,
-                                                                                padding: '5px 9px',
-                                                                                borderRadius: 8,
-                                                                                background: 'var(--bg-card)',
-                                                                                color: 'var(--text-primary)',
-                                                                                fontSize: '0.73rem',
-                                                                                fontWeight: 700,
-                                                                                textDecoration: 'none'
-                                                                            }}
-                                                                        >
-                                                                            <span>Apple Maps</span>
-                                                                            <ExternalLink size={12} />
-                                                                        </a>
-                                                                    </div>
+                                                                    {(() => {
+                                                                        const latNum = Number(msg.location?.lat);
+                                                                        const lngNum = Number(msg.location?.lng);
+                                                                        const validCoords = Number.isFinite(latNum) && Number.isFinite(lngNum)
+                                                                            && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180;
+                                                                        if (!validCoords) return null;
+                                                                        const coordsParam = encodeURIComponent(`${latNum},${lngNum}`);
+                                                                        const safeGoogleUrl = `https://www.google.com/maps/search/?api=1&query=${coordsParam}`;
+                                                                        const safeAppleUrl = `https://maps.apple.com/?ll=${coordsParam}`;
+                                                                        return (
+                                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                                                                <a
+                                                                                    href={safeGoogleUrl}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    style={{
+                                                                                        display: 'inline-flex',
+                                                                                        alignItems: 'center',
+                                                                                        gap: 4,
+                                                                                        padding: '5px 9px',
+                                                                                        borderRadius: 8,
+                                                                                        background: 'var(--bg-card)',
+                                                                                        color: 'var(--text-primary)',
+                                                                                        fontSize: '0.73rem',
+                                                                                        fontWeight: 700,
+                                                                                        textDecoration: 'none'
+                                                                                    }}
+                                                                                >
+                                                                                    <span>Google Maps</span>
+                                                                                    <ExternalLink size={12} />
+                                                                                </a>
+                                                                                <a
+                                                                                    href={safeAppleUrl}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    style={{
+                                                                                        display: 'inline-flex',
+                                                                                        alignItems: 'center',
+                                                                                        gap: 4,
+                                                                                        padding: '5px 9px',
+                                                                                        borderRadius: 8,
+                                                                                        background: 'var(--bg-card)',
+                                                                                        color: 'var(--text-primary)',
+                                                                                        fontSize: '0.73rem',
+                                                                                        fontWeight: 700,
+                                                                                        textDecoration: 'none'
+                                                                                    }}
+                                                                                >
+                                                                                    <span>Apple Maps</span>
+                                                                                    <ExternalLink size={12} />
+                                                                                </a>
+                                                                            </div>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                             )}
 

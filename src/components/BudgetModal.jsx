@@ -106,8 +106,9 @@ export default function BudgetModal({ isOpen, onClose, initialData = null }) {
             <input
               id="budget-limit"
               type="number"
-              step="10"
-              min="1"
+              step="0.01"
+              min="0.01"
+              max="1000000000"
               required
               className="form-control"
               placeholder="e.g. 300"

@@ -115,7 +115,7 @@ export default function FloatingChatButton({ isOpen, onToggle }) {
           height: 50px;
           border-radius: 50%;
           background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
-          color: #FFFFFF;
+          color: var(--text-on-primary, #FFFFFF);
           border: 1px solid var(--border-light, rgba(255, 255, 255, 0.2));
           box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 20px var(--border-light, rgba(139, 92, 246, 0.35));
           display: flex;

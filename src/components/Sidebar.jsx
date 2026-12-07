@@ -628,7 +628,7 @@ export default function Sidebar({
           gap: 0.5rem;
           margin-top: 0.75rem;
           padding: 0.6rem;
-          background: var(--primary-light);
+          background: color-mix(in srgb, var(--primary) 18%, transparent);
           color: var(--accent-fg);
           border: 1px solid var(--border-light);
           border-radius: var(--radius-sm);
@@ -640,7 +640,7 @@ export default function Sidebar({
         }
 
         .sidebar-install-btn:hover {
-          background: var(--primary-badge);
+          background: color-mix(in srgb, var(--primary) 28%, transparent);
           color: var(--accent-fg);
         }
 
@@ -805,7 +805,7 @@ export default function Sidebar({
             padding: 0 4px;
             border-radius: 999px;
             background: var(--expense, #EF4444);
-            color: #FFFFFF;
+            color: var(--text-on-expense, #040207);
             font-size: 0.6rem;
             font-weight: 800;
             line-height: 1;

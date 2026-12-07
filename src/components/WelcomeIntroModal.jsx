@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Wallet,
   TrendingUp,
@@ -23,6 +23,12 @@ import { AnimatedModal } from './AnimatedOverlay';
  */
 export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
   const [currentSlide, setCurrentSlide] = useState(0);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentSlide(0);
+    }
+  }, [isOpen]);
 
   const publicLogo = `${import.meta.env.BASE_URL || '/'}kiro-logo.png`.replace(/\/{2,}/g, '/');
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { useToast } from '../context/ToastContext';
 import { validateSavingsGoal } from '../services/savingsService';
+import { getLocalDateString, MAX_TRANSACTION_AMOUNT } from '../services/transactionService';
 import { X, Loader2 } from 'lucide-react';
 import { AnimatedModal } from './AnimatedOverlay';
 
@@ -18,6 +19,7 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedGoal = goalId ? savingsGoals.find(g => g.id === goalId) : initialData;
+  const selectedGoalId = goalId || initialData?.id || null;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -31,13 +33,15 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
       setTitle('');
       setTargetAmount('');
       setCurrentAmount('');
-      setTargetDate(new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0]);
+      setTargetDate(getLocalDateString(new Date(Date.now() + 90 * 86400000)));
     } else if (mode === 'deposit') {
       setDepositAmount('');
     }
     setError('');
     setIsSubmitting(false);
-  }, [isOpen, mode, selectedGoal]);
+    // Depend only on primitive modal/goal identity so background cloud sync does not wipe user input mid-typing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, mode, selectedGoalId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -46,7 +50,7 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
 
     if (mode === 'deposit') {
       const dep = Number(depositAmount);
-      if (!depositAmount || isNaN(dep) || dep <= 0) {
+      if (!depositAmount || !Number.isFinite(dep) || dep <= 0 || dep > MAX_TRANSACTION_AMOUNT) {
         setError('Please enter a valid deposit amount greater than RM 0');
         return;
       }
@@ -95,7 +99,7 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
       title: title.trim(),
       targetAmount: Number(targetAmount),
       currentAmount: Number(currentAmount || 0),
-      targetDate: targetDate || new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0]
+      targetDate: targetDate || getLocalDateString(new Date(Date.now() + 90 * 86400000))
     };
 
     const validationError = validateSavingsGoal(newGoalPayload);
@@ -126,7 +130,7 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
     >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <h3 id="savings-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            {mode === 'deposit' ? `Deposit to "${selectedGoal?.title}"` : mode === 'edit' ? 'Edit Savings Goal' : 'Create New Savings Goal'}
+            {mode === 'deposit' ? `Deposit to "${selectedGoal?.title || 'Savings Goal'}"` : mode === 'edit' ? 'Edit Savings Goal' : 'Create New Savings Goal'}
           </h3>
           <button onClick={onClose} className="btn btn-secondary btn-icon" aria-label="Close modal" type="button">
             <X size={18} />
@@ -177,8 +181,9 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
                 <input
                   id="savings-target"
                   type="number"
-                  step="10"
-                  min="1"
+                  step="0.01"
+                  min="0.01"
+                  max="1000000000"
                   required
                   className="form-control"
                   placeholder="e.g. 4000"
@@ -192,8 +197,9 @@ export default function SavingsModal({ isOpen, onClose, mode = 'create', goalId 
                 <input
                   id="savings-initial"
                   type="number"
-                  step="1"
+                  step="0.01"
                   min="0"
+                  max="1000000000"
                   className="form-control"
                   placeholder="0"
                   value={currentAmount}

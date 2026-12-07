@@ -554,12 +554,12 @@ textarea,
   }
 
   .btn-danger {
-    background: rgba(231, 76, 60, 0.2);
-    color: #FCA5A5;
+    background: var(--expense-bg);
+    color: var(--expense);
   }
 
   .btn-danger:hover {
-    background: rgba(231, 76, 60, 0.3);
+    background: color-mix(in srgb, var(--expense) 26%, transparent);
   }
 
 .btn-sm {
@@ -4211,7 +4211,18 @@ select,
 }
 
 .notification-item:hover {
-  background: var(--primary-light);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+@media (max-width: 640px) {
+  .notification-dropdown-panel {
+    position: fixed;
+    top: 64px;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
 }
 
 .notification-item-icon {

@@ -233,7 +233,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
                       padding: '0.45rem 0.6rem',
                       border: 'none',
                       borderRadius: 'var(--radius-sm)',
-                      background: isSelected ? 'var(--primary-light)' : 'transparent',
+                      background: isSelected ? 'color-mix(in srgb, var(--primary) 18%, transparent)' : 'transparent',
                       color: isSelected ? 'var(--accent-fg)' : 'var(--text-main)',
                       fontSize: '0.82rem',
                       fontWeight: isSelected ? 700 : 500,
@@ -552,8 +552,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           gap: 0.4rem;
           min-width: 0;
           max-width: 100%;
-          overflow-x: auto;
-          scrollbar-width: none;
+          overflow: visible;
         }
 
         .header-desktop-actions::-webkit-scrollbar {
@@ -586,7 +585,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
         .header-pitch-btn.active {
           background: var(--primary);
-          color: #FFFFFF;
+          color: var(--text-on-primary, #FFFFFF);
         }
 
         .header-mobile-actions {

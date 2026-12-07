@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { X, Repeat, Loader2 } from 'lucide-react';
 import CategoryCombobox from './CategoryCombobox';
 import { buildQuickCategory } from '../utils/categoryUtils';
+import { getLocalDateString, MAX_TRANSACTION_AMOUNT } from '../services/transactionService';
 import { AnimatedModal } from './AnimatedOverlay';
 
 export default function TransactionModal({ isOpen, onClose, initialData = null }) {
@@ -15,7 +16,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => getLocalDateString());
   const [isRecurring, setIsRecurring] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -30,7 +31,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
       setAmount(initialData.amount != null ? String(initialData.amount) : '');
       setCategoryId(initialData.categoryId || '');
       setAccountId(initialData.accountId || '');
-      setDate(initialData.date || new Date().toISOString().split('T')[0]);
+      setDate(initialData.date || getLocalDateString());
       setIsRecurring(Boolean(initialData.isRecurring));
       setNote(initialData.note || '');
     } else {
@@ -39,7 +40,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
       setAmount('');
       setCategoryId('');
       setAccountId('');
-      setDate(new Date().toISOString().split('T')[0]);
+      setDate(getLocalDateString());
       setIsRecurring(false);
       setNote('');
     }
@@ -61,6 +62,10 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0 || isNaN(numAmount) || !isFinite(numAmount)) {
       setError('Please enter a valid amount greater than RM 0');
+      return;
+    }
+    if (numAmount > MAX_TRANSACTION_AMOUNT) {
+      setError('Amount exceeds the maximum allowed value');
       return;
     }
     const selectedCatId = filteredCategories.some(c => c.id === categoryId) ? categoryId : '';
@@ -235,7 +240,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
               <option value="">No Account (Unassigned)</option>
               {accounts.map(acc => (
                 <option key={acc.accountId} value={acc.accountId}>
-                  {acc.accountName}{acc.institution ? ` â€” ${acc.institution}` : ''}
+                  {acc.accountName}{acc.institution ? ` — ${acc.institution}` : ''}
                 </option>
               ))}
             </select>
