@@ -69,8 +69,8 @@ export default function Auth({ initialMode, onBackToLanding }) {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must be at least 8 characters and include both letters and numbers.');
       return;
     }
 
@@ -258,7 +258,7 @@ export default function Auth({ initialMode, onBackToLanding }) {
         {pendingLinkCredential && (
           <div style={{
             padding: '0.85rem 1rem',
-            background: 'var(--primary-light)',
+            background: 'color-mix(in srgb, var(--primary) 16%, transparent)',
             border: '1px solid var(--border-light)',
             borderRadius: 'var(--radius-md, 10px)',
             color: 'var(--accent-fg)',
@@ -437,7 +437,7 @@ export default function Auth({ initialMode, onBackToLanding }) {
           </div>
         )}
 
-        {success && (
+        {success && mode !== 'reset' && (
           <div style={{
             display: 'flex',
             alignItems: 'center',
@@ -763,7 +763,7 @@ export default function Auth({ initialMode, onBackToLanding }) {
             ) : (
               <form onSubmit={handlePasswordResetSubmit}>
                 <div style={{
-                  background: 'var(--primary-light)',
+                  background: 'color-mix(in srgb, var(--primary) 16%, transparent)',
                   border: '1px solid var(--border-light)',
                   borderRadius: 'var(--radius-md, 10px)',
                   padding: '0.85rem 1rem',

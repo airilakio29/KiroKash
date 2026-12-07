@@ -147,9 +147,13 @@ export const DEFAULT_STUDENT_COMMUNITIES = [
 
 /**
  * Pitch Mode Flag
- * Enables the development Pitch Mode section in Settings and the quick Demo Account Switcher.
+ * Restricted to local development or explicit opt-in build flag (disabled in production beta).
  */
-export const PITCH_MODE_ENABLED = true;
+export const PITCH_MODE_ENABLED = Boolean(
+  typeof import.meta !== 'undefined' &&
+  import.meta.env &&
+  (import.meta.env.DEV || import.meta.env.VITE_ENABLE_PITCH_MODE === 'true')
+);
 
 /**
  * Spot Jimat Categories

@@ -258,8 +258,16 @@ export async function sendPasswordReset(email, customSettings) {
     return { success: false, code: 'auth/not-configured', error: 'Firebase is not configured.' };
   }
   try {
+    let defaultUrl = 'https://kampuskash-82b7c.web.app/reset-password';
+    const envResetUrl = typeof import.meta !== 'undefined' && import.meta.env?.VITE_PASSWORD_RESET_URL;
+    if (envResetUrl) {
+      defaultUrl = envResetUrl;
+    } else if (typeof window !== 'undefined' && window.location?.origin && /^https?:\/\//i.test(window.location.origin)) {
+      const basePath = ((typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/').replace(/\/+$/, '');
+      defaultUrl = `${window.location.origin}${basePath}/reset-password`;
+    }
     const actionCodeSettings = customSettings || {
-      url: 'https://kirokash.vercel.app/reset-password',
+      url: defaultUrl,
       handleCodeInApp: true,
     };
     await sendPasswordResetEmail(auth, email, actionCodeSettings);

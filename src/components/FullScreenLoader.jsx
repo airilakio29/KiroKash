@@ -58,17 +58,21 @@ export default function FullScreenLoader({ isDataReady = false, isDemo = false, 
   useEffect(() => {
     let checkInterval = null;
     let fallbackCapTimer = null;
+    let fadeTimer = null;
+    let completed = false;
 
     const attemptCompletion = () => {
+      if (completed) return true;
       const elapsed = Date.now() - mountTimeRef.current;
       const ready = isDataReady || elapsed >= MAX_DURATION;
 
       if (elapsed >= MIN_DURATION && ready) {
+        completed = true;
         setIsFinalMoment(true);
         // Trigger fade out
         setIsFadingOut(true);
 
-        setTimeout(() => {
+        fadeTimer = setTimeout(() => {
           setIsCompleted(true);
           if (typeof onComplete === 'function') {
             onComplete();
@@ -96,6 +100,7 @@ export default function FullScreenLoader({ isDataReady = false, isDemo = false, 
     return () => {
       if (checkInterval) clearInterval(checkInterval);
       if (fallbackCapTimer) clearTimeout(fallbackCapTimer);
+      if (fadeTimer) clearTimeout(fadeTimer);
     };
   }, [isDataReady, MIN_DURATION, MAX_DURATION, FADE_DURATION, onComplete]);
 

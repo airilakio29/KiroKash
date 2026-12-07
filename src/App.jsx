@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { SocialWalletProvider, useSocialWallet } from './context/SocialWalletContext';
@@ -502,8 +502,8 @@ function AppLayout({
         />
       )}
 
-      {/* Step A: Profile Setup Wizard (shown immediately on first login before reaching Dashboard) */}
-      {isOnboardingActive && onboardingStep === 'profile' && (
+      {/* Step A: Profile Setup Wizard (shown after WelcomeIntroModal finishes so modals never overlap) */}
+      {isOnboardingActive && onboardingStep === 'profile' && !isWelcomeIntroOpen && (
         <OnboardingWizard
           onCompleteProfile={() => {
             updateOnboardingStep('tutorial');
@@ -798,7 +798,8 @@ function checkPhonicsLevelRoute() {
 }
 
 function AppAuthenticator() {
-  const { user, isAuthenticated, isAuthResolved, isFirebaseConfigured, loginAsDemo } = useAuth();
+  const { user, isAuthenticated, isAuthResolved, isFirebaseConfigured, loginAsDemo, redirectError, pendingLinkCredential } = useAuth();
+  const wasAuthenticatedRef = useRef(isAuthenticated);
   const [inPhonicsRoute, setInPhonicsRoute] = useState(checkPhonicsLevelRoute);
   const [inResetFlow, setInResetFlow] = useState(() => {
     handleRootResetRedirect();
@@ -862,7 +863,13 @@ function AppAuthenticator() {
     if (!isAuthenticated) {
       setLoaderDone(false);
       setIsDataReady(false);
-      setShowAuthForm(false);
+      // Only return to LandingPage on an actual signed-in -> signed-out transition;
+      // preserve direct /login, /signup, /auth routes and OAuth redirect error / account-linking states.
+      if (wasAuthenticatedRef.current) {
+        setShowAuthForm(false);
+      } else if (redirectError || pendingLinkCredential) {
+        setShowAuthForm(true);
+      }
       try {
         if (typeof window !== 'undefined') {
           const path = window.location.pathname.toLowerCase();
@@ -872,7 +879,8 @@ function AppAuthenticator() {
         }
       } catch {}
     }
-  }, [isAuthenticated]);
+    wasAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated, redirectError, pendingLinkCredential]);
 
   useEffect(() => {
     if (isAuthenticated && loaderDone) {

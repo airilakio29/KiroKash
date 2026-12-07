@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   auth, 
   onAuthStateChanged,
@@ -36,7 +36,8 @@ export function AuthProvider({ children }) {
     try {
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
-        if (params.get('demo') === 'true' || params.get('demo') === '1' || window.location.hash === '#demo') {
+        const authHint = localStorage.getItem(STORAGE_KEY_AUTH_HINT);
+        if ((params.get('demo') === 'true' || params.get('demo') === '1' || window.location.hash === '#demo') && authHint !== 'in') {
           const demoUser = {
             id: 'demo-student',
             username: 'Demo Student',
@@ -68,6 +69,32 @@ export function AuthProvider({ children }) {
   const [isAuthResolved, setIsAuthResolved] = useState(!isFirebaseConfigured);
   const [pendingLinkCredential, setPendingLinkCredential] = useState(null);
   const [redirectError, setRedirectError] = useState(null);
+  const pendingLinkRef = useRef(null);
+  const linkingInFlightRef = useRef(false);
+
+  const updatePendingLinkCredential = useCallback((val) => {
+    pendingLinkRef.current = val;
+    setPendingLinkCredential(val);
+  }, []);
+
+  const linkPendingCredentialIfAny = useCallback(async (firebaseUser) => {
+    const pending = pendingLinkRef.current;
+    if (!pending?.credential || !firebaseUser || linkingInFlightRef.current) {
+      return false;
+    }
+    linkingInFlightRef.current = true;
+    try {
+      await linkWithCredential(firebaseUser, pending.credential);
+      updatePendingLinkCredential(null);
+      setRedirectError(null);
+      return true;
+    } catch (err) {
+      console.warn('Credential linking failed:', err);
+      return false;
+    } finally {
+      linkingInFlightRef.current = false;
+    }
+  }, [updatePendingLinkCredential]);
 
   // Initialize theme on app load
   useEffect(() => {
@@ -113,7 +140,7 @@ export function AuthProvider({ children }) {
             const cred = OAuthProvider.credentialFromError(err);
             const email = err.customData?.email || err.email;
             if (isMounted) {
-              setPendingLinkCredential({ credential: cred, email });
+              updatePendingLinkCredential({ credential: cred, email });
               setRedirectError({
                 code: err.code,
                 message: 'An account with this email already exists using a different sign in method. Please sign in with your original method, and we will link your Microsoft account.',
@@ -134,26 +161,34 @@ export function AuthProvider({ children }) {
         if (firebaseUser && !isPitchSwitch) {
           localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
           const baseUser = formatFirebaseUser(firebaseUser);
-          setUser(prev => prev ? { ...prev, ...baseUser } : baseUser);
+          setUser(prev => {
+            if (!prev || prev.id !== baseUser.id) return baseUser;
+            return {
+              ...baseUser,
+              ...prev,
+              id: baseUser.id,
+              email: baseUser.email || prev.email,
+              username: (prev.username && prev.username !== 'Student') ? prev.username : baseUser.username,
+              university: (prev.university && prev.university !== 'Campus Student') ? prev.university : baseUser.university,
+              avatar: prev.avatar || baseUser.avatar,
+              isFirebaseUser: true,
+              isDemoUser: false
+            };
+          });
 
-          if (pendingLinkCredential && pendingLinkCredential.credential) {
-            try {
-              await linkWithCredential(firebaseUser, pendingLinkCredential.credential);
-              setPendingLinkCredential(null);
-              setRedirectError(null);
-            } catch (linkErr) {
-              console.warn('Auto credential linking error', linkErr);
-            }
-          }
+          await linkPendingCredentialIfAny(firebaseUser);
 
           try {
             const cloudProfile = await fetchUserProfile(firebaseUser.uid);
             if (cloudProfile && isMounted) {
+              // Never trust client-writable isAdmin/role fields from Firestore documents
+              const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
               setUser(prev => prev ? ({
                 ...prev,
-                ...cloudProfile,
-                username: cloudProfile.username || prev.username,
-                avatar: cloudProfile.avatar || prev.avatar
+                ...safeCloudProfile,
+                username: safeCloudProfile.username || prev.username,
+                university: safeCloudProfile.university || prev.university,
+                avatar: safeCloudProfile.avatar || prev.avatar
               }) : null);
             }
           } catch (err) {
@@ -180,7 +215,7 @@ export function AuthProvider({ children }) {
         if (typeof unsub === 'function') unsub();
       });
     };
-  }, [pendingLinkCredential]);
+  }, [linkPendingCredentialIfAny, updatePendingLinkCredential]);
 
   // Cache the resolved profile
   useEffect(() => {
@@ -195,20 +230,6 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const linkPendingCredentialIfAny = async (firebaseUser) => {
-    if (pendingLinkCredential && pendingLinkCredential.credential && firebaseUser) {
-      try {
-        await linkWithCredential(firebaseUser, pendingLinkCredential.credential);
-        setPendingLinkCredential(null);
-        setRedirectError(null);
-        return true;
-      } catch (err) {
-        console.warn('Credential linking failed:', err);
-      }
-    }
-    return false;
-  };
-
   const loginWithFirebase = async (email, password) => {
     const res = await loginWithEmail(email, password);
     if (res.success) {
@@ -222,7 +243,8 @@ export function AuthProvider({ children }) {
       try {
         const cloudProfile = await fetchUserProfile(res.user.id);
         if (cloudProfile) {
-          setUser(prev => prev ? ({ ...prev, ...cloudProfile }) : null);
+          const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
+          setUser(prev => prev ? ({ ...prev, ...safeCloudProfile }) : null);
         }
       } catch (err) {
         console.warn('Failed to fetch cloud profile post-login', err);
@@ -238,6 +260,17 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('kk_pitch_switched_account');
       localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
       setUser(res.user);
+      // Persist signup profile (displayName + university) immediately to Firestore so it is not lost in onAuthStateChanged race
+      try {
+        await saveFullUserProfile(res.user.id, {
+          username: res.user.username,
+          university: res.user.university,
+          email: res.user.email,
+          currency: res.user.currency || 'RM'
+        });
+      } catch (profileErr) {
+        console.warn('Initial signup profile persist warning:', profileErr);
+      }
       if (auth.currentUser) {
         await linkPendingCredentialIfAny(auth.currentUser);
       }
@@ -258,7 +291,8 @@ export function AuthProvider({ children }) {
       try {
         const cloudProfile = await fetchUserProfile(res.user.id);
         if (cloudProfile) {
-          setUser(prev => prev ? ({ ...prev, ...cloudProfile }) : null);
+          const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
+          setUser(prev => prev ? ({ ...prev, ...safeCloudProfile }) : null);
         }
       } catch (err) {
         console.warn('Failed to fetch cloud profile post-Google login', err);
@@ -277,13 +311,14 @@ export function AuthProvider({ children }) {
       try {
         const cloudProfile = await fetchUserProfile(res.user.id);
         if (cloudProfile) {
-          setUser(prev => prev ? ({ ...prev, ...cloudProfile }) : null);
+          const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
+          setUser(prev => prev ? ({ ...prev, ...safeCloudProfile }) : null);
         }
       } catch (err) {
         console.warn('Failed to fetch cloud profile post-Microsoft login', err);
       }
     } else if (res.code === 'auth/account-exists-with-different-credential') {
-      setPendingLinkCredential({ credential: res.credential, email: res.email });
+      updatePendingLinkCredential({ credential: res.credential, email: res.email });
     }
     return res;
   };
@@ -357,7 +392,8 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
-      if (!user?.isDemoUser) {
+      // Always sign out Firebase Auth if a live Firebase session exists (even after Pitch Mode account switch)
+      if (!user?.isDemoUser || auth?.currentUser) {
         await logoutUser();
       }
     } catch (e) {
@@ -365,11 +401,29 @@ export function AuthProvider({ children }) {
     }
     setUser(null);
     try {
-      localStorage.removeItem(STORAGE_KEY_USER);
-      localStorage.removeItem('kampuskash_is_demo');
-      localStorage.removeItem('kk_pitch_switched_account');
-      localStorage.removeItem('kirokash_tutorial_current_step');
+      const PRESERVED_THEME_KEYS = new Set([
+        'kampuskash_theme_mode',
+        'student_tracker_theme_customization',
+        'kampuskash_theme_boot'
+      ]);
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || PRESERVED_THEME_KEYS.has(k)) continue;
+        if (
+          k.startsWith('student_tracker_') ||
+          k.startsWith('kampuskash_') ||
+          k.startsWith('kirokash_') ||
+          k.startsWith('kk_')
+        ) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
       localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'out');
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.clear();
+      }
     } catch (e) {
       console.error('Failed to clear user cache', e);
     }
