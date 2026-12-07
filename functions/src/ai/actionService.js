@@ -758,7 +758,7 @@ export function executeAction(arg1, arg2, arg3) {
           date: action.payload.date || executedAt.split('T')[0],
           source: 'ai_assistant',
           isRecurring: false,
-          note: 'Created via KampusKash AI Assistant',
+          note: 'Created via Kash',
           createdAt: executedAt,
           updatedAt: executedAt
         };

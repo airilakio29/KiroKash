@@ -17,7 +17,7 @@ import {
 
 export const AI_WELCOME_MESSAGE = {
   role: 'assistant',
-  content: "Hey! I'm your KampusKash AI assistant. I can help you understand your spending, manage your budget and plan your savings. What would you like to know?",
+  content: "Hey! I'm Kash, your personal student financial assistant. I can help you understand your spending, manage your budget, and plan your savings. What would you like to know?",
   timestamp: new Date().toISOString()
 };
 
@@ -90,7 +90,7 @@ async function postToAiEndpoint(subpath, bodyPayload, getIdToken, userData = {})
           body: JSON.stringify(bodyPayload)
         });
       } catch {
-        throw new Error('Unable to connect to KampusKash AI backend. Please ensure the server is running on port 3001.');
+        throw new Error('Unable to connect to Kash backend. Please ensure the server is running on port 3001.');
       }
     } else {
       throw new Error(`Connection to AI backend failed: ${networkErr.message}`);

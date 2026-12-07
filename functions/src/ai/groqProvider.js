@@ -769,7 +769,7 @@ export function generateLocalFallbackResponse({ userQuery, summary }) {
       `Your finances are clear and verified. Explore the **Insights Dashboard** for interactive budget recommendations and spending trend charts!`;
   }
 
-  return banner + `Hello ${stu.username}! 🎓 I'm your KampusKash AI personal financial intelligence assistant.\n\n` +
+  return banner + `Hello ${stu.username}! I'm Kash, your personal financial assistant.\n\n` +
     `Here is where your finances stand today:\n` +
     `- **Current Balance:** RM${acc.totalBalance.toFixed(2)}\n` +
     `- **Spent This Month:** RM${sp.currentMonth.expenses.toFixed(2)}\n` +

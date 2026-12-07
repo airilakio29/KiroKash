@@ -145,19 +145,34 @@ And here are your actions:
     assert.equal(card.status, 'pending');
   });
 
-  it('5. System prompt forbids ```json action blocks and AI Chat headers prevent right-edge clipping', () => {
+  it('5. System prompt uses Kash identity, forbids ```json action blocks, and Kash UI implements minimalist Gemini-style layout', () => {
+    assert.ok(SYSTEM_PROMPT.includes('You are Kash'), 'System prompt must identify as Kash');
+    assert.ok(!SYSTEM_PROMPT.includes('You are KampusKash AI'), 'System prompt must be rebranded to Kash');
     assert.ok(SYSTEM_PROMPT.includes('NEVER use ```json code blocks for actions'), 'System prompt must forbid ```json for actions');
     assert.ok(SYSTEM_PROMPT.includes('NEVER tell the user to read, copy, or inspect JSON'), 'System prompt must forbid telling users to read JSON');
 
     const aiChatView = fs.readFileSync(path.join(root, 'src/views/AIChatView.jsx'), 'utf8');
-    assert.ok(aiChatView.includes('ai-suite-subtitle'), 'AIChatView must apply responsive ai-suite-subtitle truncation/hiding');
-    assert.ok(aiChatView.includes("textOverflow: 'ellipsis'"), 'AIChatView subtitle must truncate cleanly');
+    assert.ok(aiChatView.includes('KashTabPill'), 'AIChatView must use bottom floating KashTabPill');
+    assert.ok(!aiChatView.includes('KampusKash Intelligence'), 'AIChatView must remove old KampusKash Intelligence branding');
 
     const chatWindow = fs.readFileSync(path.join(root, 'src/components/AIChat/ChatWindow.jsx'), 'utf8');
-    assert.ok(chatWindow.includes('ai-header-btn-label'), 'ChatWindow must hide action button labels on compact widths so History never clips');
+    assert.ok(chatWindow.includes('kash-top-bar'), 'ChatWindow must use minimalist kash-top-bar');
+    assert.ok(chatWindow.includes('kash-ambient-glow'), 'ChatWindow must render subtle bottom violet/indigo radial glow');
+    assert.ok(chatWindow.includes("let's get into it"), 'ChatWindow must render centered lightweight greeting');
+    assert.ok(chatWindow.includes('KashSparkleIcon'), 'ChatWindow must render glowing 4-point sparkle icon');
     assert.ok(chatWindow.includes('proposedActions'), 'ChatWindow must handle multi-action proposedActions arrays');
+
+    const chatInput = fs.readFileSync(path.join(root, 'src/components/AIChat/ChatInput.jsx'), 'utf8');
+    assert.ok(chatInput.includes('Ask Kash'), 'ChatInput placeholder must be "Ask Kash"');
+    assert.ok(chatInput.includes('kash-pill-input-bar'), 'ChatInput must render rounded-full floating pill bar');
+
+    const suggested = fs.readFileSync(path.join(root, 'src/components/AIChat/SuggestedQuestions.jsx'), 'utf8');
+    assert.ok(suggested.includes('Can I afford dinner tonight?'), 'Must include dinner prompt');
+    assert.ok(suggested.includes('Roast my spending this week'), 'Must include roast spending prompt');
+    assert.ok(suggested.includes('Log a RM12 lunch expense'), 'Must include RM12 lunch prompt');
 
     const chatMessage = fs.readFileSync(path.join(root, 'src/components/AIChat/ChatMessage.jsx'), 'utf8');
     assert.ok(chatMessage.includes('actionCards.map'), 'ChatMessage must render a confirmation card for every extracted action');
+    assert.ok(chatMessage.includes("'Kash'"), 'ChatMessage role label must be Kash');
   });
 });
