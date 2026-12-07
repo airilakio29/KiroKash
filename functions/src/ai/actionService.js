@@ -4,6 +4,8 @@
  * anti-replay token tracking, and atomic approval-gated mutations.
  */
 
+import { randomUUID } from 'node:crypto';
+
 // In-memory action registry for tracking pending, approved, and cancelled actions.
 // Keyed by actionId.
 const actionRegistry = new Map();
@@ -572,7 +574,7 @@ export function createPendingAction(arg1, arg2) {
     date = arg1.date;
   }
 
-  const actionId = `act-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const actionId = `act-${randomUUID()}`;
   const now = new Date();
   const expiresAt = now.getTime() + ACTION_EXPIRY_MS;
 
@@ -645,8 +647,8 @@ export function executeAction(arg1, arg2, arg3) {
     return { success: false, error: 'Action proposal not found.' };
   }
 
-  // 1. Ownership Check
-  if (action.userId && action.userId !== 'guest' && action.userId !== userId) {
+  // 1. Strict Ownership Check (never bypass for 'guest')
+  if (!userId || !action.userId || action.userId !== userId) {
     return { success: false, error: 'Security violation: Unauthorized action ownership. You cannot execute an action proposed for another user.' };
   }
 

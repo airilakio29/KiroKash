@@ -11,6 +11,8 @@ import {
   sanitizeUserInput
 } from './financialContextService.js';
 import { executeAIChat } from './groqProvider.js';
+import { extractAndStripActionBlocks, deduplicateActions } from './actionParser.js';
+import { verifyFirebaseAuthToken } from '../auth/verifyToken.js';
 
 // In-memory rate limiter: uid -> [timestamps]
 const rateLimitMap = new Map();
@@ -44,50 +46,45 @@ export function checkRateLimit(uid) {
 }
 
 /**
- * Decode and verify Firebase ID Token (JWT)
- * Verifies standard claims: iss, aud, sub (uid), and exp.
+ * Decode and validate Firebase ID Token JWT header & claims (synchronous helper).
+ * Strictly rejects alg:"none", non-RS256 headers, expired tokens, and audience mismatches.
+ * For HTTP handlers, ALWAYS use verifyFirebaseAuthToken (full RS256 cryptographic signature verification).
  */
 export function verifyFirebaseTokenClaims(idToken, projectId = 'kampuskash-82b7c') {
   if (!idToken || typeof idToken !== 'string') {
     throw new Error('Missing authentication token.');
   }
 
-  // Split JWT
   const parts = idToken.split('.');
   if (parts.length !== 3) {
     throw new Error('Malformed authentication token.');
   }
 
-  // Base64Url decode payload
-  let payloadStr = '';
+  let header;
+  let payload;
   try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    payloadStr = Buffer.from(base64, 'base64').toString('utf8');
+    header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
   } catch {
     throw new Error('Failed to decode token payload.');
   }
 
-  let payload;
-  try {
-    payload = JSON.parse(payloadStr);
-  } catch {
-    throw new Error('Invalid JSON in token payload.');
+  if (!header || header.alg !== 'RS256') {
+    throw new Error('Invalid or unsigned token algorithm.');
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
 
-  // Validate standard Firebase claims
   if (!payload.sub || typeof payload.sub !== 'string') {
     throw new Error('Token missing valid subject (UID).');
   }
 
-  if (payload.exp && payload.exp < nowSec - 300) { // 5-minute clock skew leeway
+  if (typeof payload.exp !== 'number' || payload.exp < nowSec - 300) {
     throw new Error('Authentication token has expired. Please log in again.');
   }
 
-  if (payload.aud && payload.aud !== projectId) {
-    // Check if audience matches Firebase project
-    console.warn(`[Auth Warning] Token aud '${payload.aud}' does not match expected '${projectId}'.`);
+  if (payload.aud !== projectId) {
+    throw new Error('Token audience mismatch.');
   }
 
   return {
@@ -98,22 +95,38 @@ export function verifyFirebaseTokenClaims(idToken, projectId = 'kampuskash-82b7c
 }
 
 /**
+ * Cryptographically authenticate an HTTP request using a verified RS256 Firebase ID token.
+ * Accepts pre-verified req.verifiedUser (from Express/Cloud Functions middleware) or verifies Bearer JWT.
+ */
+async function authenticateRequest(req, options = {}) {
+  if (req?.verifiedUser?.uid) {
+    return {
+      uid: req.verifiedUser.uid,
+      email: req.verifiedUser.email || '',
+      name: req.verifiedUser.name || ''
+    };
+  }
+  const authHeader = req?.headers?.authorization || req?.headers?.Authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    const err = new Error('Missing or invalid Bearer token.');
+    err.isAuthMissing = true;
+    throw err;
+  }
+  const token = authHeader.slice(7).trim();
+  const projectId = process.env.VITE_FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT || 'kampuskash-82b7c';
+  const verifier = typeof options.verifyToken === 'function' ? options.verifyToken : verifyFirebaseAuthToken;
+  return await verifier(token, projectId);
+}
+
+/**
  * Core Chat Handler
  */
 export async function handleAIChatRequest(req, res, options = {}) {
   try {
-    // 1. Authenticate Request
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        error: 'Unauthorized: Missing or invalid Bearer token.'
-      });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
+    // 1. Authenticate Request (RS256 cryptographic signature check)
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({
         error: `Unauthorized: ${authErr.message}`
@@ -177,73 +190,103 @@ export async function handleAIChatRequest(req, res, options = {}) {
       model: process.env.GROQ_MODEL || options.model || 'openai/gpt-oss-120b'
     });
 
-    // 6. Validate & Register Proposed Action (if any)
-    let proposedAction = null;
-    if (aiResult.proposedAction) {
+    // 6. Defensively strip any residual action JSON blocks and register ALL proposed actions
+    const strippedResult = extractAndStripActionBlocks(aiResult.reply || '');
+    let finalReply = strippedResult.cleanText;
+
+    const rawProposals = deduplicateActions([
+      ...(Array.isArray(aiResult.proposedActions) ? aiResult.proposedActions : []),
+      ...(aiResult.proposedAction ? [aiResult.proposedAction] : []),
+      ...strippedResult.actions
+    ]);
+
+    const proposedActions = [];
+    if (rawProposals.length > 0) {
       const {
         validateActionProposal,
         createPendingAction,
         resolveCategory,
         resolveAccount
       } = await import('./actionService.js');
-      const actionType = aiResult.proposedAction.type || aiResult.proposedAction.actionType;
-      const actionPayload = { ...(aiResult.proposedAction.payload || aiResult.proposedAction.details || aiResult.proposedAction) };
 
-      // Resolve categoryId if missing but categoryName is provided
-      if (!actionPayload.categoryId && (actionPayload.categoryName || actionPayload.category)) {
-        const resolvedCat = resolveCategory(actionPayload.categoryName || actionPayload.category, userData.categories || []);
-        if (resolvedCat) {
-          actionPayload.categoryId = resolvedCat.id;
-          actionPayload.categoryName = resolvedCat.name;
-        } else if (userData.categories && userData.categories.length > 0) {
-          actionPayload.categoryId = userData.categories[0].id;
-          actionPayload.categoryName = actionPayload.categoryName || userData.categories[0].name;
-        } else {
-          actionPayload.categoryId = 'cat-1';
-          actionPayload.categoryName = actionPayload.categoryName || 'Food & Dining';
+      for (const rawProposal of rawProposals) {
+        const actionType = rawProposal.type || rawProposal.actionType;
+        const actionPayload = { ...(rawProposal.payload || rawProposal.details || rawProposal) };
+
+        // Resolve categoryId if missing but categoryName/category is provided
+        if (!actionPayload.categoryId && (actionPayload.categoryName || actionPayload.category)) {
+          const allCats = Array.isArray(userData.categories) ? userData.categories : [];
+          const txType = actionType === 'CREATE_TRANSACTION' ? (actionPayload.type === 'income' ? 'income' : 'expense') : 'expense';
+          const scopedCats = allCats.filter(c => !c.type || c.type === txType);
+          const resolvedCat =
+            resolveCategory(actionPayload.categoryName || actionPayload.category, scopedCats.length > 0 ? scopedCats : allCats) ||
+            resolveCategory(actionPayload.categoryName || actionPayload.category, allCats);
+          if (resolvedCat) {
+            actionPayload.categoryId = resolvedCat.id;
+            actionPayload.categoryName = resolvedCat.name;
+          } else if (scopedCats.length > 0) {
+            actionPayload.categoryId = scopedCats[0].id;
+            actionPayload.categoryName = actionPayload.categoryName || scopedCats[0].name;
+          } else if (allCats.length > 0) {
+            actionPayload.categoryId = allCats[0].id;
+            actionPayload.categoryName = actionPayload.categoryName || allCats[0].name;
+          } else {
+            actionPayload.categoryId = txType === 'income' ? 'cat-1' : 'cat-6';
+            actionPayload.categoryName = actionPayload.categoryName || (txType === 'income' ? 'Allowance' : 'Food & Dining');
+          }
         }
-      }
 
-      // Resolve accountId if missing but accountName is provided
-      if (!actionPayload.accountId && (actionPayload.accountName || actionPayload.account)) {
-        const resolvedAcc = resolveAccount(actionPayload.accountName || actionPayload.account, userData.accounts || []);
-        if (resolvedAcc) {
-          actionPayload.accountId = resolvedAcc.accountId;
-          actionPayload.accountName = resolvedAcc.accountName;
+        // Resolve accountId if missing but accountName/account is provided
+        if (!actionPayload.accountId && (actionPayload.accountName || actionPayload.account)) {
+          const resolvedAcc = resolveAccount(actionPayload.accountName || actionPayload.account, userData.accounts || []);
+          if (resolvedAcc) {
+            actionPayload.accountId = resolvedAcc.accountId;
+            actionPayload.accountName = resolvedAcc.accountName;
+          }
         }
-      }
 
-      // Default transaction date to today if missing
-      if (actionType === 'CREATE_TRANSACTION' && !actionPayload.date) {
-        actionPayload.date = new Date().toISOString().split('T')[0];
-      }
+        // Default transaction date to today if missing
+        if (actionType === 'CREATE_TRANSACTION' && !actionPayload.date) {
+          actionPayload.date = new Date().toISOString().split('T')[0];
+        }
 
-      const val = validateActionProposal({
-        type: actionType,
-        payload: actionPayload,
-        userData
-      });
-      if (val.valid) {
-        proposedAction = createPendingAction({
+        const val = validateActionProposal({
           type: actionType,
           payload: actionPayload,
-          userId: authUser.uid,
-          summary: aiResult.proposedAction.summary || val.summary || 'Financial Action Proposal',
-          amount: val.amount,
-          category: val.category || actionPayload.categoryName,
-          account: val.account || actionPayload.accountName,
-          date: val.date
+          userData
         });
-      } else {
-        console.warn('[Action Proposal Validation Warning]:', val.error);
+        if (val.valid) {
+          const pending = createPendingAction({
+            type: actionType,
+            payload: actionPayload,
+            userId: authUser.uid,
+            summary: rawProposal.summary || val.summary || 'Financial Action Proposal',
+            amount: val.amount,
+            category: val.category || actionPayload.categoryName,
+            account: val.account || actionPayload.accountName,
+            date: val.date
+          });
+          proposedActions.push(pending);
+        } else {
+          console.warn('[Action Proposal Validation Warning]:', val.error);
+        }
       }
     }
+
+    if (proposedActions.length > 0 && !finalReply) {
+      finalReply = proposedActions.length === 1
+        ? `I've prepared this action for your review: **${proposedActions[0].summary}**. Please confirm or cancel below.`
+        : `I've prepared **${proposedActions.length} actions** for your review. Please confirm or cancel each card below.`;
+    }
+
+    const proposedAction = proposedActions[0] || null;
 
     return res.status(200).json({
       success: true,
       conversationId,
-      reply: aiResult.reply,
+      reply: finalReply,
       proposedAction,
+      proposedActions,
       provider: aiResult.provider,
       timestamp: new Date().toISOString()
     });
@@ -252,7 +295,9 @@ export async function handleAIChatRequest(req, res, options = {}) {
     console.error('[KampusKash AI Error]', error);
     const statusCode = error.status || (error.code === 'CONFIG_MISSING' ? 503 : 500);
     return res.status(statusCode).json({
-      error: error.message || "I'm having trouble connecting to my AI service. Please try again."
+      error: statusCode >= 500
+        ? "I'm having trouble connecting to my AI service. Please try again."
+        : (error.message || 'Unable to process request.')
     });
   }
 }
@@ -260,17 +305,11 @@ export async function handleAIChatRequest(req, res, options = {}) {
 /**
  * Handle Financial Insights Request (Returns precomputed metrics, trends, and comparisons)
  */
-export async function handleFinancialInsightsRequest(req, res) {
+export async function handleFinancialInsightsRequest(req, res, options = {}) {
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
     }
@@ -312,26 +351,25 @@ export async function handleFinancialInsightsRequest(req, res) {
 
   } catch (error) {
     console.error('[Financial Insights Error]', error);
-    return res.status(500).json({ error: 'Failed to generate financial insights.', details: error.message });
+    return res.status(500).json({ error: 'Failed to generate financial insights.' });
   }
 }
 
 /**
  * Handle Budget Recommendation Request
  */
-export async function handleBudgetRecommendationRequest(req, res) {
+export async function handleBudgetRecommendationRequest(req, res, options = {}) {
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
+    }
+
+    const rateCheck = checkRateLimit(authUser.uid);
+    if (!rateCheck.allowed) {
+      return res.status(429).json({ error: rateCheck.error });
     }
 
     const { monthlyIncome, userData = {} } = req.body || {};
@@ -352,26 +390,25 @@ export async function handleBudgetRecommendationRequest(req, res) {
     });
   } catch (error) {
     console.error('[Budget Recommendation Error]', error);
-    return res.status(500).json({ error: 'Failed to generate budget recommendation.', details: error.message });
+    return res.status(500).json({ error: 'Failed to generate budget recommendation.' });
   }
 }
 
 /**
  * Handle Savings Plan Feasibility Request
  */
-export async function handleSavingsPlanRequest(req, res) {
+export async function handleSavingsPlanRequest(req, res, options = {}) {
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
+    }
+
+    const rateCheck = checkRateLimit(authUser.uid);
+    if (!rateCheck.allowed) {
+      return res.status(429).json({ error: rateCheck.error });
     }
 
     const { targetAmount, targetMonths, monthlySurplus, currentSavings } = req.body || {};
@@ -391,24 +428,18 @@ export async function handleSavingsPlanRequest(req, res) {
     });
   } catch (error) {
     console.error('[Savings Plan Error]', error);
-    return res.status(500).json({ error: 'Failed to calculate savings plan.', details: error.message });
+    return res.status(500).json({ error: 'Failed to calculate savings plan.' });
   }
 }
 
 /**
  * Handle AI Action Execution (Approval-gated mutation)
  */
-export async function handleExecuteActionRequest(req, res) {
+export async function handleExecuteActionRequest(req, res, options = {}) {
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
     }
@@ -442,24 +473,18 @@ export async function handleExecuteActionRequest(req, res) {
     });
   } catch (error) {
     console.error('[Action Execution Error]', error);
-    return res.status(500).json({ error: 'Failed to execute action.', details: error.message });
+    return res.status(500).json({ error: 'Failed to execute action.' });
   }
 }
 
 /**
  * Handle AI Action Cancellation
  */
-export async function handleCancelActionRequest(req, res) {
+export async function handleCancelActionRequest(req, res, options = {}) {
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
     }
@@ -486,24 +511,18 @@ export async function handleCancelActionRequest(req, res) {
     });
   } catch (error) {
     console.error('[Action Cancel Error]', error);
-    return res.status(500).json({ error: 'Failed to cancel action.', details: error.message });
+    return res.status(500).json({ error: 'Failed to cancel action.' });
   }
 }
 
 /**
  * Handle AI Action History Request
  */
-export async function handleActionHistoryRequest(req, res) {
+export async function handleActionHistoryRequest(req, res, options = {}) {
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid Bearer token.' });
-    }
-
-    const token = authHeader.split('Bearer ')[1].trim();
     let authUser;
     try {
-      authUser = verifyFirebaseTokenClaims(token, process.env.VITE_FIREBASE_PROJECT_ID || 'kampuskash-82b7c');
+      authUser = await authenticateRequest(req, options);
     } catch (authErr) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
     }
@@ -518,7 +537,7 @@ export async function handleActionHistoryRequest(req, res) {
     });
   } catch (error) {
     console.error('[Action History Error]', error);
-    return res.status(500).json({ error: 'Failed to fetch action history.', details: error.message });
+    return res.status(500).json({ error: 'Failed to fetch action history.' });
   }
 }
 

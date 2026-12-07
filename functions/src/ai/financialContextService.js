@@ -214,6 +214,14 @@ export function buildFinancialSummary(userData = {}) {
   };
 }
 
+function sanitizeContextField(val, maxLen = 100) {
+  return String(val ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/```|===|<\/?USER_FINANCIAL_DATA>/gi, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
 /**
  * Format financial summary into clean, grounded context text for the AI prompt.
  */
@@ -229,8 +237,8 @@ export function formatContextForPrompt(summary) {
   const intel = summary.intelligence;
 
   let text = `=== AUTHENTICATED USER FINANCIAL PROFILE ===\n`;
-  text += `Student: ${s.username} (${s.university})\n`;
-  text += `Base Currency: ${s.currency}\n`;
+  text += `Student: ${sanitizeContextField(s.username, 60)} (${sanitizeContextField(s.university, 80)})\n`;
+  text += `Base Currency: ${sanitizeContextField(s.currency, 8)}\n`;
   if (s.monthlyAllowanceOrBudget) {
     text += `Target Monthly Budget: RM${s.monthlyAllowanceOrBudget.toFixed(2)}\n`;
   }
@@ -241,7 +249,7 @@ export function formatContextForPrompt(summary) {
     text += `No linked financial accounts recorded yet.\n`;
   } else {
     acc.items.forEach(a => {
-      text += `- ${a.name} (${a.type}): RM${a.balance.toFixed(2)} [${a.institution}]\n`;
+      text += `- ${sanitizeContextField(a.name, 60)} (${sanitizeContextField(a.type, 30)}): RM${a.balance.toFixed(2)} [${sanitizeContextField(a.institution, 60)}]\n`;
     });
   }
 
