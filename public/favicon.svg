@@ -1,18 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
-  <!-- Rounded dark background badge -->
-  <rect width="64" height="64" rx="16" fill="#0A0A0F" />
-  
-  <!-- Glowing aura -->
-  <circle cx="32" cy="32" r="24" fill="#8B5CF6" fill-opacity="0.3" />
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="kashFaviconGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.58" />
+      <stop offset="56%" stop-color="#6D28D9" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#09090B" stop-opacity="0" />
+    </radialGradient>
+    <mask id="kashFaviconSparkleCutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="112">
+      <rect x="0" y="0" width="100" height="112" fill="#FFFFFF" />
+      <path
+        d="M72.5 5 C74 16.5 78.8 21.5 90 23 C78.8 24.5 74 29.5 72.5 41 C71 29.5 66.2 24.5 55 23 C66.2 21.5 71 16.5 72.5 5 Z"
+        fill="#000000"
+        stroke="#000000"
+        stroke-width="6.2"
+        stroke-linejoin="round"
+      />
+    </mask>
+  </defs>
 
-  <!-- Ghost Body -->
-  <path d="M20 32C20 23 25.5 16 32 16C38.5 16 44 23 44 32V45C44 46.5 42.5 47 41.5 45.8C40.5 44.5 39.5 44.2 38.2 45C37 45.8 36.2 47.5 35 47.9C34 48.2 33 48.2 32 47.9C30.8 47.5 30 45.8 28.8 45C27.5 44.2 26.5 44.5 25.5 45.8C24.5 47 23 46.5 23 45V32Z" fill="#FFFFFF" />
+  <!-- Rounded Onyx background badge -->
+  <rect width="128" height="128" rx="30" fill="#09090B" />
 
-  <!-- Ghost Eyes -->
-  <ellipse cx="28.5" cy="28.5" rx="2.4" ry="3.6" fill="#0A0A0F" />
-  <ellipse cx="35.5" cy="28.5" rx="2.4" ry="3.6" fill="#0A0A0F" />
-  
-  <!-- Eye sparkles -->
-  <circle cx="27.8" cy="27.5" r="0.9" fill="#FFFFFF" />
-  <circle cx="34.8" cy="27.5" r="0.9" fill="#FFFFFF" />
+  <!-- Subtle violet radial glow -->
+  <circle cx="64" cy="64" r="58" fill="url(#kashFaviconGlow)" />
+
+  <!-- Centered KampusKash mascot -->
+  <g transform="translate(22, 16) scale(0.84)">
+    <path
+      mask="url(#kashFaviconSparkleCutout)"
+      d="M47 14 C64 14 76.5 24 82.8 41.5 C88 56 89.8 74 87 88.5 C85.2 98 78.6 104.5 69.2 104.5 C61.8 104.5 56.4 100.6 48.5 100.6 C40.6 100.6 35.2 104.5 27.8 104.5 C18.4 104.5 12 98 10.2 88.5 C7.5 73.5 9.8 54 15.8 39 C22 23 32.5 14 47 14 Z"
+      fill="#FFFFFF"
+    />
+    <path
+      d="M72.5 5 C74 16.5 78.8 21.5 90 23 C78.8 24.5 74 29.5 72.5 41 C71 29.5 66.2 24.5 55 23 C66.2 21.5 71 16.5 72.5 5 Z"
+      fill="#FFFFFF"
+    />
+    <path d="M25.5 57.5 C27.6 49.4 37.5 48.4 40.8 54.6" stroke="#09090B" stroke-width="5.2" stroke-linecap="round" fill="none" />
+    <path d="M51.2 52.8 C53.3 44.7 63.2 43.7 66.5 49.9" stroke="#09090B" stroke-width="5.2" stroke-linecap="round" fill="none" />
+  </g>
 </svg>

@@ -3,7 +3,7 @@
  * Secure App-Shell Caching with Zero-Cache for Sensitive Financial Endpoints
  */
 
-const CACHE_NAME = 'kampuskash-appshell-v5';
+const CACHE_NAME = 'kampuskash-appshell-v6';
 const OFFLINE_URL = '/offline.html';
 
 // Core static assets for initial App Shell
@@ -13,15 +13,16 @@ const STATIC_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
   '/manifest.json',
+  '/favicon.ico',
   '/favicon.svg',
+  '/apple-touch-icon.png',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
   '/icons/maskable-icon-192x192.png',
   '/icons/maskable-icon-512x512.png',
   '/icons/apple-touch-icon.png',
   '/icons/favicon-32x32.png',
-  '/icons/favicon-16x16.png',
-  '/kiro-logo.png'
+  '/icons/favicon-16x16.png'
 ];
 
 /**
