@@ -3217,7 +3217,7 @@ export default function PayView({ subroute = null, onNavigateSubroute, onNavigat
           font-size: 0.8rem;
           border-radius: var(--radius-sm);
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
           min-width: 0;
           text-align: center;
           line-height: 1.25;

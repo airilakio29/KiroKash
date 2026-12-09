@@ -192,7 +192,7 @@ export default function PieChart({ data = [] }) {
           border-radius: var(--radius-sm);
           background: var(--bg-card-subtle);
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease;
           touch-action: manipulation;
         }
 

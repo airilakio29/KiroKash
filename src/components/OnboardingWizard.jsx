@@ -546,7 +546,7 @@ export default function OnboardingWizard({ onCompleteProfile }) {
           font-size: 0.78rem;
           font-weight: 600;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, border-color 150ms ease, background-color 150ms ease;
         }
 
         .avatar-tab-btn.active {
@@ -571,7 +571,7 @@ export default function OnboardingWizard({ onCompleteProfile }) {
           align-items: center;
           gap: 0.25rem;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, border-color 150ms ease, background-color 150ms ease;
         }
 
         .preset-choice-btn:hover {
@@ -633,7 +633,7 @@ export default function OnboardingWizard({ onCompleteProfile }) {
           font-size: 0.84rem;
           font-weight: 600;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, border-color 150ms ease, background-color 150ms ease;
         }
 
         .avatar-upload-btn:hover {

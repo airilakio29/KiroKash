@@ -732,7 +732,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
           border: 1.5px solid var(--border-light);
           border-radius: var(--radius-md);
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, border-color 150ms ease, background-color 150ms ease;
           color: var(--text-main);
           min-height: 76px;
         }

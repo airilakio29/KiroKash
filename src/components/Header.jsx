@@ -20,6 +20,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const { shouldRender: renderProfileDropdown, state: profileDropdownState } = useAnimatedPresence(isProfileOpen, 200);
+  const { shouldRender: renderThemeDropdown, state: themeDropdownState } = useAnimatedPresence(isThemeOpen, 180);
   const [currentThemeId, setCurrentThemeId] = useState(() => {
     if (typeof document !== 'undefined') {
       return document.documentElement.getAttribute('data-theme-preset') || loadSavedTheme()?.presetId || DEFAULT_PRESET_ID;
@@ -196,9 +197,10 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
             <ChevronDown size={14} style={{ transform: isThemeOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
           </button>
 
-          {isThemeOpen && (
+          {renderThemeDropdown && (
             <div
-              className="navbar-theme-dropdown"
+              className="navbar-theme-dropdown kk-dropdown-panel"
+              data-state={themeDropdownState}
               style={{
                 position: 'absolute',
                 top: 'calc(100% + 8px)',
@@ -212,8 +214,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
                 zIndex: 1000,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.2rem',
-                animation: 'slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
+                gap: '0.2rem'
               }}
             >
               <div style={{ padding: '0.35rem 0.5rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -580,7 +581,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           padding: 0.2rem 0.5rem;
           border-radius: 999px;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, color 150ms ease;
         }
 
         .header-pitch-btn.active {

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useSocialWallet } from '../../context/SocialWalletContext';
 import { formatRelativeTime } from '../community/ThreadCard';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export default function NotificationBell({ onNavigateTab }) {
   const {
@@ -23,6 +24,7 @@ export default function NotificationBell({ onNavigateTab }) {
   } = useSocialWallet();
 
   const [isOpen, setIsOpen] = useState(false);
+  const { shouldRender: renderDropdown, state: dropdownState } = useAnimatedPresence(isOpen, 180);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -95,8 +97,13 @@ export default function NotificationBell({ onNavigateTab }) {
         )}
       </button>
 
-      {isOpen && (
-        <div className="notification-dropdown-panel card" role="region" aria-label="Notifications">
+      {renderDropdown && (
+        <div
+          className="notification-dropdown-panel kk-dropdown-panel card"
+          data-state={dropdownState}
+          role="region"
+          aria-label="Notifications"
+        >
           <div className="notification-dropdown-header">
             <strong>Notifications</strong>
             {unreadCount > 0 && (
