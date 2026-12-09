@@ -13,7 +13,8 @@ import {
   Moon,
   UtensilsCrossed
 } from 'lucide-react';
-import KampusKashLogo from './KampusKashLogo';
+import KashLogo from './KashLogo';
+import KashAIIcon from './AIChat/KashAIIcon';
 
 export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, currentTheme, onToggleTheme }) {
   return (
@@ -21,7 +22,7 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
       {/* Navigation Header */}
       <nav className="landing-nav">
         <div className="landing-nav-inner">
-          <KampusKashLogo size={34} showWordmark={true} />
+          <KashLogo size={36} showWordmark={true} />
 
           <div className="landing-nav-links">
             <a href="#features" className="nav-link">Features</a>
@@ -256,7 +257,7 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
 
           <div className="feature-card">
             <div className="feature-icon-wrapper">
-              <Sparkles size={24} color="var(--accent-fg)" />
+              <KashAIIcon size={30} glow={true} decorative={true} />
             </div>
             <h3 className="feature-card-title">Kash Financial Assistant</h3>
             <p className="feature-card-desc">
@@ -334,7 +335,7 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
       {/* Footer */}
       <footer className="landing-footer">
         <div className="footer-inner">
-          <KampusKashLogo size={28} showWordmark={true} />
+          <KashLogo size={30} showWordmark={true} />
           <p className="footer-tagline">
             Made with craft for students across Malaysia 🇲🇾 · Open Source personal finance
           </p>

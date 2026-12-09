@@ -159,7 +159,7 @@ And here are your actions:
     assert.ok(chatWindow.includes('kash-top-bar'), 'ChatWindow must use minimalist kash-top-bar');
     assert.ok(chatWindow.includes('kash-ambient-glow'), 'ChatWindow must render subtle bottom violet/indigo radial glow');
     assert.ok(chatWindow.includes("let's get into it"), 'ChatWindow must render centered lightweight greeting');
-    assert.ok(chatWindow.includes('KashSparkleIcon'), 'ChatWindow must render glowing 4-point sparkle icon');
+    assert.ok(chatWindow.includes('KashAIIcon'), 'ChatWindow must render KashAIIcon emblem');
     assert.ok(chatWindow.includes('proposedActions'), 'ChatWindow must handle multi-action proposedActions arrays');
 
     const chatInput = fs.readFileSync(path.join(root, 'src/components/AIChat/ChatInput.jsx'), 'utf8');

@@ -4,6 +4,7 @@ import ChatWindow from '../components/AIChat/ChatWindow';
 import FinancialInsightsDashboard from '../components/AIChat/FinancialInsightsDashboard';
 import MonthlyReportView from '../components/AIChat/MonthlyReportView';
 import KashTabPill from '../components/AIChat/KashTabPill';
+import KashAIIcon from '../components/AIChat/KashAIIcon';
 import { useVisualViewport, useIosBodyScrollLock } from '../hooks/useVisualViewport';
 
 export default function AIChatView({ onBack, onOpenMobileMenu, onOpenAddTransaction }) {
@@ -150,6 +151,7 @@ export default function AIChatView({ onBack, onOpenMobileMenu, onOpenAddTransact
                 </button>
               ) : null}
 
+              <KashAIIcon size={24} glow={true} decorative={true} />
               <span
                 style={{
                   fontFamily: 'Plus Jakarta Sans, var(--font-sans)',

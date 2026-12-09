@@ -14,13 +14,13 @@ import {
   User as UserIcon,
   Users,
   Compass,
-  Sparkles,
   UtensilsCrossed,
   QrCode,
   Download,
   MessageSquare
 } from 'lucide-react';
-import KampusKashLogo from './KampusKashLogo';
+import KashLogo from './KashLogo';
+import KashAIIcon from './AIChat/KashAIIcon';
 import UserAvatar from './UserAvatar';
 import { triggerInstallPrompt } from './PWAInstallPrompt';
 import { isPWAInstalled } from '../registerServiceWorker';
@@ -112,7 +112,7 @@ export default function Sidebar({
       badge: hasVisitedPay ? null : 'New',
       isHighlight: true
     },
-    { id: 'ai-chat', label: 'Kash', icon: Sparkles, badge: 'AI' },
+    { id: 'ai-chat', label: 'Kash', icon: KashAIIcon, badge: 'AI' },
     {
       id: 'connect',
       label: CONNECT_SECTION_NAME,
@@ -177,7 +177,7 @@ export default function Sidebar({
                 aria-label="KampusKash - Go to Dashboard"
                 title="Go to Dashboard"
               >
-                <KampusKashLogo size={32} textColor="var(--sidebar-text)" showWordmark={true} />
+                <KashLogo size={34} showWordmark={true} />
               </button>
 
               <button
@@ -230,7 +230,11 @@ export default function Sidebar({
                   className={`sidebar-nav-item ${isActive ? 'active' : ''} ${item.isHighlight && !isActive ? 'highlight-nav' : ''}`}
                   aria-label={item.label}
                 >
-                  <Icon size={20} color={isActive ? 'var(--sidebar-active-text)' : 'var(--sidebar-text-muted)'} />
+                  {item.id === 'ai-chat' ? (
+                    <KashAIIcon size={22} glow={isActive} decorative={true} />
+                  ) : (
+                    <Icon size={20} color={isActive ? 'var(--sidebar-active-text)' : 'var(--sidebar-text-muted)'} />
+                  )}
                   <span>{item.label}</span>
                   {item.badge && (
                     <span

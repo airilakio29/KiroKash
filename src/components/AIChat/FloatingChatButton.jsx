@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import ChatWindow from './ChatWindow';
-import KashSparkleIcon from './KashSparkleIcon';
+import KashAIIcon from './KashAIIcon';
 import { useVisualViewport, useIosBodyScrollLock } from '../../hooks/useVisualViewport';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
@@ -47,7 +47,7 @@ export default function FloatingChatButton({ isOpen, onToggle, onOpenAddTransact
           <X size={22} />
         ) : (
           <>
-            <KashSparkleIcon size={24} />
+            <KashAIIcon size={30} glow={true} decorative={true} />
             <span
               style={{
                 position: 'absolute',

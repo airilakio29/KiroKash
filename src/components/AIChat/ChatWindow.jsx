@@ -30,7 +30,7 @@ import SuggestedQuestions from './SuggestedQuestions';
 import TypingIndicator from './TypingIndicator';
 import ConversationDrawer from './ConversationDrawer';
 import ActionHistoryDrawer from './ActionHistoryDrawer';
-import KashSparkleIcon from './KashSparkleIcon';
+import KashAIIcon from './KashAIIcon';
 import KashTabPill from './KashTabPill';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
 import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
@@ -700,6 +700,7 @@ export default function ChatWindow({
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+            <KashAIIcon size={24} glow={true} decorative={true} />
             <span
               style={{
                 fontFamily: 'Plus Jakarta Sans, var(--font-sans)',
@@ -899,7 +900,7 @@ export default function ChatWindow({
               minHeight: '160px'
             }}
           >
-            <KashSparkleIcon size={48} glow={true} />
+            <KashAIIcon size={56} glow={true} decorative={true} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxWidth: '340px' }}>
               <h1
                 style={{

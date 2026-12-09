@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, Check } from 'lucide-react';
 import ActionConfirmationCard from './ActionConfirmationCard';
-import KashSparkleIcon from './KashSparkleIcon';
+import KashAIIcon from './KashAIIcon';
 import UserAvatar from '../UserAvatar';
 import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
 
@@ -499,17 +499,13 @@ export default function ChatMessage({
           style={{
             width: '32px',
             height: '32px',
-            borderRadius: '50%',
-            background: 'rgba(168, 85, 247, 0.12)',
-            border: '1px solid rgba(168, 85, 247, 0.25)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            flexShrink: 0,
-            overflow: 'hidden'
+            flexShrink: 0
           }}
         >
-          <KashSparkleIcon size={17} />
+          <KashAIIcon size={28} glow={false} decorative={true} />
         </div>
       ) : (
         <UserAvatar

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, ArrowUp, Receipt, Wallet, Camera, Sparkles } from 'lucide-react';
+import { Plus, ArrowUp, Receipt, Wallet, Camera } from 'lucide-react';
+import KashAIIcon from './KashAIIcon';
 
 const MAX_CHARS = 1000;
 
@@ -335,7 +336,7 @@ export default function ChatInput({
             title={hasText ? 'Send to Kash' : 'Type a message to ask Kash'}
             aria-label="Send message to Kash"
           >
-            {hasText ? <ArrowUp size={19} strokeWidth={2.3} /> : <Sparkles size={16} strokeWidth={1.8} />}
+            {hasText ? <ArrowUp size={19} strokeWidth={2.3} /> : <KashAIIcon size={22} glow={false} decorative={true} />}
           </button>
         </div>
       </div>

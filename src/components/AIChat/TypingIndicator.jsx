@@ -1,5 +1,5 @@
 import React from 'react';
-import KashSparkleIcon from './KashSparkleIcon';
+import KashAIIcon from './KashAIIcon';
 
 export default function TypingIndicator() {
   return (
@@ -14,18 +14,15 @@ export default function TypingIndicator() {
     >
       <div
         style={{
-          width: '30px',
-          height: '30px',
-          borderRadius: '50%',
-          background: 'rgba(168, 85, 247, 0.12)',
-          border: '1px solid rgba(168, 85, 247, 0.24)',
+          width: '32px',
+          height: '32px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           flexShrink: 0
         }}
       >
-        <KashSparkleIcon size={17} />
+        <KashAIIcon size={28} glow={true} animated={true} decorative={true} />
       </div>
 
       <div

@@ -10,7 +10,8 @@ import {
   X,
   CheckCircle2
 } from 'lucide-react';
-import logoImg from '../assets/kiro-logo.png';
+import KashLogo from './KashLogo';
+import KashAIIcon from './AIChat/KashAIIcon';
 import { AnimatedModal } from './AnimatedOverlay';
 
 /**
@@ -29,8 +30,6 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
       setCurrentSlide(0);
     }
   }, [isOpen]);
-
-  const publicLogo = `${import.meta.env.BASE_URL || '/'}kiro-logo.png`.replace(/\/{2,}/g, '/');
 
   const slides = [
     {
@@ -67,7 +66,7 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
       subtitle: 'Plan ahead and get intelligent advice',
       description:
         'Save towards your dream laptop, emergency fund, or graduation trip. Chat with Kash anytime for instant spending analysis, budget checks, and student saving tips.',
-      icon: Sparkles,
+      icon: KashAIIcon,
       badge: 'Step 3 of 3',
       highlights: [
         'Interactive progress tracking for all your semester goals',
@@ -138,14 +137,7 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
       >
         {/* Top Header: Logo + Skip Button */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-          <img
-            src={logoImg || publicLogo}
-            alt="KampusKash"
-            onError={(e) => {
-              if (e.target.src !== publicLogo) e.target.src = publicLogo;
-            }}
-            style={{ width: '130px', height: 'auto', maxHeight: '42px', objectFit: 'contain' }}
-          />
+          <KashLogo size={36} showWordmark={true} glow={true} />
 
           <button
             onClick={onSkip}
