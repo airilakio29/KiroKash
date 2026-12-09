@@ -14,7 +14,7 @@ import {
   Send, 
   RefreshCw 
 } from 'lucide-react';
-import KampusKashLogo from './components/KampusKashLogo';
+import KashLogo from './components/KashLogo';
 import MicrosoftLogo from './components/MicrosoftLogo';
 import { formatAuthError } from './services/authService';
 import { getAuthLabel } from './utils/authLabels';
@@ -240,7 +240,7 @@ export default function Auth({ initialMode, onBackToLanding }) {
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           <div style={{ display: 'inline-flex', justifyContent: 'center', marginBottom: '0.75rem' }}>
-            <KampusKashLogo size={42} showWordmark={true} />
+            <KashLogo size={44} showWordmark={true} />
           </div>
           <p style={{
             fontSize: '0.85rem',

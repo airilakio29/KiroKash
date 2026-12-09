@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useId } from 'react';
 import { verifyResetCode, confirmNewPassword } from '../services/authService';
-import logoImg from '../assets/kiro-logo.png';
-import KampusKashLogo from './KampusKashLogo';
+import KashLogo from './KashLogo';
 import { 
   Lock, 
   Eye, 
@@ -26,8 +25,6 @@ import {
  * 5. Shows success card with redirect to login
  */
 export default function ResetPassword({ oobCode: propCode, onBackToLogin }) {
-  const publicLogo = `${import.meta.env.BASE_URL || '/'}kiro-logo.png`.replace(/\/{2,}/g, '/');
-
   // URL action code extraction (prop, search query, or hash params)
   const extractCode = () => {
     if (propCode) return propCode;
@@ -205,30 +202,14 @@ export default function ResetPassword({ oobCode: propCode, onBackToLogin }) {
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div
             style={{
-              width: 'min(210px, 65vw)',
-              height: 'auto',
-              maxHeight: '75px',
-              margin: '0 auto 0.75rem',
+              margin: '0 auto 0.9rem',
               position: 'relative',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}
           >
-            <img
-              src={logoImg || publicLogo}
-              alt="KiroKash Logo"
-              onError={(e) => {
-                if (e.target.src !== publicLogo) e.target.src = publicLogo;
-              }}
-              style={{
-                width: '100%',
-                height: 'auto',
-                maxHeight: '75px',
-                objectFit: 'contain',
-                filter: 'drop-shadow(0 6px 18px rgba(139, 92, 246, 0.35))'
-              }}
-            />
+            <KashLogo size={46} showWordmark={true} glow={true} />
           </div>
           <h1
             style={{

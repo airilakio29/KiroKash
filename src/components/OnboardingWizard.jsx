@@ -21,7 +21,7 @@ import {
   validateAvatarFile,
   fileToDataUrl
 } from '../services/profileService';
-import logoImg from '../assets/kiro-logo.png';
+import KashLogo from './KashLogo';
 
 export default function OnboardingWizard({ onCompleteProfile }) {
   const { user, saveProfile } = useAuth();
@@ -126,11 +126,7 @@ export default function OnboardingWizard({ onCompleteProfile }) {
         {/* Brand & Progress Header */}
         <div className="onboarding-header">
           <div className="onboarding-brand">
-            <img
-              src={logoImg || `${import.meta.env.BASE_URL || '/'}kiro-logo.png`.replace(/\/{2,}/g, '/')}
-              alt="KampusKash"
-              className="onboarding-brand-logo"
-            />
+            <KashLogo size={36} showWordmark={true} className="onboarding-brand-logo" />
             <span className="onboarding-tagline">Your friendly campus wallet</span>
           </div>
 
@@ -417,11 +413,9 @@ export default function OnboardingWizard({ onCompleteProfile }) {
         }
 
         .onboarding-brand-logo {
-          width: 135px;
+          width: auto;
           height: auto;
           max-height: 48px;
-          object-fit: contain;
-          filter: drop-shadow(0 4px 12px rgba(139, 92, 246, 0.35));
         }
 
         .onboarding-tagline {

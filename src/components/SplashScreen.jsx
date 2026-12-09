@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import logoImg from '../assets/kiro-logo.png';
+import KashLogo from './KashLogo';
 
 export default function SplashScreen({ onFinished }) {
   const [progress, setProgress] = useState(0);
@@ -27,8 +27,6 @@ export default function SplashScreen({ onFinished }) {
 
     return () => clearInterval(interval);
   }, [onFinished]);
-
-  const publicLogo = `${import.meta.env.BASE_URL || '/'}kiro-logo.png`.replace(/\/{2,}/g, '/');
 
   return (
     <div style={{
@@ -76,26 +74,15 @@ export default function SplashScreen({ onFinished }) {
       }}>
         {/* Logo mark */}
         <div style={{
-          width: 'clamp(200px, 48vw, 290px)',
-          height: 'auto',
-          maxHeight: '105px',
           background: 'transparent',
           border: 'none',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          filter: 'drop-shadow(0 10px 30px rgba(139, 92, 246, 0.45))',
           animation: 'splashLogoGlow 2s ease-in-out infinite',
           padding: '0'
         }}>
-          <img
-            src={logoImg || publicLogo}
-            alt="Logo"
-            onError={(e) => {
-              if (e.target.src !== publicLogo) e.target.src = publicLogo;
-            }}
-            style={{ width: '100%', height: 'auto', maxHeight: '105px', objectFit: 'contain' }}
-          />
+          <KashLogo size={64} showWordmark={true} glow={true} />
         </div>
 
         {/* Loading bar */}
@@ -162,8 +149,8 @@ export default function SplashScreen({ onFinished }) {
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes splashLogoGlow {
-          0%, 100% { box-shadow: 0 20px 60px color-mix(in srgb, var(--primary, #624873) 40%, transparent), 0 0 80px color-mix(in srgb, var(--primary-light, #E8DEF5) 15%, transparent); }
-          50% { box-shadow: 0 20px 60px color-mix(in srgb, var(--primary, #624873) 60%, transparent), 0 0 120px color-mix(in srgb, var(--primary-light, #E8DEF5) 25%, transparent); }
+          0%, 100% { filter: drop-shadow(0 0 22px rgba(124, 58, 237, 0.48)); }
+          50% { filter: drop-shadow(0 0 36px rgba(139, 92, 246, 0.72)); }
         }
         @keyframes splashDot {
           0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }

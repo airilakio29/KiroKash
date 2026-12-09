@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import KampusKashLogo from './KampusKashLogo';
+import KashLogoIcon from './KashLogoIcon';
 
 /**
  * Immersive, Token-Driven Full Screen Loader for KampusKash
@@ -179,7 +179,7 @@ export default function FullScreenLoader({ isDataReady = false, isDemo = false, 
           className={`loader-logo-wrapper ${isReducedMotion ? 'reduced' : ''} ${isFinalMoment ? 'final-moment' : ''}`}
           style={{ willChange: 'transform, opacity' }}
         >
-          <KampusKashLogo size={68} />
+          <KashLogoIcon size={76} glow={true} />
         </div>
 
         {/* Progress Track & Fill (Driven by theme tokens) */}

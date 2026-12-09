@@ -17,6 +17,7 @@ import { getUserWalletHistory } from '../services/walletService';
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
 import EmptyState from '../components/EmptyState';
+import KashLogoIcon from '../components/KashLogoIcon';
 import { AccountsSkeleton } from '../components/Skeleton';
 import {
   PlusCircle,
@@ -312,11 +313,7 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
                       }}
                     >
                       {isKampusKash ? (
-                        <img
-                          src="/kiro-logo.png"
-                          alt="KampusKash"
-                          style={{ width: '28px', height: '28px', objectFit: 'contain' }}
-                        />
+                        <KashLogoIcon size={28} square={true} glow={false} />
                       ) : (
                         icon
                       )}
@@ -794,7 +791,7 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <img src="/kiro-logo.png" alt="KampusKash" style={{ width: '32px', height: '32px' }} />
+                <KashLogoIcon size={32} square={true} glow={true} />
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
                     KampusKash Account History

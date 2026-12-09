@@ -49,7 +49,7 @@ export function createKampusKashAccount(balance = INITIAL_DEMO_WALLET_BALANCE) {
     balance: numericBalance,
     currency: 'RM',
     source: 'kampuskash_demo',
-    logoUrl: '/kiro-logo.png',
+    logoUrl: '/favicon.svg',
     isKampusKash: true,
     isDemo: true,
     cannotDelete: true,
