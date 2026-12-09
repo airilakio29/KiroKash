@@ -15,6 +15,7 @@ import {
   RefreshCw 
 } from 'lucide-react';
 import KashLogo from './components/KashLogo';
+import DotMatrixWaveBackground from './components/DotMatrixWaveBackground';
 import MicrosoftLogo from './components/MicrosoftLogo';
 import { formatAuthError } from './services/authService';
 import { getAuthLabel } from './utils/authLabels';
@@ -194,25 +195,70 @@ export default function Auth({ initialMode, onBackToLanding }) {
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      padding: '1.5rem',
-      position: 'relative',
-      zIndex: 10
-    }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '460px',
-        padding: '2.5rem 2rem',
-        background: 'var(--surface-solid, var(--bg-card))',
-        backdropFilter: 'blur(24px)',
-        borderRadius: 'var(--radius-xl, 16px)',
-        border: '1px solid var(--border-light)',
-        boxShadow: 'var(--shadow-modal)'
-      }}>
+    <div
+      className="auth-page-shell"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100dvh',
+        padding: '1.5rem',
+        position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: '#09090B',
+        zIndex: 10
+      }}
+    >
+      <DotMatrixWaveBackground />
+
+      <div
+        className="auth-card auth-frosted-card"
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          width: '100%',
+          maxWidth: '460px',
+          padding: '2.5rem 2rem',
+          background: 'rgba(9, 9, 11, 0.76)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          borderRadius: '20px',
+          border: '1px solid rgba(255, 255, 255, 0.10)',
+          boxShadow:
+            '0 0 0 1px rgba(124, 58, 237, 0.14), 0 0 64px rgba(124, 58, 237, 0.18), 0 28px 64px rgba(0, 0, 0, 0.72)'
+        }}
+      >
+        <style>{`
+          .auth-frosted-card {
+            --text-main: #F4F4F5;
+            --text-muted: #A1A1AA;
+            --border-light: rgba(255, 255, 255, 0.11);
+            --bg-card: rgba(18, 18, 24, 0.85);
+            --bg-card-subtle: rgba(255, 255, 255, 0.05);
+            --surface-solid: #111116;
+            color: #F4F4F5;
+          }
+          .auth-frosted-card .form-input,
+          .auth-frosted-card input {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.12);
+            color: #F4F4F5;
+          }
+          .auth-frosted-card .form-input::placeholder,
+          .auth-frosted-card input::placeholder {
+            color: #71717A;
+          }
+          .auth-frosted-card .form-input:focus,
+          .auth-frosted-card input:focus {
+            border-color: rgba(167, 139, 250, 0.65);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+          }
+          @media (max-width: 480px) {
+            .auth-frosted-card {
+              padding: 1.85rem 1.35rem !important;
+            }
+          }
+        `}</style>
         {/* Back button to return to Landing Page */}
         {onBackToLanding && (
           <button
