@@ -272,7 +272,7 @@
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.18s ease;
+  transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   flex-shrink: 0;
 }
 
@@ -405,7 +405,7 @@
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.16s ease;
+  transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .kk-connect-chip:hover {
@@ -634,7 +634,7 @@
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: all 0.16s ease;
+  transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   white-space: nowrap;
   line-height: 1.2;
 }
@@ -1124,7 +1124,7 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .spot-owner-icon-btn:hover {

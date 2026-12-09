@@ -92,21 +92,22 @@
 
   --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-smooth: 240ms cubic-bezier(0.22, 1, 0.36, 1);
 
   --anim-duration-btn: 150ms;
   --anim-duration-dropdown: 180ms;
   --anim-duration-modal: 240ms;
-  --anim-duration-drawer: 280ms;
-  --anim-duration-page: 320ms;
-  --anim-duration-ai: 320ms;
-  --anim-duration-dashboard: 450ms;
+  --anim-duration-drawer: 260ms;
+  --anim-duration-page: 240ms;
+  --anim-duration-ai: 260ms;
+  --anim-duration-dashboard: 380ms;
 
-  --anim-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --anim-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --anim-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --anim-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --anim-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Shared mobile bottom navigation metrics for consistent clearance across views */
@@ -123,13 +124,14 @@
 }
 
 html {
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
+  overflow-x: clip;
+  overflow-y: auto;
   width: 100%;
   background: var(--bg-app-gradient, var(--bg-app));
   background-color: var(--bg-app);
   background-repeat: no-repeat;
   min-height: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 body {
@@ -139,13 +141,19 @@ body {
   line-height: 1.5;
   min-height: 100vh;
   min-height: 100dvh;
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
+  overflow: visible;
   width: 100%;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  -webkit-overflow-scrolling: touch;
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+}
+
+#root {
+  min-height: 100%;
+  width: 100%;
+  overflow: visible;
 }
 
 button,
@@ -207,12 +215,17 @@ textarea,
 
 /* Desktop layout: Fixed sidebar + independently scrollable main content */
 @media (min-width: 901px) {
-  html, body {
+  html {
     min-height: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
     overflow-y: auto;
     scroll-behavior: smooth;
     scroll-padding-top: 80px;
+  }
+
+  body {
+    min-height: 100%;
+    overflow: visible;
   }
 
   .app-container {
@@ -227,7 +240,7 @@ textarea,
     height: 100vh;
     height: 100dvh;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
     scrollbar-color: var(--border-light, rgba(255, 255, 255, 0.2)) transparent;
@@ -253,9 +266,13 @@ textarea,
 
 /* Mobile layout: Responsive drawer + naturally scrollable body */
 @media (max-width: 900px) {
-  html, body {
-    overflow-x: hidden;
+  html {
     overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  body {
+    overflow: visible;
   }
 
   .app-container {
@@ -263,7 +280,6 @@ textarea,
     min-height: 100vh;
     min-height: 100dvh;
     height: auto;
-    overflow-x: hidden;
     overflow-x: clip;
     overflow-y: visible;
   }
@@ -275,7 +291,6 @@ textarea,
     min-height: 100vh;
     min-height: 100dvh;
     overflow-y: visible;
-    overflow-x: hidden;
     overflow-x: clip;
   }
 }
@@ -524,7 +539,7 @@ textarea,
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -672,7 +687,7 @@ textarea,
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   outline: none;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
   .form-control:focus {
@@ -1330,7 +1345,7 @@ textarea,
 .explore-filters-card {
   padding: 1.15rem;
   margin-bottom: 1.25rem;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .explore-filters-top-row {
@@ -1363,7 +1378,7 @@ textarea,
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   outline: none;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .explore-search-box .search-input:focus {
@@ -1455,7 +1470,7 @@ textarea,
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .filter-chip:hover {
@@ -1935,7 +1950,7 @@ textarea,
   background-color: rgba(30, 21, 40, 0.9) !important;
   color: #F3EDF9 !important;
   border-color: rgba(255, 255, 255, 0.15) !important;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .leaflet-bar a:hover {
@@ -2177,7 +2192,7 @@ textarea,
   border-radius: var(--radius-md);
   padding: 1rem 1.15rem;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   outline: none;
   width: 100%;
   max-width: 100%;
@@ -2581,7 +2596,7 @@ textarea,
   font-weight: 700;
   border-radius: 10px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   white-space: nowrap;
   flex: 1 0 auto;
 }
@@ -2611,7 +2626,7 @@ textarea,
   padding: 0.95rem 1rem;
   display: flex;
   flex-direction: column;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   position: relative;
   width: 100%;
   max-width: 100%;
@@ -2834,7 +2849,7 @@ textarea,
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .voucher-view-link-btn {
@@ -3265,7 +3280,7 @@ textarea,
   backdrop-filter: blur(8px);
   white-space: nowrap;
   outline: none;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .demo-marker-pill:focus-visible {
@@ -3374,7 +3389,7 @@ textarea,
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .popup-close-btn:hover {
@@ -3810,18 +3825,18 @@ textarea,
 /* Page Transitions System */
 .page-transition-wrapper,
 .view-fade-in {
-  animation: pageFadeSlideIn var(--anim-duration-page, 380ms) var(--anim-ease-out);
+  animation: pageFadeSlideIn 240ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
   width: 100%;
 }
 
 @keyframes pageFadeSlideIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -3858,11 +3873,83 @@ button.pressable:active:not(:disabled),
 
 /* ==========================================================================
    GPU-ACCELERATED OPEN & CLOSE OVERLAY / MODAL / DRAWER TRANSITIONS
-   Uses only transform + opacity with iOS easing cubic-bezier(0.32, 0.72, 0, 1)
+   Uses true @keyframes + @starting-style on open (zero first-click snap)
+   and GPU-only transform + opacity transitions on close.
    ========================================================================== */
 
+@keyframes kkBackdropEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes kkPanelEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kkSheetEnter {
+  from {
+    opacity: 0.96;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kkDrawerLeftEnter {
+  from {
+    opacity: 0.92;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kkDrawerRightEnter {
+  from {
+    opacity: 0.92;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kkDrawerBottomEnter {
+  from {
+    opacity: 0.96;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kkDropdownEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .kk-overlay-backdrop {
-  animation: none !important;
+  animation: none;
   opacity: 0;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -3872,17 +3959,25 @@ button.pressable:active:not(:disabled),
 
 .kk-overlay-backdrop[data-state="open"] {
   opacity: 1;
+  animation: kkBackdropEnter 220ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@starting-style {
+  .kk-overlay-backdrop[data-state="open"] {
+    opacity: 0;
+  }
 }
 
 .kk-overlay-backdrop[data-state="closed"] {
+  animation: none;
   opacity: 0;
   pointer-events: none;
 }
 
 .kk-overlay-panel {
-  animation: none !important;
+  animation: none;
   opacity: 0;
-  transform: translate3d(0, 10px, 0) scale(0.96);
+  transform: translate3d(0, 10px, 0) scale(0.97);
   transition:
     transform 200ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
     opacity 180ms ease-out;
@@ -3892,14 +3987,24 @@ button.pressable:active:not(:disabled),
 .kk-overlay-panel[data-state="open"] {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
+  animation: kkPanelEnter 250ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
   transition:
     transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
     opacity 200ms ease-out;
 }
 
+@starting-style {
+  .kk-overlay-panel[data-state="open"] {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+}
+
 .kk-overlay-panel[data-state="closed"] {
+  animation: none;
   opacity: 0;
-  transform: translate3d(0, 10px, 0) scale(0.96);
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  pointer-events: none;
 }
 
 @media (max-width: 640px) {
@@ -3929,12 +4034,14 @@ button.pressable:active:not(:disabled),
   .kk-overlay-panel.kk-overlay-panel--sheet[data-state="open"] {
     transform: translate3d(0, 0, 0);
     opacity: 1;
+    animation: kkSheetEnter 260ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
     transition:
       transform 260ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
       opacity 200ms ease-out;
   }
 
   .kk-overlay-panel.kk-overlay-panel--sheet[data-state="closed"] {
+    animation: none;
     transform: translate3d(0, 100%, 0);
     opacity: 0.96;
   }
@@ -3955,9 +4062,11 @@ button.pressable:active:not(:disabled),
 
 .kk-drawer-backdrop[data-state="open"] {
   opacity: 1;
+  animation: kkBackdropEnter 220ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .kk-drawer-backdrop[data-state="closed"] {
+  animation: none;
   opacity: 0;
   pointer-events: none;
 }
@@ -4001,9 +4110,26 @@ button.pressable:active:not(:disabled),
     opacity 200ms ease-out;
 }
 
+.kk-drawer-panel--left[data-state="open"] {
+  animation: kkDrawerLeftEnter 250ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.kk-drawer-panel--right[data-state="open"] {
+  animation: kkDrawerRightEnter 250ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.kk-drawer-panel--bottom[data-state="open"] {
+  animation: kkDrawerBottomEnter 250ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.kk-drawer-panel[data-state="closed"] {
+  animation: none;
+  pointer-events: none;
+}
+
 /* Smooth Dropdown Open/Close Panel */
 .kk-dropdown-panel {
-  animation: none !important;
+  animation: none;
   opacity: 0;
   transform: translate3d(0, -6px, 0) scale(0.97);
   transform-origin: top right;
@@ -4016,12 +4142,14 @@ button.pressable:active:not(:disabled),
 .kk-dropdown-panel[data-state="open"] {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
+  animation: kkDropdownEnter 220ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
   transition:
     transform 240ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
     opacity 180ms ease-out;
 }
 
 .kk-dropdown-panel[data-state="closed"] {
+  animation: none;
   opacity: 0;
   transform: translate3d(0, -6px, 0) scale(0.97);
   pointer-events: none;
@@ -4115,7 +4243,7 @@ select,
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .notification-bell-btn:hover,
