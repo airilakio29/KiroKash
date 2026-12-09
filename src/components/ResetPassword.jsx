@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useId } from 'react';
 import { verifyResetCode, confirmNewPassword } from '../services/authService';
 import KashLogo from './KashLogo';
+import DotMatrixWaveBackground from './DotMatrixWaveBackground';
 import { 
   Lock, 
   Eye, 
@@ -182,20 +183,27 @@ export default function ResetPassword({ oobCode: propCode, onBackToLogin }) {
         minHeight: '100vh',
         padding: '1.5rem',
         position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: '#09090B',
         zIndex: 10
       }}
     >
+      <DotMatrixWaveBackground />
       <div
         style={{
+          position: 'relative',
+          zIndex: 2,
           width: '100%',
           maxWidth: '460px',
           padding: '2.5rem 2rem',
-          background: 'var(--bg-card, rgba(54, 40, 68, 0.88))',
+          background: 'rgba(9, 9, 11, 0.76)',
           backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
           borderRadius: '20px',
-          border: '1px solid var(--border-light, rgba(255, 255, 255, 0.16))',
-          boxShadow: '0 32px 64px -16px rgba(0, 0, 0, 0.65)',
-          color: 'var(--text-main, #FFFFFF)'
+          border: '1px solid rgba(255, 255, 255, 0.10)',
+          boxShadow:
+            '0 0 0 1px rgba(124, 58, 237, 0.14), 0 0 64px rgba(124, 58, 237, 0.18), 0 28px 64px rgba(0, 0, 0, 0.72)',
+          color: '#F4F4F5'
         }}
       >
         {/* Brand Header */}
