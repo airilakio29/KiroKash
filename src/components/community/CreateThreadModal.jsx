@@ -106,15 +106,7 @@ export default function CreateThreadModal({
     }
   }, [isOpen, editingSpot, prefillData, user]);
 
-  // Lock body scroll while open (Escape handled by AnimatedModal)
-  useEffect(() => {
-    if (!isOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isOpen]);
+  // Body scroll lock & Escape key are managed cleanly by AnimatedModal
 
   const handlePriceChange = (val) => {
     setPricePerMeal(val);

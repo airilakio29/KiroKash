@@ -74,14 +74,7 @@ export default function ThreadDetailModal({
     }
   }, [modalOpen, thread?.id]);
 
-  useEffect(() => {
-    if (!modalOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [modalOpen]);
+  // Body scroll lock & Escape key are managed cleanly by AnimatedModal
 
   if (!displayThread) return null;
 

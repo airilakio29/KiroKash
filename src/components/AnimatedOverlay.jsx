@@ -1,37 +1,17 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { useAnimatedPresence, lockBodyScroll } from '../hooks/useAnimatedPresence';
 
 /**
  * Reusable AnimatedModal wrapper with delayed unmount (~220ms) so both
  * open AND close transitions play smoothly using GPU-only transform & opacity.
  *
  * - Backdrop fades opacity (0 <-> 1, 200ms ease-out) with backdrop blur.
- * - Desktop: scales + fades (0.96 -> 1) with iOS spring-out easing cubic-bezier(0.32, 0.72, 0, 1).
+ * - Desktop: scales + fades (0.97 -> 1) with snappy easing + GPU @keyframes entrance.
  * - Mobile (<= 640px):
  *   - mobileVariant="sheet" (default): slides up/down smoothly from the bottom.
  *   - mobileVariant="scale": stays centered and scales + fades smoothly.
  */
-let openModalLockCount = 0;
-let previousBodyOverflow = '';
-
-function lockBodyScroll() {
-  if (typeof document === 'undefined' || !document.body) return () => {};
-  if (openModalLockCount === 0) {
-    previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-  }
-  openModalLockCount += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    openModalLockCount = Math.max(0, openModalLockCount - 1);
-    if (openModalLockCount === 0 && document.body) {
-      document.body.style.overflow = previousBodyOverflow;
-    }
-  };
-}
 
 export function AnimatedModal({
   isOpen,

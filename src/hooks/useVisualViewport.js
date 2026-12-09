@@ -134,12 +134,12 @@ export function useIosBodyScrollLock(isLocked) {
     const scrollY = window.scrollY || window.pageYOffset || 0;
     const body = document.body;
     const prev = {
-      position: body.style.position,
-      top: body.style.top,
-      left: body.style.left,
-      right: body.style.right,
-      width: body.style.width,
-      overflow: body.style.overflow
+      position: body.style.position === 'fixed' ? '' : body.style.position,
+      top: body.style.position === 'fixed' ? '' : body.style.top,
+      left: body.style.position === 'fixed' ? '' : body.style.left,
+      right: body.style.position === 'fixed' ? '' : body.style.right,
+      width: body.style.position === 'fixed' ? '' : body.style.width,
+      overflow: body.style.overflow === 'hidden' ? '' : body.style.overflow
     };
 
     body.style.position = 'fixed';
