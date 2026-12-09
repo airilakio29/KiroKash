@@ -4,6 +4,7 @@ import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { SocialWalletProvider, useSocialWallet } from './context/SocialWalletContext';
 import { missingFirebaseKeys } from './firebase';
 import { SPOT_FEED_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from './config/appConstants';
+import { scheduleIdlePreloads } from './utils/viewPreloader';
 
 import FullScreenLoader from './components/FullScreenLoader';
 import OfflineBanner from './components/OfflineBanner';
@@ -198,6 +199,9 @@ function AppLayout({
 
   // Floating AI Assistant State
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
+
+  // Prefetch heavy lazy chunks (e.g., Leaflet ExploreMap) during browser idle time
+  useEffect(() => scheduleIdlePreloads(), []);
 
   const handleOpenAddTransaction = (prefill = null) => {
     // Buttons wired as onClick={onOpenAddTransaction} pass a click event; that is not prefill data

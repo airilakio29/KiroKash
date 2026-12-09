@@ -17,6 +17,8 @@ import VouchersSection from '../components/explore/VouchersSection';
 import MapView from '../components/explore/MapView';
 import DealSuggestionModal from '../components/explore/DealSuggestionModal';
 import ExploreLoader, { SkeletonLine } from '../components/explore/ExploreLoader';
+import { useDeferredMount } from '../hooks/useAnimatedPresence';
+import { loadExploreMap } from '../utils/viewPreloader';
 import { USE_STATIC_MAP, DEFAULT_LOCATION } from '../config/mapConfig';
 import { auth } from '../firebase';
 import { loadCrawledPlaces, loadCrawledDeals, attachDealsToPlaces } from '../services/exploreCrawlerService';
@@ -61,8 +63,8 @@ function saveLastLocation(userId, location) {
   }
 }
 
-// Lazy load Map component to preserve initial page load performance
-const ExploreMap = lazy(() => import('../components/explore/ExploreMap'));
+// Lazy load Map component via shared preloader to prevent first-click bundle freeze
+const ExploreMap = lazy(loadExploreMap);
 
 function MapLoadingSkeleton() {
   return (
@@ -80,6 +82,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
   // gets crawled real places and deals for wherever they search.
   const isDemo = Boolean(user?.isDemoUser);
   const { budgets, categories, transactions } = useFinance();
+  const isMapMountReady = useDeferredMount(true);
 
   // Desktop (>= 1025px) keeps the multi-column split layout; mobile/tablet uses segmented tabs
   const [isDesktopLayout, setIsDesktopLayout] = useState(() => {
@@ -442,7 +445,9 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
   };
 
   const renderMapBlock = () => (
-    USE_STATIC_MAP ? (
+    !isMapMountReady ? (
+      <MapLoadingSkeleton />
+    ) : USE_STATIC_MAP ? (
       <MapView
         cafes={filteredCafes}
         selectedCafeId={selectedCafeId}
@@ -565,7 +570,7 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
   );
 
   return (
-    <div className="explore-page-wrapper view-fade-in">
+    <div className="explore-page-wrapper">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="explore-floating-toast" role="status" aria-live="polite">

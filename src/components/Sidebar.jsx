@@ -27,7 +27,8 @@ import { isPWAInstalled } from '../registerServiceWorker';
 import { SPOT_FEED_NAME, PAY_SECTION_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from '../config/appConstants';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { getAuthLabel } from '../utils/authLabels';
-import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { useAnimatedPresence, lockBodyScroll } from '../hooks/useAnimatedPresence';
+import { preloadTab } from '../utils/viewPreloader';
 
 const t = (key) => getAuthLabel(key);
 
@@ -79,15 +80,10 @@ export default function Sidebar({
     return () => mq.removeListener(handleChange);
   }, []);
 
-  // Lock body scroll when mobile drawer is open
+  // Lock body scroll via shared ref-counted lock when mobile drawer is open
   useEffect(() => {
-    if (isMobileOpen) {
-      const originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
-    }
+    if (!isMobileOpen) return undefined;
+    return lockBodyScroll();
   }, [isMobileOpen]);
 
   // Close drawer on Escape key press
@@ -217,6 +213,8 @@ export default function Sidebar({
                 <button
                   key={item.id}
                   data-tour={`nav-${item.id}`}
+                  onPointerEnter={() => preloadTab(item.id)}
+                  onTouchStart={() => preloadTab(item.id)}
                   onClick={() => {
                     if (item.id === 'pay' && !hasVisitedPay) {
                       try {
@@ -357,6 +355,8 @@ export default function Sidebar({
         <button
           type="button"
           className={`mobile-bottom-nav-item ${activeTab === 'explore' ? 'active' : ''}`}
+          onPointerEnter={() => preloadTab('explore')}
+          onTouchStart={() => preloadTab('explore')}
           onClick={() => setActiveTab('explore')}
           aria-label="Explore"
         >
@@ -588,7 +588,7 @@ export default function Sidebar({
           font-weight: 500;
           font-size: 0.92rem;
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, color 150ms ease;
           text-align: left;
         }
 
@@ -640,7 +640,7 @@ export default function Sidebar({
           font-weight: 600;
           font-family: var(--font-sans);
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, color 150ms ease;
         }
 
         .sidebar-install-btn:hover {

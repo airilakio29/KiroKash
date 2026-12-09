@@ -25,6 +25,7 @@ import CommunityFilters from '../components/community/CommunityFilters';
 import ThreadCard from '../components/community/ThreadCard';
 import CreateThreadModal from '../components/community/CreateThreadModal';
 import ThreadDetailModal from '../components/community/ThreadDetailModal';
+import { useDeferredMount } from '../hooks/useAnimatedPresence';
 import {
   Utensils,
   Plus,
@@ -53,6 +54,7 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
   } = socialWallet;
 
   const isDemo = Boolean(finance.isDemoMode);
+  const isFeedReady = useDeferredMount(true);
 
   // Live Firestore State (when not in demo mode)
   const [liveThreads, setLiveThreads] = useState([]);
@@ -602,7 +604,7 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
 
       {/* Main Threads Content Grid */}
       <div className="community-feed-container">
-        {isLoadingLive ? (
+        {isLoadingLive || !isFeedReady ? (
           <div className="community-loading-state">
             <div className="community-spinner" />
             <p>Memuat turun ulasan {SPOT_FEED_NAME}...</p>
