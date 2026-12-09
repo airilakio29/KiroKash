@@ -204,7 +204,8 @@ export default function Auth({ initialMode, onBackToLanding }) {
         minHeight: '100dvh',
         padding: '1.5rem',
         position: 'relative',
-        overflow: 'hidden',
+        overflowX: 'clip',
+        overflowY: 'visible',
         backgroundColor: '#09090B',
         zIndex: 10
       }}

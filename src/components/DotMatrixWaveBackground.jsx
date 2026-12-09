@@ -56,8 +56,14 @@ const STYLE_LUT = (() => {
  * - Layered diagonal organic wave field with subtle iridescent prism shimmer
  * - Pauses on hidden tabs, throttles cleanly on mobile, respects prefers-reduced-motion
  */
-export default function DotMatrixWaveBackground({ className = '', style = {} }) {
+export default function DotMatrixWaveBackground({
+  className = '',
+  style = {},
+  paused = false,
+  fadeBottom = false
+}) {
   const canvasRef = useRef(null);
+  const pausedRef = useRef(Boolean(paused));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -161,7 +167,7 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
     };
 
     const tick = (now) => {
-      if (isHidden || reducedMotion) {
+      if (isHidden || reducedMotion || pausedRef.current) {
         rafId = null;
         return;
       }
@@ -183,7 +189,7 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
         drawFrame(2.4);
         return;
       }
-      if (!isHidden) {
+      if (!isHidden && !pausedRef.current) {
         lastRenderTs = 0;
         rafId = window.requestAnimationFrame(tick);
       }
@@ -231,6 +237,15 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
     drawFrame(2.4);
     startLoop();
 
+    // Expose resume trigger cleanly for paused prop changes
+    canvas.__kashDotResume = () => {
+      if (!pausedRef.current) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+
     window.addEventListener('resize', handleResize, { passive: true });
     document.addEventListener('visibilitychange', handleVisibilityChange);
     if (motionQuery) {
@@ -243,6 +258,7 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
 
     return () => {
       stopLoop();
+      delete canvas.__kashDotResume;
       if (resizeTimer) window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -255,6 +271,14 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
       }
     };
   }, []);
+
+  useEffect(() => {
+    pausedRef.current = Boolean(paused);
+    const canvas = canvasRef.current;
+    if (canvas && typeof canvas.__kashDotResume === 'function') {
+      canvas.__kashDotResume();
+    }
+  }, [paused]);
 
   return (
     <div
@@ -275,7 +299,8 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
         style={{
           display: 'block',
           width: '100%',
-          height: '100%'
+          height: '100%',
+          pointerEvents: 'none'
         }}
       />
 
@@ -300,6 +325,19 @@ export default function DotMatrixWaveBackground({ className = '', style = {} }) 
           pointerEvents: 'none'
         }}
       />
+
+      {/* Optional bottom fade into solid Onyx for hero-spanning sections */}
+      {fadeBottom && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(180deg, rgba(9, 9, 11, 0.16) 0%, rgba(9, 9, 11, 0) 24%, rgba(9, 9, 11, 0.25) 68%, #09090B 100%)',
+            pointerEvents: 'none'
+          }}
+        />
+      )}
     </div>
   );
 }

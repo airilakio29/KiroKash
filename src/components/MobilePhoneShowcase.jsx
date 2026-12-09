@@ -431,7 +431,8 @@ export default function MobilePhoneShowcase({ onTryDemo }) {
           margin: 0 auto;
           padding: 4.25rem 1.5rem 5rem;
           position: relative;
-          overflow: hidden;
+          overflow-x: clip;
+          overflow-y: visible;
         }
 
         .dual-phone-header {

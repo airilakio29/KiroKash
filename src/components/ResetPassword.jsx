@@ -183,7 +183,8 @@ export default function ResetPassword({ oobCode: propCode, onBackToLogin }) {
         minHeight: '100vh',
         padding: '1.5rem',
         position: 'relative',
-        overflow: 'hidden',
+        overflowX: 'clip',
+        overflowY: 'visible',
         backgroundColor: '#09090B',
         zIndex: 10
       }}

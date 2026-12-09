@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Sparkles,
@@ -15,11 +15,78 @@ import {
 } from 'lucide-react';
 import KashLogo from './KashLogo';
 import KashAIIcon from './AIChat/KashAIIcon';
+import DotMatrixWaveBackground from './DotMatrixWaveBackground';
 import MobilePhoneShowcase from './MobilePhoneShowcase';
 
 export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, currentTheme, onToggleTheme }) {
+  const heroBgRef = useRef(null);
+  const [isWavePaused, setIsWavePaused] = useState(false);
+
+  // Smoothly fade the hero dot-matrix into solid #09090B on scroll & pause canvas off-screen
+  useEffect(() => {
+    if (currentTheme !== 'dark') return undefined;
+    let rafId = 0;
+
+    const syncScrollFade = () => {
+      rafId = 0;
+      const y = window.scrollY || 0;
+      const fadeEnd = Math.max(window.innerHeight * 1.18, 920);
+      const nextOpacity = Math.max(0, Math.min(1, 1 - y / fadeEnd));
+      if (heroBgRef.current) {
+        heroBgRef.current.style.opacity = nextOpacity.toFixed(3);
+      }
+      setIsWavePaused((prev) => {
+        const shouldPause = nextOpacity <= 0.01;
+        return prev === shouldPause ? prev : shouldPause;
+      });
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(syncScrollFade);
+      }
+    };
+
+    syncScrollFade();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [currentTheme]);
+
   return (
     <div className="landing-page-wrapper">
+      {/* Animated Chromatic Dot-Matrix Wave Backdrop behind the opening Hero */}
+      {currentTheme === 'dark' && (
+        <div
+          ref={heroBgRef}
+          className="landing-dot-matrix-layer"
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 0,
+            pointerEvents: 'none',
+            willChange: 'opacity'
+          }}
+        >
+          <DotMatrixWaveBackground paused={isWavePaused} fadeBottom={true} />
+          {/* Subtle dark center scrim behind hero typography so white/violet copy stays razor-sharp */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'radial-gradient(ellipse 64% 52% at 50% 34%, rgba(9, 9, 11, 0.72) 0%, rgba(9, 9, 11, 0.34) 52%, transparent 82%)',
+              pointerEvents: 'none'
+            }}
+          />
+        </div>
+      )}
+
       {/* Navigation Header */}
       <nav className="landing-nav">
         <div className="landing-nav-inner">
@@ -361,8 +428,23 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
           background: transparent;
           color: var(--text-main);
           font-family: var(--font-sans);
-          overflow-x: hidden;
+          overflow-x: clip;
+          overflow-y: visible;
           position: relative;
+        }
+
+        .landing-hero,
+        .dual-phone-section,
+        .landing-features,
+        .landing-benefits,
+        .landing-cta-banner,
+        .landing-footer {
+          position: relative;
+          z-index: 1;
+        }
+
+        [data-theme="dark"] .landing-nav {
+          background: rgba(9, 9, 11, 0.64);
         }
 
         /* Nav */
@@ -420,7 +502,7 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
         }
 
         .theme-toggle-btn:hover {
