@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import KashLogo from './KashLogo';
 import KashAIIcon from './AIChat/KashAIIcon';
+import MobilePhoneShowcase from './MobilePhoneShowcase';
 
 export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, currentTheme, onToggleTheme }) {
   return (
@@ -220,6 +221,9 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
           </div>
         </div>
       </header>
+
+      {/* Floating Dual-Phone Mobile Showcase */}
+      <MobilePhoneShowcase onTryDemo={onTryDemo} />
 
       {/* Feature Pillars */}
       <section id="features" className="landing-features">
