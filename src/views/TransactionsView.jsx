@@ -51,7 +51,7 @@ function getDateGroupLabel(dateStr) {
   return dateStr;
 }
 
-export default function TransactionsView({ onOpenAddTransaction, onEditTransaction }) {
+export default function TransactionsView({ onOpenAddTransaction, onEditTransaction, onOpenReceiptScanner }) {
   const { transactions, categories, accounts, deleteTransaction, isLoading } = useFinance();
   const { user } = useAuth();
   const { showSuccess, showError } = useToast();
@@ -546,7 +546,14 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
 
       <ReceiptSourceSheet
         isOpen={showReceiptSource}
-        onTakePhoto={() => openReceiptInput(cameraInputRef)}
+        onTakePhoto={() => {
+          setShowReceiptSource(false);
+          if (typeof onOpenReceiptScanner === 'function') {
+            onOpenReceiptScanner();
+          } else {
+            openReceiptInput(cameraInputRef);
+          }
+        }}
         onChooseFromGallery={() => openReceiptInput(galleryInputRef)}
         onClose={() => setShowReceiptSource(false)}
       />
