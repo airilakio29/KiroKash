@@ -148,10 +148,57 @@ function AppLayout({
   const hideFloatingAiFab = activeTab === 'ai-chat' || isScanQrScreen || isMobileFullScreenChat;
   const hideMobileBottomNav = activeTab === 'ai-chat' || isMobileFullScreenChat;
 
-  // Block route navigation during Step A profile setup
-  const handleTabChange = onTabChange || ((newTab, sub = null) => {
+  // Collapsible desktop sidebar preference (persisted in localStorage; auto-collapses on /messages like IG DM)
+  const [userSidebarCollapsed, setUserSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('kampuskash_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [messagesManualExpand, setMessagesManualExpand] = useState(false);
+
+  const isDesktopSidebarCollapsed = activeTab === 'messages' ? !messagesManualExpand : userSidebarCollapsed;
+
+  const handleToggleSidebarCollapse = () => {
+    if (activeTab === 'messages') {
+      setMessagesManualExpand((prev) => !prev);
+      return;
+    }
+    setUserSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('kampuskash_sidebar_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  // Hide floating PWA install banner while inside Messages or Kash AI so it never overlaps the composer
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.body) return undefined;
+    const shouldHideBanner = activeTab === 'messages' || activeTab === 'ai-chat';
+    if (shouldHideBanner) {
+      document.body.setAttribute('data-hide-pwa-banner', 'true');
+    } else {
+      document.body.removeAttribute('data-hide-pwa-banner');
+    }
+    return () => {
+      document.body.removeAttribute('data-hide-pwa-banner');
+    };
+  }, [activeTab]);
+
+  // Block route navigation during Step A profile setup & auto-collapse desktop sidebar on /messages
+  const handleTabChange = (newTab, sub = null) => {
     if (isOnboardingActive && onboardingStep === 'profile') {
       return; // Route blocked until profile setup is complete
+    }
+    if (newTab === 'messages') {
+      setMessagesManualExpand(false);
+    }
+    if (onTabChange) {
+      onTabChange(newTab, sub);
+      return;
     }
     setActiveTab(newTab);
     try {
@@ -163,7 +210,7 @@ function AppLayout({
       const targetUrl = newTab === 'dashboard' ? (basePath || '/') : `${basePath}/${urlSlug}`;
       window.history.pushState({ tab: newTab, subroute: sub }, document.title, targetUrl);
     } catch {}
-  });
+  };
 
   // Scroll main area to top when active tab changes
   useEffect(() => {
@@ -366,7 +413,7 @@ function AppLayout({
   };
 
   return (
-    <div className={`app-container ${isScanQrScreen ? 'scan-qr-locked-mode' : ''}`}>
+    <div className={`app-container ${isScanQrScreen ? 'scan-qr-locked-mode' : ''} ${isDesktopSidebarCollapsed ? 'sidebar-collapsed' : ''} ${activeTab === 'messages' ? 'messages-edge-mode' : ''}`}>
       <GlitterBackground />
       <KiroAmbientParticles />
 
@@ -378,6 +425,8 @@ function AppLayout({
         isMobileOpen={isMobileOpen}
         setIsMobileOpen={setIsMobileOpen}
         hideMobileBottomNav={hideMobileBottomNav}
+        isCollapsed={isDesktopSidebarCollapsed}
+        onToggleCollapse={handleToggleSidebarCollapse}
       />
 
       <div className="main-wrapper">
