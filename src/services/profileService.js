@@ -135,6 +135,10 @@ export async function updateUserProfile(userId, profileUpdates) {
   try {
     await setDoc(userDocRef, {
       profile: profileUpdates,
+      bannerUrl: profileUpdates?.bannerUrl || null,
+      bannerPreset: profileUpdates?.bannerPreset || 'onyx-mesh',
+      accentColor: profileUpdates?.accentColor || '#7C3AED',
+      moodNote: profileUpdates?.moodNote || '',
       updatedAt: new Date().toISOString()
     }, { merge: true });
     return profileUpdates;

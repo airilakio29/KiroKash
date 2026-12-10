@@ -94,12 +94,21 @@ import {
     createGroupChatConversation,
     acceptMessageRequest,
     deleteMessageRequest,
+    sendMessage as sendMessengerMessage,
     getUserConversations,
     getTotalUnreadMessageCount,
     subscribeToUserConversations,
     subscribeToCloudConversations,
     setUserPresence
 } from '../services/messengerService';
+import {
+    subscribeToActiveStatuses,
+    getUserStatusRingState,
+    createStatus,
+    markStatusViewed,
+    deleteStatus
+} from '../services/statusService';
+import { MESSAGE_TYPES } from '../config/appConstants';
 import {
     ensureDemoWallet,
     topUpDemoWallet,
@@ -180,9 +189,12 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
     const [pitchSpotsVersion, setPitchSpotsVersion] = useState(0);
     const [socialGraphVersion, setSocialGraphVersion] = useState(0);
 
-    // Global modal states: Public Profile, Receipt Modal, and the full-screen Scan / Pay Sheet
+    // Global modal states: Public Profile, Receipt Modal, Scan / Pay Sheet, Status Composer & Viewer
     const [selectedPublicProfileId, setSelectedPublicProfileId] = useState(null);
     const [activeReceiptModal, setActiveReceiptModal] = useState(null);
+    const [activeStatuses, setActiveStatuses] = useState([]);
+    const [isStatusComposerOpen, setIsStatusComposerOpen] = useState(false);
+    const [activeStatusViewerUid, setActiveStatusViewerUid] = useState(null);
     const [prefilledWalletAction, setPrefilledWalletAction] = useState(null);
     const [isScanPayOpen, setIsScanPayOpen] = useState(false);
     const [scanPayInitialTab, setScanPayInitialTab] = useState('scan'); // 'scan' | 'myqr' | 'transfer'
@@ -314,6 +326,10 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
             }
         });
 
+        const unsubStatuses = subscribeToActiveStatuses(userId, (liveStatuses) => {
+            setActiveStatuses(Array.isArray(liveStatuses) ? liveStatuses : []);
+        });
+
         const handleOnline = () => setUserPresence(userId, 'online');
         const handleOffline = () => setUserPresence(userId, 'offline', { isBackgroundTab: false });
         const handleBeforeUnload = () => setUserPresence(userId, 'offline', { isBackgroundTab: false });
@@ -335,6 +351,7 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
 
         return () => {
             if (unsubConv) unsubConv();
+            if (unsubStatuses) unsubStatuses();
             if (typeof window !== 'undefined') {
                 window.removeEventListener('online', handleOnline);
                 window.removeEventListener('offline', handleOffline);
@@ -773,6 +790,76 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         return updated;
     }, [user?.id]);
 
+    const getStatusRingForUser = useCallback((targetUid) => {
+        return getUserStatusRingState(targetUid, user?.id, activeStatuses);
+    }, [user?.id, activeStatuses]);
+
+    const openStatusComposer = useCallback(() => {
+        setIsStatusComposerOpen(true);
+    }, []);
+
+    const closeStatusComposer = useCallback(() => {
+        setIsStatusComposerOpen(false);
+    }, []);
+
+    const openStatusViewer = useCallback((targetUid) => {
+        if (!targetUid) return;
+        setActiveStatusViewerUid(String(targetUid));
+    }, []);
+
+    const closeStatusViewer = useCallback(() => {
+        setActiveStatusViewerUid(null);
+    }, []);
+
+    const postStatus = useCallback(async (payload) => {
+        if (!user?.id) throw new Error('Sign in required to post a status.');
+        const created = await createStatus({
+            ...payload,
+            uid: user.id,
+            authorProfile: publicProfile || {
+                displayName: user.username || 'Student',
+                handle: user.handle || 'student',
+                avatarId: user.avatar || 'preset-scholar'
+            }
+        });
+        return created;
+    }, [user, publicProfile]);
+
+    const markStatusAsViewed = useCallback((statusId) => {
+        if (!user?.id || !statusId) return null;
+        return markStatusViewed(statusId, {
+            id: user.id,
+            displayName: publicProfile?.displayName || user.username || 'Student',
+            handle: publicProfile?.handle || user.handle || 'student',
+            avatarId: publicProfile?.avatarId || user.avatar || 'preset-scholar'
+        });
+    }, [user, publicProfile]);
+
+    const removeStatus = useCallback(async (statusId) => {
+        if (!user?.id || !statusId) return false;
+        return deleteStatus(statusId, user.id);
+    }, [user?.id]);
+
+    const replyToStatus = useCallback(({ ownerUid, status, text = '', emoji = '' } = {}) => {
+        if (!user?.id || !ownerUid) throw new Error('Sign in required to reply.');
+        if (String(ownerUid) === String(user.id)) return null;
+        const conv = startDirectConversationOrRequest(user.id, ownerUid);
+        const snippet = status?.caption || status?.textContent || (status?.type === 'image' ? 'Photo status' : 'Status');
+        const shortSnippet = snippet.length > 48 ? `${snippet.slice(0, 47)}…` : snippet;
+        const body = emoji
+            ? `Reacted ${emoji} to your status: "${shortSnippet}"`
+            : `Replied to your status ("${shortSnippet}"): ${String(text || '').trim()}`;
+        const sent = sendMessengerMessage({
+            conversationId: conv.id,
+            senderId: user.id,
+            authenticatedUid: user.id,
+            type: MESSAGE_TYPES.TEXT,
+            text: body
+        });
+        setConversations(getUserConversations(user.id));
+        return { conversation: conv, message: sent };
+    }, [user?.id]);
+
     // Phase 3: Separate Social Demo P2P Wallet Actions (Zero impact on real finance tracker!)
     const topUpSocialDemoWallet = useCallback(async ({ amount, note, idempotencyKey }) => {
         if (!user?.id) throw new Error('Sign in required.');
@@ -995,6 +1082,18 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         setSelectedPublicProfileId,
         activeReceiptModal,
         setActiveReceiptModal,
+        activeStatuses,
+        isStatusComposerOpen,
+        openStatusComposer,
+        closeStatusComposer,
+        activeStatusViewerUid,
+        openStatusViewer,
+        closeStatusViewer,
+        getStatusRingForUser,
+        postStatus,
+        markStatusAsViewed,
+        removeStatus,
+        replyToStatus,
         prefilledWalletAction,
         setPrefilledWalletAction,
         isScanPayOpen,
@@ -1091,6 +1190,18 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         socialGraphVersion,
         selectedPublicProfileId,
         activeReceiptModal,
+        activeStatuses,
+        isStatusComposerOpen,
+        activeStatusViewerUid,
+        getStatusRingForUser,
+        openStatusComposer,
+        closeStatusComposer,
+        openStatusViewer,
+        closeStatusViewer,
+        postStatus,
+        markStatusAsViewed,
+        removeStatus,
+        replyToStatus,
         prefilledWalletAction,
         isScanPayOpen,
         scanPayInitialTab,
