@@ -21,11 +21,17 @@ import {
   Award,
   Store,
   CheckCircle2,
-  MessageSquare
+  MessageSquare,
+  Plus,
+  Play
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocialWallet, getStoredPitchSpots } from '../../context/SocialWalletContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  resolveBannerPreset,
+  resolveAccentTheme
+} from '../../utils/profileCustomization';
 import {
   getFollowersProfiles,
   getFollowingProfiles,
@@ -69,7 +75,10 @@ export default function PublicProfileModal() {
     unblock,
     report,
     startSendMoneyToUser,
-    openChatWithFriend
+    openChatWithFriend,
+    getStatusRingForUser,
+    openStatusComposer,
+    openStatusViewer
   } = useSocialWallet();
 
   const [activeTab, setActiveTab] = useState('posts'); // 'posts' | 'friends' | 'saved' | 'followers' | 'following'
@@ -304,63 +313,151 @@ export default function PublicProfileModal() {
     }, 1800);
   };
 
+  const bannerPresetObj = resolveBannerPreset(profile.bannerPreset);
+  const accentTheme = resolveAccentTheme(profile.accentColor);
+  const statusRing = getStatusRingForUser ? getStatusRingForUser(profile.id) : { hasActive: false, hasUnviewed: false, statuses: [] };
+
   const modalContent = (
     <AnimatedModal
       isOpen={isProfileModalOpen}
       onClose={() => setSelectedPublicProfileId(null)}
       backdropClassName="community-modal-backdrop"
       contentClassName="community-modal-box community-modal-content public-profile-modal card"
+      contentStyle={{ '--profile-accent': accentTheme.hex, '--profile-accent-soft': accentTheme.soft, '--profile-accent-border': accentTheme.border, '--profile-accent-text': accentTheme.text }}
       ariaLabel={`${profile.displayName} public profile`}
       mobileVariant="sheet"
       portal={false}
     >
-        {/* Standalone Top-Right Close Button */}
-        <div className="public-profile-top-close-row">
+        {/* Full-Bleed Edge-to-Edge Cover Banner with Gradient Fade into #09090B */}
+        <div
+          className="public-profile-cover-banner h-36 sm:h-44"
+          style={{
+            background: profile.bannerUrl
+              ? `url(${profile.bannerUrl}) center/cover no-repeat`
+              : bannerPresetObj.background,
+            backgroundSize: profile.bannerUrl ? 'cover' : (bannerPresetObj.backgroundSize || 'cover')
+          }}
+        >
+          <div className="public-profile-banner-fade" />
           <button
             type="button"
-            className="public-profile-close-btn"
+            className="public-profile-close-btn public-profile-banner-close"
             onClick={() => setSelectedPublicProfileId(null)}
             aria-label="Close profile"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Instagram-Style Profile Header */}
-        <div className="public-profile-hero">
-          <div className="public-profile-ig-layout">
-            {/* Left Column: Avatar */}
-            <div className="public-profile-avatar-col">
-              <div className="public-profile-avatar-lg">
-                <div className="public-profile-avatar-inner">
-                  {profile.avatarId?.startsWith('preset-') ||
-                  profile.avatarId?.startsWith('data:') ||
-                  profile.avatarId?.startsWith('http') ? (
-                    <UserAvatar
-                      avatar={profile.avatarId}
-                      name={profile.displayName}
-                      size={124}
-                      showBorder={false}
-                      style={{ width: '100%', height: '100%' }}
+        {/* Profile Header with Overlapping Avatar (-mt-12), Mood Note & + Add Status */}
+        <div className="public-profile-hero public-profile-hero--banner">
+          <div className="public-profile-banner-top-row">
+            {/* Overlapping Avatar + Optional Floating Mood Bubble + Active Status Ring */}
+            <div className="public-profile-avatar-anchor -mt-12">
+              {!profile.isRestrictedView && !profile.isBlockedView && profile.moodNote && (
+                <div
+                  className="public-profile-mood-bubble"
+                  style={{ borderColor: accentTheme.border }}
+                  title={profile.moodNote}
+                >
+                  {profile.moodNote}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className={`public-profile-avatar-trigger ${
+                  statusRing.hasActive
+                    ? statusRing.hasUnviewed
+                      ? 'has-unviewed-status'
+                      : 'has-viewed-status'
+                    : ''
+                }`}
+                onClick={() => {
+                  if (statusRing.hasActive && openStatusViewer) {
+                    openStatusViewer(profile.id);
+                  } else if (isOwnProfile && openStatusComposer) {
+                    openStatusComposer();
+                  }
+                }}
+                aria-label={
+                  statusRing.hasActive
+                    ? `View ${profile.displayName}'s status`
+                    : isOwnProfile
+                    ? 'Add a 24-hour status'
+                    : `${profile.displayName}'s avatar`
+                }
+                title={
+                  statusRing.hasActive
+                    ? 'Tap to view 24h status'
+                    : isOwnProfile
+                    ? 'Tap to post a status'
+                    : undefined
+                }
+              >
+                <div
+                  className="public-profile-avatar-lg public-profile-avatar-cutout"
+                  style={{
+                    borderColor: statusRing.hasActive ? 'transparent' : accentTheme.hex
+                  }}
+                >
+                  <div className="public-profile-avatar-inner">
+                    {profile.avatarId?.startsWith('preset-') ||
+                    profile.avatarId?.startsWith('data:') ||
+                    profile.avatarId?.startsWith('http') ? (
+                      <UserAvatar
+                        avatar={profile.avatarId}
+                        name={profile.displayName}
+                        size={104}
+                        showBorder={false}
+                        style={{ width: '100%', height: '100%' }}
+                      />
+                    ) : (
+                      getAvatarSvg(profile.avatarId || 'cat')
+                    )}
+                  </div>
+                  {!presence.onlineHidden && (
+                    <span
+                      className={`kk-connect-online-dot ${isOnline ? 'online' : 'offline'}`}
+                      title={isOnline ? 'Online now' : 'Offline'}
                     />
-                  ) : (
-                    getAvatarSvg(profile.avatarId || 'cat')
                   )}
                 </div>
-                {!presence.onlineHidden && (
-                  <span
-                    className={`kk-connect-online-dot ${isOnline ? 'online' : 'offline'}`}
-                    title={isOnline ? 'Online now' : 'Offline'}
-                  />
-                )}
-              </div>
+              </button>
             </div>
 
-            {/* Right Column: Name, Stats (Friends, Spots, Followers, Following), Bio & Actions */}
-            <div className="public-profile-main-col">
+            {/* Own Profile Header Controls: + Add Status (+ View Status if active) */}
+            {isOwnProfile && (
+              <div className="public-profile-owner-header-actions">
+                {statusRing.hasActive && openStatusViewer && (
+                  <button
+                    type="button"
+                    className="kk-btn kk-btn-ghost"
+                    onClick={() => openStatusViewer(profile.id)}
+                  >
+                    <Play size={13} />
+                    <span>My Status</span>
+                  </button>
+                )}
+                {openStatusComposer && (
+                  <button
+                    type="button"
+                    className="kk-btn kk-btn-primary"
+                    style={{ background: accentTheme.hex, borderColor: accentTheme.hex }}
+                    onClick={() => openStatusComposer()}
+                  >
+                    <Plus size={14} />
+                    <span>Add Status</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="public-profile-main-col">
               <div className="public-profile-title-row">
                 <h2 className="public-profile-name">{profile.displayName}</h2>
-                <span className="public-profile-handle">@{profile.handle}</span>
+                <span className="public-profile-handle" style={{ color: accentTheme.text }}>@{profile.handle}</span>
               </div>
 
               {/* IG-Style Inline Stats Row (No Grey Boxes) */}
@@ -444,6 +541,11 @@ export default function PublicProfileModal() {
                     <span
                       key={ach.id}
                       className="kk-student-tag mutual"
+                      style={{
+                        background: accentTheme.soft,
+                        borderColor: accentTheme.border,
+                        color: accentTheme.text
+                      }}
                       title={ach.description}
                     >
                       <Award size={12} />
@@ -685,7 +787,6 @@ export default function PublicProfileModal() {
                   )}
                 </div>
               )}
-            </div>
           </div>
         </div>
 

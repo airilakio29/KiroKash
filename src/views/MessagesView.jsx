@@ -74,7 +74,7 @@ const CAMPUS_QUICK_LOCATIONS = [
     { label: 'Student Union Study Lounge', lat: 3.1198, lng: 101.6564 }
 ];
 
-function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline = false) {
+function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline = false, statusRing = null) {
     const avatarId = profile?.avatarId || profile?.avatar || 'cat';
     const groupEmoji =
         profile?.groupIcon ||
@@ -83,7 +83,7 @@ function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline = fals
         typeof avatarId === 'string' &&
         (avatarId.startsWith('preset-') || avatarId.startsWith('data:') || avatarId.startsWith('http'));
 
-    return (
+    const core = (
         <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
             {groupEmoji ? (
                 <div
@@ -138,6 +138,20 @@ function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline = fals
             )}
         </div>
     );
+
+    if (statusRing?.hasActive && !profile?.isGroup) {
+        return (
+            <span
+                className={`kk-status-ring ${
+                    statusRing.hasUnviewed ? 'kk-status-ring--unviewed' : 'kk-status-ring--viewed'
+                }`}
+            >
+                <span className="kk-status-ring-inner">{core}</span>
+            </span>
+        );
+    }
+
+    return core;
 }
 
 function formatMessageTime(iso) {
@@ -201,7 +215,10 @@ export default function MessagesView() {
         requestSocialDemoMoney,
         respondSocialDemoRequest,
         createSocialDemoSplitBill,
-        paySocialDemoSplitBill
+        paySocialDemoSplitBill,
+        getStatusRingForUser,
+        openStatusComposer,
+        openStatusViewer
     } = useSocialWallet() || {};
 
     const userId = user?.id;
@@ -1123,6 +1140,28 @@ export default function MessagesView() {
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                {openStatusComposer && (
+                                    <button
+                                        type="button"
+                                        onClick={() => openStatusComposer()}
+                                        title="Add 24h Status"
+                                        aria-label="Add Status"
+                                        style={{
+                                            width: 36,
+                                            height: 36,
+                                            borderRadius: '50%',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: '#A78BFA',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <Plus size={19} strokeWidth={2.2} />
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     onClick={() => setSettingsModalOpen(true)}
@@ -1412,7 +1451,15 @@ export default function MessagesView() {
                                                 transition: 'background-color 150ms ease'
                                             }}
                                         >
-                                            {renderAvatar(friend, 48, true, isOnline)}
+                                            {renderAvatar(
+                                                friend,
+                                                48,
+                                                true,
+                                                isOnline,
+                                                conv.type !== 'group' && getStatusRingForUser
+                                                    ? getStatusRingForUser(conv.otherParticipantId)
+                                                    : null
+                                            )}
                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                 <div
                                                     style={{
@@ -1618,10 +1665,17 @@ export default function MessagesView() {
                                         )}
 
                                         <div
-                                            onClick={() =>
-                                                setSelectedPublicProfileId &&
-                                                setSelectedPublicProfileId(selectedConversation.otherParticipantId)
-                                            }
+                                            onClick={() => {
+                                                const ring =
+                                                    selectedConversation.type !== 'group' && getStatusRingForUser
+                                                        ? getStatusRingForUser(selectedConversation.otherParticipantId)
+                                                        : null;
+                                                if (ring?.hasActive && openStatusViewer) {
+                                                    openStatusViewer(selectedConversation.otherParticipantId);
+                                                } else if (setSelectedPublicProfileId) {
+                                                    setSelectedPublicProfileId(selectedConversation.otherParticipantId);
+                                                }
+                                            }}
                                             style={{
                                                 display: 'flex',
                                                 alignItems: 'center',
@@ -1634,7 +1688,10 @@ export default function MessagesView() {
                                                 selectedConversation.friendProfile,
                                                 42,
                                                 true,
-                                                partnerPresence?.state === 'online'
+                                                partnerPresence?.state === 'online',
+                                                selectedConversation.type !== 'group' && getStatusRingForUser
+                                                    ? getStatusRingForUser(selectedConversation.otherParticipantId)
+                                                    : null
                                             )}
                                             <div style={{ minWidth: 0 }}>
                                                 <div

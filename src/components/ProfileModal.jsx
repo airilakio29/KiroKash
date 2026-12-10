@@ -12,7 +12,10 @@ import {
   Upload,
   RotateCcw,
   AtSign,
-  ShieldCheck
+  ShieldCheck,
+  Image as ImageIcon,
+  Palette,
+  MessageCircle
 } from 'lucide-react';
 import UserAvatar from './UserAvatar';
 import { AnimatedModal } from './AnimatedOverlay';
@@ -23,6 +26,14 @@ import {
   fileToDataUrl,
   saveFullUserProfile
 } from '../services/profileService';
+import { uploadProfileBannerImage } from '../services/statusService';
+import {
+  BANNER_PRESETS,
+  PROFILE_ACCENT_COLORS,
+  MAX_MOOD_NOTE_LENGTH,
+  resolveBannerPreset,
+  resolveAccentTheme
+} from '../utils/profileCustomization';
 import { normalizeHandle, validateUsernameFormat } from '../utils/safetyUtils';
 import { PROFILE_ACHIEVEMENTS } from '../config/appConstants';
 
@@ -58,6 +69,7 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
   const { updateUserProfile } = useAuth();
   const { publicProfile, updateSocialProfile, isHandleAvailable } = useSocialWallet();
   const fileInputRef = useRef(null);
+  const bannerInputRef = useRef(null);
 
   // Form State initialized directly from user / publicProfile prop
   const [username, setUsername] = useState(() => publicProfile?.displayName || user?.username || '');
@@ -65,6 +77,11 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
   const [bio, setBio] = useState(() => publicProfile?.bio || user?.bio || '');
   const [university, setUniversity] = useState(() => publicProfile?.university || user?.university || '');
   const [course, setCourse] = useState(() => publicProfile?.course || user?.course || '');
+  const [bannerUrl, setBannerUrl] = useState(() => publicProfile?.bannerUrl || user?.bannerUrl || '');
+  const [bannerPreset, setBannerPreset] = useState(() => publicProfile?.bannerPreset || user?.bannerPreset || 'onyx-mesh');
+  const [accentColor, setAccentColor] = useState(() => publicProfile?.accentColor || user?.accentColor || '#7C3AED');
+  const [moodNote, setMoodNote] = useState(() => publicProfile?.moodNote || user?.moodNote || '');
+  const [isUploadingBanner, setIsUploadingBanner] = useState(false);
   const [selectedAchievements, setSelectedAchievements] = useState(() =>
     Array.isArray(publicProfile?.achievements) ? publicProfile.achievements : ['early_adopter']
   );
@@ -129,6 +146,23 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
     setErrorMsg('');
   };
 
+  const handleBannerUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg('');
+    setIsUploadingBanner(true);
+    try {
+      const uploadedUrl = await uploadProfileBannerImage(user?.id || 'local_user', file);
+      setBannerUrl(uploadedUrl);
+      setSuccessMsg('Cover banner uploaded! Click "Save Changes" to apply.');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed to upload cover banner.');
+    } finally {
+      setIsUploadingBanner(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!username.trim()) {
@@ -157,6 +191,8 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
       allowDiscovery
     };
 
+    const cleanMoodNote = moodNote.trim().slice(0, MAX_MOOD_NOTE_LENGTH);
+
     const profileData = {
       username: username.trim(),
       displayName: username.trim(),
@@ -164,6 +200,10 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
       bio: bio.trim(),
       university: university.trim(),
       course: course.trim(),
+      bannerUrl: bannerUrl || null,
+      bannerPreset: bannerPreset || 'onyx-mesh',
+      accentColor: accentColor || '#7C3AED',
+      moodNote: cleanMoodNote,
       achievements: selectedAchievements,
       privacySettings,
       monthlyBudget: monthlyBudget ? Math.max(0, Number(monthlyBudget)) : 0,
@@ -180,6 +220,10 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
           bio: bio.trim(),
           university: university.trim(),
           course: course.trim(),
+          bannerUrl: bannerUrl || null,
+          bannerPreset: bannerPreset || 'onyx-mesh',
+          accentColor: accentColor || '#7C3AED',
+          moodNote: cleanMoodNote,
           achievements: selectedAchievements,
           privacySettings,
           avatarId: selectedAvatar
@@ -280,67 +324,296 @@ function ProfileModalContent({ user, onClose, isSavingRef }) {
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* Circular Live Preview Header */}
-          <div data-tour="profile-avatar-preview" style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.25rem 1rem',
-            background: 'var(--bg-card-subtle)',
-            borderRadius: 'var(--radius-lg)',
-            border: '1px solid var(--border-light)',
-            marginBottom: '1.5rem',
-            textAlign: 'center'
-          }}>
-            <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
-              <UserAvatar
-                avatar={selectedAvatar}
-                name={username || user?.username || 'Student'}
-                size={84}
+          {/* Live Profile Card Preview with Full-Bleed Banner, Overlapping Avatar & Mood Note */}
+          {(() => {
+            const activePreset = resolveBannerPreset(bannerPreset);
+            const accent = resolveAccentTheme(accentColor);
+            return (
+              <div
+                data-tour="profile-avatar-preview"
                 style={{
-                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
-                  border: '3px solid var(--primary-light)'
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setAvatarTab('upload');
-                  fileInputRef.current?.click();
-                }}
-                className="btn-icon"
-                title="Upload Photo"
-                aria-label="Upload custom photo"
-                style={{
-                  position: 'absolute',
-                  bottom: -2,
-                  right: -2,
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  background: 'var(--primary)',
-                  color: 'var(--text-on-primary, #FFFFFF)',
-                  border: '2px solid var(--bg-card)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.3)'
+                  borderRadius: '18px',
+                  overflow: 'hidden',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  background: '#09090B',
+                  marginBottom: '1.35rem'
                 }}
               >
-                <Camera size={15} />
-              </button>
+                {/* Cover Banner Preview */}
+                <div
+                  style={{
+                    position: 'relative',
+                    height: '112px',
+                    width: '100%',
+                    background: bannerUrl ? `url(${bannerUrl}) center/cover no-repeat` : activePreset.background,
+                    backgroundSize: bannerUrl ? 'cover' : (activePreset.backgroundSize || 'cover')
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: 'linear-gradient(180deg, rgba(9,9,11,0.08) 0%, rgba(9,9,11,0.92) 100%)'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => bannerInputRef.current?.click()}
+                    disabled={isUploadingBanner}
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      right: 10,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '999px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: 'rgba(9, 9, 11, 0.72)',
+                      backdropFilter: 'blur(8px)',
+                      color: '#FAFAFA',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {isUploadingBanner ? <Loader2 size={13} className="spin-icon" /> : <ImageIcon size={13} />}
+                    <span>{isUploadingBanner ? 'Uploading...' : 'Change Banner'}</span>
+                  </button>
+                </div>
+
+                {/* Overlapping Avatar + Floating Mood Bubble */}
+                <div style={{ padding: '0 1rem 1rem', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                  <div style={{ position: 'relative', marginTop: '-42px', marginBottom: '0.55rem' }}>
+                    {moodNote.trim() && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: 'calc(100% + 6px)',
+                          left: 0,
+                          maxWidth: '210px',
+                          padding: '4px 10px',
+                          borderRadius: '14px 14px 14px 4px',
+                          background: 'rgba(24, 24, 27, 0.94)',
+                          border: `1px solid ${accent.border}`,
+                          color: '#FAFAFA',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)'
+                        }}
+                      >
+                        {moodNote.trim()}
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        borderRadius: '50%',
+                        padding: '3px',
+                        background: accent.hex,
+                        border: '4px solid #09090B',
+                        display: 'inline-flex'
+                      }}
+                    >
+                      <UserAvatar
+                        avatar={selectedAvatar}
+                        name={username || user?.username || 'Student'}
+                        size={74}
+                        showBorder={false}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAvatarTab('upload');
+                        fileInputRef.current?.click();
+                      }}
+                      className="btn-icon"
+                      title="Upload Photo"
+                      aria-label="Upload custom photo"
+                      style={{
+                        position: 'absolute',
+                        bottom: 2,
+                        right: 0,
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: accent.hex,
+                        color: '#FFFFFF',
+                        border: '2px solid #09090B',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <Camera size={13} />
+                    </button>
+                  </div>
+
+                  <div style={{ fontWeight: 800, fontSize: '1.08rem', color: '#FAFAFA', fontFamily: 'Plus Jakarta Sans' }}>
+                    {username || 'Student Name'}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: accent.text, marginTop: '0.1rem' }}>
+                    @{normalizeHandle(handle || username || 'student')}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: '#A1A1AA', marginTop: '0.18rem' }}>
+                    {bio ? `"${bio}"` : (university || 'Campus Student')}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Cover Banner Presets & Upload */}
+          <div style={{ marginBottom: '1.35rem' }}>
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleBannerUpload}
+              style={{ display: 'none' }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+              <label className="form-label" style={{ marginBottom: 0, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <ImageIcon size={14} color="var(--primary)" />
+                <span>Cover Banner</span>
+              </label>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                {bannerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setBannerUrl('')}
+                    className="btn btn-secondary btn-sm"
+                    style={{ minHeight: '28px', padding: '0.2rem 0.55rem', fontSize: '0.72rem' }}
+                  >
+                    Use Preset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => bannerInputRef.current?.click()}
+                  disabled={isUploadingBanner}
+                  className="btn btn-secondary btn-sm"
+                  style={{ minHeight: '28px', padding: '0.2rem 0.6rem', fontSize: '0.72rem' }}
+                >
+                  <Upload size={12} />
+                  <span>Upload</span>
+                </button>
+              </div>
             </div>
 
-            <div style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--text-main)', fontFamily: 'Plus Jakarta Sans' }}>
-              {username || 'Student Name'}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
+              {BANNER_PRESETS.map((preset) => {
+                const isSelected = !bannerUrl && bannerPreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setBannerUrl('');
+                      setBannerPreset(preset.id);
+                    }}
+                    style={{
+                      position: 'relative',
+                      height: '46px',
+                      borderRadius: '10px',
+                      border: isSelected ? '2px solid #7C3AED' : '1px solid rgba(255, 255, 255, 0.12)',
+                      background: preset.background,
+                      backgroundSize: preset.backgroundSize || 'cover',
+                      cursor: 'pointer',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                      padding: '4px 7px'
+                    }}
+                    title={preset.label}
+                  >
+                    <span
+                      style={{
+                        fontSize: '0.67rem',
+                        fontWeight: 700,
+                        color: '#FAFAFA',
+                        textShadow: '0 1px 4px rgba(0,0,0,0.85)'
+                      }}
+                    >
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)', marginTop: '0.1rem' }}>
-              @{normalizeHandle(handle || username || 'student')}
+          </div>
+
+          {/* Custom Accent Color & Short Mood / Note Bubble */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '0.9rem', marginBottom: '1.35rem' }}>
+            <div>
+              <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <Palette size={14} color="var(--primary)" />
+                <span>Profile Accent Color</span>
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                {PROFILE_ACCENT_COLORS.map((swatch) => {
+                  const isActive = accentColor?.toLowerCase() === swatch.hex.toLowerCase();
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      onClick={() => setAccentColor(swatch.hex)}
+                      aria-label={`Select ${swatch.label} accent color`}
+                      title={swatch.label}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '5px 10px',
+                        borderRadius: '999px',
+                        border: isActive ? `1.5px solid ${swatch.hex}` : '1px solid rgba(255, 255, 255, 0.1)',
+                        background: isActive ? swatch.soft : 'rgba(255, 255, 255, 0.03)',
+                        color: isActive ? swatch.text : 'var(--text-secondary)',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '12px',
+                          height: '12px',
+                          borderRadius: '50%',
+                          background: swatch.hex,
+                          flexShrink: 0
+                        }}
+                      />
+                      <span>{swatch.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-              {bio ? `"${bio}"` : (university || 'Campus Student')}
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                <label className="form-label" htmlFor="profile-mood-note" style={{ marginBottom: 0, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <MessageCircle size={14} color="var(--primary)" />
+                  <span>Mood / Note Bubble (Optional)</span>
+                </label>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  {moodNote.length}/{MAX_MOOD_NOTE_LENGTH}
+                </span>
+              </div>
+              <input
+                id="profile-mood-note"
+                type="text"
+                className="form-control"
+                maxLength={MAX_MOOD_NOTE_LENGTH}
+                placeholder="e.g. Grinding FYP ☕, Looking for mamak buddies..."
+                value={moodNote}
+                onChange={(e) => setMoodNote(e.target.value)}
+              />
             </div>
           </div>
 

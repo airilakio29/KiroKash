@@ -18,7 +18,8 @@ import {
   ArrowUpDown,
   Inbox,
   Compass,
-  Layers
+  Layers,
+  Plus
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
@@ -43,13 +44,13 @@ const CAMPUS_QUICK_FILTERS = [
   { label: 'Private', value: 'University' }
 ];
 
-function renderProfileAvatar(profile, size = 46, showOnlineDot = false, isOnline = false) {
+function renderProfileAvatar(profile, size = 46, showOnlineDot = false, isOnline = false, statusRing = null) {
   const avatarId = profile?.avatarId || profile?.avatar || 'cat';
   const isCustomOrPreset =
     typeof avatarId === 'string' &&
     (avatarId.startsWith('preset-') || avatarId.startsWith('data:') || avatarId.startsWith('http'));
 
-  return (
+  const core = (
     <div className="kk-connect-avatar-wrap" style={{ width: `${size}px`, height: `${size}px` }}>
       {isCustomOrPreset ? (
         <UserAvatar avatar={avatarId} name={profile?.displayName || 'Student'} size={size} />
@@ -80,6 +81,19 @@ function renderProfileAvatar(profile, size = 46, showOnlineDot = false, isOnline
       )}
     </div>
   );
+
+  if (statusRing?.hasActive) {
+    return (
+      <span
+        className={`kk-status-ring ${
+          statusRing.hasUnviewed ? 'kk-status-ring--unviewed' : 'kk-status-ring--viewed'
+        }`}
+      >
+        <span className="kk-status-ring-inner">{core}</span>
+      </span>
+    );
+  }
+  return core;
 }
 
 function formatRelativeTime(isoString) {
@@ -129,7 +143,10 @@ export default function ConnectView({ onNavigateTab }) {
     setSelectedPublicProfileId,
     startSendMoneyToUser,
     openChatWithFriend,
-    setActiveConversationId
+    setActiveConversationId,
+    getStatusRingForUser,
+    openStatusComposer,
+    openStatusViewer
   } = useSocialWallet();
 
   // 4 core tabs: 'discover' | 'friends' | 'requests' | 'groups'
@@ -510,6 +527,7 @@ export default function ConnectView({ onNavigateTab }) {
     const presence = getUserPresenceForViewer(person.id, user?.id);
     const isOnline = presence.state === 'online';
     const rel = getFriendshipStatus ? getFriendshipStatus(person.id) : { status: 'none' };
+    const statusRing = getStatusRingForUser ? getStatusRingForUser(person.id) : null;
 
     return (
       <article
@@ -522,11 +540,21 @@ export default function ConnectView({ onNavigateTab }) {
           <div className="kk-student-card-top">
             <button
               type="button"
-              onClick={() => setSelectedPublicProfileId(person.id)}
+              onClick={() => {
+                if (statusRing?.hasActive && openStatusViewer) {
+                  openStatusViewer(person.id);
+                } else {
+                  setSelectedPublicProfileId(person.id);
+                }
+              }}
               className="kk-avatar-trigger"
-              aria-label={`Open ${person.displayName}'s profile`}
+              aria-label={
+                statusRing?.hasActive
+                  ? `View ${person.displayName}'s status`
+                  : `Open ${person.displayName}'s profile`
+              }
             >
-              {renderProfileAvatar(person, 44, isOnline, isOnline)}
+              {renderProfileAvatar(person, 44, isOnline, isOnline, statusRing)}
             </button>
 
             <div className="kk-student-card-info">
@@ -652,6 +680,19 @@ export default function ConnectView({ onNavigateTab }) {
             <span>Groups</span>
           </button>
         </nav>
+
+        {openStatusComposer && (
+          <button
+            type="button"
+            className="kk-btn kk-btn-primary"
+            onClick={() => openStatusComposer()}
+            title="Post a 24-hour status"
+            style={{ borderRadius: '12px', padding: '9px 13px' }}
+          >
+            <Plus size={14} />
+            <span>Add Status</span>
+          </button>
+        )}
       </header>
 
       {/* Inline Feedback Toast Banner */}
@@ -849,17 +890,28 @@ export default function ConnectView({ onNavigateTab }) {
               <div className="kk-connect-grid">
                 {visibleFriends.map((friend) => {
                   const isMenuOpen = openMoreMenuFriendId === friend.id;
+                  const friendStatusRing = getStatusRingForUser ? getStatusRingForUser(friend.id) : null;
                   return (
                     <article key={friend.id} className="kk-student-card kk-student-card-flat">
                       <div className="kk-student-card-body">
                         <div className="kk-student-card-top">
                           <button
                             type="button"
-                            onClick={() => setSelectedPublicProfileId(friend.id)}
+                            onClick={() => {
+                              if (friendStatusRing?.hasActive && openStatusViewer) {
+                                openStatusViewer(friend.id);
+                              } else {
+                                setSelectedPublicProfileId(friend.id);
+                              }
+                            }}
                             className="kk-avatar-trigger"
-                            aria-label={`View ${friend.displayName}'s profile`}
+                            aria-label={
+                              friendStatusRing?.hasActive
+                                ? `View ${friend.displayName}'s status`
+                                : `View ${friend.displayName}'s profile`
+                            }
                           >
-                            {renderProfileAvatar(friend, 46, true, friend.isOnline)}
+                            {renderProfileAvatar(friend, 46, true, friend.isOnline, friendStatusRing)}
                           </button>
 
                           <div className="kk-student-card-info">

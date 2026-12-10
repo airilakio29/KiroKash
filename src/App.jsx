@@ -47,6 +47,8 @@ import CategoryModal from './components/CategoryModal';
 import AccountModal from './components/AccountModal';
 import ProfileModal from './components/ProfileModal';
 import PublicProfileModal from './components/social/PublicProfileModal';
+import StatusComposerModal from './components/social/StatusComposerModal';
+import StatusViewerModal from './components/social/StatusViewerModal';
 import WalletReceiptModal from './components/wallet/WalletReceiptModal';
 import ScanPaySheet from './components/wallet/ScanPaySheet';
 import OnboardingWizard from './components/OnboardingWizard';
@@ -521,6 +523,10 @@ function AppLayout({
 
       {/* Global Social Public Profile Modal */}
       <PublicProfileModal />
+
+      {/* Global 24-Hour Status Composer & Full-Screen Status Viewer */}
+      <StatusComposerModal />
+      <StatusViewerModal />
 
       {/* Global Scan / Pay & Transfer Sheet */}
       <ScanPaySheet />
