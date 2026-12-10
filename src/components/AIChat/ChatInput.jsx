@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Plus, ArrowUp, Receipt, Wallet, Camera } from 'lucide-react';
 import KashAIIcon from './KashAIIcon';
+import { MAX_AI_CHAT_CHARS, sanitizeAIChatInput } from '../../utils/aiSecurity';
 
-const MAX_CHARS = 1000;
+const MAX_CHARS = MAX_AI_CHAT_CHARS;
 
 export default function ChatInput({
   onSendMessage,
@@ -42,9 +43,10 @@ export default function ChatInput({
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
-    if (!text.trim() || isLoading || isScanningReceipt) return;
+    const cleaned = sanitizeAIChatInput(text, MAX_CHARS);
+    if (!cleaned || isLoading || isScanningReceipt) return;
 
-    onSendMessage(text.trim());
+    onSendMessage(cleaned);
     setText('');
     setIsQuickMenuOpen(false);
     if (textareaRef.current) {

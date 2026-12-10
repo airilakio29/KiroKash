@@ -34,6 +34,7 @@ import KashAIIcon from './KashAIIcon';
 import KashTabPill from './KashTabPill';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
 import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
+import { sanitizeAIChatInput, validateReceiptScanOutput, MAX_AI_CHAT_CHARS } from '../../utils/aiSecurity';
 import { getLocalDateString } from '../../services/transactionService';
 
 function extractFriendlyFirstName(user) {
@@ -162,12 +163,13 @@ export default function ChatWindow({
 
   // Send a user message
   const handleSendMessage = async (userText) => {
-    if (!userText || !userText.trim() || isLoading) return;
+    const cleanText = sanitizeAIChatInput(userText, MAX_AI_CHAT_CHARS);
+    if (!cleanText || isLoading) return;
 
     setError(null);
     const userMessageObj = {
       role: 'user',
-      content: userText.trim(),
+      content: cleanText,
       timestamp: new Date().toISOString()
     };
 
@@ -181,7 +183,7 @@ export default function ChatWindow({
         : null;
 
       const response = await sendMessageToAI({
-        message: userText.trim(),
+        message: cleanText,
         conversationId,
         history: newMessages,
         userData: {
@@ -279,7 +281,7 @@ export default function ChatWindow({
         .filter((c) => c.type === 'expense')
         .map((c) => c.name);
 
-      const receipt = await scanReceiptImage({
+      const rawReceipt = await scanReceiptImage({
         image: dataUrl,
         categories: expenseCategoryNames,
         today: getLocalDateString(),
@@ -287,10 +289,11 @@ export default function ChatWindow({
         userData: { user }
       });
 
-      const scannedTotal = Number(receipt?.total ?? receipt?.amount ?? 0);
+      const receipt = validateReceiptScanOutput(rawReceipt, expenseCategoryNames);
+      const scannedTotal = Number(receipt?.amount ?? receipt?.total ?? 0);
       if (receipt && Number.isFinite(scannedTotal) && scannedTotal > 0) {
-        const title = receipt.merchant || receipt.title || 'Receipt Expense';
-        const cat = receipt.category || receipt.categoryName || 'Food & Dining';
+        const title = receipt.merchant || 'Receipt Expense';
+        const cat = receipt.category || 'Food & Dining';
         const dateStr = receipt.date || getLocalDateString();
         setIsScanningReceipt(false);
         await handleSendMessage(`Log a RM${scannedTotal.toFixed(2)} expense for "${title}" under ${cat} on ${dateStr}.`);

@@ -9,6 +9,7 @@ import { buildQuickCategory } from '../utils/categoryUtils';
 import { getLocalDateString, MAX_TRANSACTION_AMOUNT } from '../services/transactionService';
 import { prepareReceiptImage } from '../utils/receiptImage';
 import { scanReceiptImage } from '../services/aiService';
+import { validateReceiptScanOutput } from '../utils/aiSecurity';
 import { AnimatedModal } from './AnimatedOverlay';
 import ReceiptScannerModal from './ReceiptScannerModal';
 
@@ -83,7 +84,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
       const prepared = await prepareReceiptImage(file);
       const today = getLocalDateString();
       const expenseCategories = categories.filter((c) => c.type === 'expense');
-      const receipt = await scanReceiptImage({
+      const rawReceipt = await scanReceiptImage({
         image: prepared,
         categories: expenseCategories.map((c) => c.name),
         today,
@@ -91,18 +92,24 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
         userData: { user }
       });
 
+      const receipt = validateReceiptScanOutput(
+        rawReceipt,
+        expenseCategories.map((c) => c.name)
+      );
+
       const matchedCategory = receipt?.category
         ? expenseCategories.find((c) => c.name.toLowerCase() === receipt.category.toLowerCase())
         : null;
 
       setType('expense');
       if (receipt?.merchant) setTitle(receipt.merchant);
-      if (receipt?.total != null && receipt.total !== '') setAmount(String(receipt.total));
+      const validAmount = receipt?.amount ?? receipt?.total;
+      if (validAmount != null && validAmount > 0) setAmount(String(validAmount));
       if (receipt?.date) setDate(receipt.date);
       if (matchedCategory?.id) setCategoryId(matchedCategory.id);
       setNote((prev) => prev || 'Scanned receipt');
 
-      if (receipt?.total) {
+      if (validAmount) {
         setReceiptStatusText('Auto-filled from receipt. Review and save.');
         showSuccess('Receipt scanned! Check details before saving.');
       } else {

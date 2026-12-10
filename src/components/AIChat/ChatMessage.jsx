@@ -4,6 +4,7 @@ import ActionConfirmationCard from './ActionConfirmationCard';
 import KashAIIcon from './KashAIIcon';
 import UserAvatar from '../UserAvatar';
 import { extractAndStripActionBlocks, toClientConfirmationAction } from '../../utils/aiActionParser';
+import { sanitizeMarkdownOutput, isSafeMarkdownUrl } from '../../utils/aiSecurity';
 
 function formatTimestamp(isoString) {
   if (!isoString) return '';
@@ -21,7 +22,7 @@ function formatTimestamp(isoString) {
  */
 function sanitizeChatText(str) {
   if (!str || typeof str !== 'string') return '';
-  return str
+  return sanitizeMarkdownOutput(str)
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '')
     .replace(/<function[\s\S]*?<\/function>/gi, '')
@@ -359,15 +360,44 @@ function renderMarkdownContent(text) {
 }
 
 /**
- * Handle inline markdown: bold (**), italics (*), code (`), and currency tags
+ * Handle inline markdown: safe trusted links ([label](url)), bold (**), italics (*), code (`), and currency tags.
+ * Renders strictly as React nodes (never raw HTML injection); blocks javascript:, data:, and untrusted external URLs.
  */
 function renderInlineFormatting(text) {
   if (!text) return '';
 
-  // Process bold: **text**
-  const parts = text.split(/(\*\*.*?\*\*|\*.*?\*|`.*?`)/g);
+  // Process safe markdown links, bold, italics, and inline code
+  const parts = text.split(/(\[[^\]]+\]\([^)]+\)|\*\*.*?\*\*|\*.*?\*|`.*?`)/g);
 
   return parts.map((part, index) => {
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const [, label, rawUrl] = linkMatch;
+      if (isSafeMarkdownUrl(rawUrl)) {
+        const isExternal = /^https:\/\//i.test(rawUrl.trim());
+        return (
+          <a
+            key={index}
+            href={rawUrl.trim()}
+            target={isExternal ? '_blank' : undefined}
+            rel={isExternal ? 'noopener noreferrer' : undefined}
+            style={{
+              color: 'var(--primary-light, #C4B5FD)',
+              textDecoration: 'underline',
+              overflowWrap: 'anywhere',
+              wordBreak: 'break-word'
+            }}
+          >
+            {label}
+          </a>
+        );
+      }
+      return (
+        <span key={index} style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+          {label}
+        </span>
+      );
+    }
     if (part.startsWith('**') && part.endsWith('**')) {
       const boldText = part.slice(2, -2);
       const isRM = boldText.includes('RM');
