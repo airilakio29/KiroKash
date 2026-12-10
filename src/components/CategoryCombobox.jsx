@@ -115,7 +115,7 @@ export default function CategoryCombobox({
   const activeOption = isOpen ? options[highlight] : null;
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    <div ref={containerRef} style={{ position: 'relative', width: '100%', maxWidth: '100%', minWidth: 0 }}>
       <input
         ref={inputRef}
         id={inputId}
