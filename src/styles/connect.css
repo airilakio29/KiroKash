@@ -1365,6 +1365,169 @@
   border-bottom: 1px solid var(--border-light);
 }
 
+/* Full-Bleed Cover Banner & Overlapping Avatar Cutout */
+.public-profile-cover-banner {
+  position: relative;
+  width: 100%;
+  height: 144px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: #09090B;
+}
+
+@media (min-width: 640px) {
+  .public-profile-cover-banner {
+    height: 176px;
+  }
+}
+
+.public-profile-banner-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(9, 9, 11, 0.1) 0%, rgba(9, 9, 11, 0.35) 55%, #09090B 100%);
+  pointer-events: none;
+}
+
+.public-profile-banner-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  background: rgba(9, 9, 11, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #FAFAFA;
+}
+
+.public-profile-banner-close:hover {
+  background: rgba(9, 9, 11, 0.88);
+  color: #FFFFFF;
+}
+
+.public-profile-hero--banner {
+  padding: 0 30px 24px;
+  background: #09090B;
+}
+
+[data-theme="light"] .public-profile-hero--banner,
+[data-theme="paper"] .public-profile-hero--banner,
+[data-theme="pastel"] .public-profile-hero--banner {
+  background: var(--bg-card);
+}
+
+.public-profile-banner-top-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.public-profile-avatar-anchor {
+  position: relative;
+  margin-top: -48px;
+  z-index: 4;
+}
+
+.public-profile-mood-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  max-width: 230px;
+  padding: 5px 11px;
+  border-radius: 16px 16px 16px 4px;
+  background: rgba(24, 24, 27, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  color: #FAFAFA;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.public-profile-avatar-trigger {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.public-profile-avatar-trigger:hover {
+  transform: scale(1.03);
+}
+
+.public-profile-avatar-trigger.has-unviewed-status {
+  padding: 3px;
+  background: linear-gradient(135deg, #A855F7 0%, #7C3AED 48%, #EC4899 100%);
+  box-shadow: 0 0 22px rgba(124, 58, 237, 0.55);
+}
+
+.public-profile-avatar-trigger.has-viewed-status {
+  padding: 3px;
+  background: rgba(161, 161, 170, 0.45);
+}
+
+.public-profile-avatar-cutout {
+  width: 104px;
+  height: 104px;
+  border-width: 4px;
+  box-shadow: 0 0 0 4px #09090B;
+}
+
+.public-profile-owner-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+/* Reusable Active Status Ring Wrapper (Connect & Messages Avatars) */
+.kk-status-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  padding: 2.5px;
+  flex-shrink: 0;
+}
+
+.kk-status-ring--unviewed {
+  background: linear-gradient(135deg, #A855F7 0%, #7C3AED 50%, #EC4899 100%);
+  box-shadow: 0 0 12px rgba(124, 58, 237, 0.45);
+}
+
+.kk-status-ring--viewed {
+  background: rgba(161, 161, 170, 0.42);
+}
+
+.kk-status-ring-inner {
+  border-radius: 50%;
+  padding: 2px;
+  background: #09090B;
+  display: inline-flex;
+}
+
+.profile-stat-inline.active {
+  border-bottom-color: var(--profile-accent, var(--primary));
+}
+
+.profile-stat-inline:hover strong,
+.profile-stat-inline:hover span,
+.profile-stat-inline.active strong,
+.profile-stat-inline.active span {
+  color: var(--profile-accent-text, var(--primary));
+}
+
 .public-profile-ig-layout {
   display: grid;
   grid-template-columns: 164px 1fr;
