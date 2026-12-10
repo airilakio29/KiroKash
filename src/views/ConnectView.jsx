@@ -2,33 +2,23 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users,
   UserPlus,
-  UserCheck,
   UserMinus,
   Search,
   Clock,
   Check,
   X,
-  ShieldCheck,
-  Lock,
-  Globe,
   MapPin,
   GraduationCap,
-  Calendar,
-  Award,
   Send,
   Split,
   Ban,
-  Edit3,
-  Sparkles,
   ChevronRight,
   MessageSquare,
-  Target,
   MoreHorizontal,
   ArrowUpDown,
   Inbox,
-  SendHorizontal,
   Compass,
-  Eye
+  Layers
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
@@ -38,26 +28,22 @@ import { getAvatarSvg } from '../components/Avatars';
 import ConfirmModal from '../components/ConfirmModal';
 import Phase4GroupsChallengesCommunitiesPanel from '../components/connect/Phase4GroupsChallengesCommunitiesPanel';
 import { getUserPresenceForViewer } from '../services/messengerService';
-import {
-  CONNECT_SECTION_NAME,
-  CONNECT_SECTION_SUBTITLE,
-  PROFILE_ACHIEVEMENTS
-} from '../config/appConstants';
 import '../styles/connect.css';
 
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 12;
 
 const CAMPUS_QUICK_FILTERS = [
-  { label: 'All Campuses', value: '' },
+  { label: 'All', value: '' },
+  { label: 'UTP', value: 'PETRONAS' },
   { label: 'UM', value: 'Universiti Malaya' },
   { label: 'UTM', value: 'Universiti Teknologi Malaysia' },
   { label: 'USM', value: 'Universiti Sains Malaysia' },
   { label: 'UKM', value: 'Universiti Kebangsaan Malaysia' },
   { label: 'UiTM', value: 'UiTM' },
-  { label: 'Taylor’s / Sunway / Monash', value: 'University' }
+  { label: 'Private', value: 'University' }
 ];
 
-function renderProfileAvatar(profile, size = 48, showOnlineDot = false, isOnline = false) {
+function renderProfileAvatar(profile, size = 46, showOnlineDot = false, isOnline = false) {
   const avatarId = profile?.avatarId || profile?.avatar || 'cat';
   const isCustomOrPreset =
     typeof avatarId === 'string' &&
@@ -115,7 +101,13 @@ function formatRelativeTime(isoString) {
   }
 }
 
-export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
+function getShortFirstName(displayName = 'Friend') {
+  const clean = String(displayName || 'Friend').trim();
+  const first = clean.split(/\s+/)[0] || clean;
+  return first.length > 11 ? `${first.slice(0, 10)}…` : first;
+}
+
+export default function ConnectView({ onNavigateTab }) {
   const { user } = useAuth();
   const toast = useToast();
   const {
@@ -123,11 +115,8 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     friendsList = [],
     incomingFriendRequests = [],
     outgoingFriendRequests = [],
-    friendSuggestions = [],
     blockedUserIds = [],
-    totalUnreadMessages = 0,
     socialGraphVersion = 0,
-    getPublicProfile,
     getFriendshipStatus,
     getMutualFriends,
     searchPublicProfiles,
@@ -137,23 +126,21 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     cancelFriendRequest,
     removeFriend,
     block,
-    unblock,
-    updatePrivacySettings,
     setSelectedPublicProfileId,
     startSendMoneyToUser,
     openChatWithFriend,
     setActiveConversationId
   } = useSocialWallet();
 
-  // Primary navigation tabs: 'overview' | 'discover' | 'friends' | 'requests' | 'groups' | 'challenges' | 'communities' | 'privacy'
-  const [activeSection, setActiveSection] = useState('overview');
+  // 4 core tabs: 'discover' | 'friends' | 'requests' | 'groups'
+  const [activeSection, setActiveSection] = useState('discover');
   const [searchQuery, setSearchQuery] = useState('');
   const [universityFilter, setUniversityFilter] = useState('');
   const [discoverPage, setDiscoverPage] = useState(1);
 
-  // My Friends controls
+  // Friends controls (online friends pinned first by default)
   const [friendsSearch, setFriendsSearch] = useState('');
-  const [friendsSortBy, setFriendsSortBy] = useState('online'); // 'online' | 'name' | 'university' | 'mutuals' | 'recent'
+  const [friendsSortBy, setFriendsSortBy] = useState('online');
   const [friendsPage, setFriendsPage] = useState(1);
   const [openMoreMenuFriendId, setOpenMoreMenuFriendId] = useState(null);
 
@@ -163,9 +150,8 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
   // Feedback & confirmation modal states
   const [feedbackBanner, setFeedbackBanner] = useState(null);
   const [busyTargetId, setBusyTargetId] = useState(null);
-  const [confirmDialog, setConfirmDialog] = useState(null); // { type: 'remove' | 'block', targetProfile }
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
-  // Close friend "⋯" menu when clicking outside
   useEffect(() => {
     if (!openMoreMenuFriendId) return undefined;
     const handleDocClick = () => setOpenMoreMenuFriendId(null);
@@ -200,8 +186,9 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     return friendsList.map((f) => {
       const presence = getUserPresenceForViewer(f.id, user?.id);
       const mutuals = getMutualFriends ? getMutualFriends(f.id) : [];
-      const sameCampus =
-        Boolean(viewerUni && f.university && f.university.toLowerCase() === viewerUni);
+      const sameCampus = Boolean(
+        viewerUni && f.university && f.university.toLowerCase() === viewerUni
+      );
       return {
         ...f,
         isOnline: presence.state === 'online',
@@ -211,14 +198,21 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
         sameCampus
       };
     });
-  }, [friendsList, user?.id, user?.university, publicProfile?.university, getMutualFriends, socialGraphVersion]);
+  }, [
+    friendsList,
+    user?.id,
+    user?.university,
+    publicProfile?.university,
+    getMutualFriends,
+    socialGraphVersion
+  ]);
 
   const onlineFriends = useMemo(
     () => enrichedFriends.filter((f) => f.isOnline),
     [enrichedFriends]
   );
 
-  // Filtered & sorted friends list for My Friends tab
+  // Filtered & sorted friends list (online pinned to top by default)
   const filteredAndSortedFriends = useMemo(() => {
     const q = friendsSearch.trim().toLowerCase().replace(/^@+/, '');
     const list = enrichedFriends.filter((f) => {
@@ -258,7 +252,7 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     [filteredAndSortedFriends, friendsPage]
   );
 
-  // Paginated discovery search results (re-evaluates whenever socialGraphVersion updates)
+  // Paginated discovery search results
   const discoveryData = useMemo(() => {
     if (!searchPublicProfiles) {
       return { results: [], totalCount: 0, hasMore: false, page: 1 };
@@ -282,29 +276,38 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     socialGraphVersion
   ]);
 
-  const blockedProfiles = useMemo(
-    () =>
-      (blockedUserIds || []).map((id) => {
-        const p = getPublicProfile ? getPublicProfile(id) : null;
-        return p || { id, displayName: 'Campus User', handle: 'restricted_user', university: 'KampusKash' };
-      }),
-    [blockedUserIds, getPublicProfile, socialGraphVersion]
-  );
+  // Unified Requests list (incoming first, then outgoing)
+  const unifiedRequests = useMemo(() => {
+    const incoming = incomingFriendRequests.map((req) => ({
+      ...req,
+      direction: 'incoming',
+      profile: req.senderProfile || {
+        id: req.senderId,
+        displayName: req.senderName || 'Student',
+        handle: req.senderHandle || 'student',
+        avatarId: req.senderAvatar || 'cat',
+        university: req.senderUniversity || 'Malaysia Campus'
+      }
+    }));
 
-  const myAchievements = useMemo(() => {
-    const ids = Array.isArray(publicProfile?.achievements) ? publicProfile.achievements : [];
-    return ids.map((id) => PROFILE_ACHIEVEMENTS.find((a) => a.id === id)).filter(Boolean);
-  }, [publicProfile?.achievements]);
+    const outgoing = outgoingFriendRequests.map((req) => ({
+      ...req,
+      direction: 'outgoing',
+      profile: req.receiverProfile || {
+        id: req.receiverId,
+        displayName: req.receiverName || 'Student',
+        handle: req.receiverHandle || 'student',
+        avatarId: req.receiverAvatar || 'cat',
+        university: req.receiverUniversity || 'Malaysia Campus'
+      }
+    }));
 
-  const joinedLabel = useMemo(() => {
-    try {
-      const dt = new Date(publicProfile?.joinedAt || '2026-01-15T08:00:00.000Z');
-      if (isNaN(dt.getTime())) return 'Joined Jan 2026';
-      return `Joined ${dt.toLocaleDateString('en-MY', { month: 'short', year: 'numeric' })}`;
-    } catch {
-      return 'Joined Jan 2026';
-    }
-  }, [publicProfile?.joinedAt]);
+    if (requestsFilter === 'incoming') return incoming;
+    if (requestsFilter === 'outgoing') return outgoing;
+    return [...incoming, ...outgoing];
+  }, [incomingFriendRequests, outgoingFriendRequests, requestsFilter]);
+
+  const totalRequestsCount = incomingFriendRequests.length + outgoingFriendRequests.length;
 
   // Friend & Relationship Actions
   const handleSendRequest = async (targetProfile) => {
@@ -358,18 +361,12 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
 
   const promptRemoveFriend = (friendProfile) => {
     setOpenMoreMenuFriendId(null);
-    setConfirmDialog({
-      type: 'remove',
-      targetProfile: friendProfile
-    });
+    setConfirmDialog({ type: 'remove', targetProfile: friendProfile });
   };
 
   const promptBlockUser = (targetProfile) => {
     setOpenMoreMenuFriendId(null);
-    setConfirmDialog({
-      type: 'block',
-      targetProfile
-    });
+    setConfirmDialog({ type: 'block', targetProfile });
   };
 
   const handleConfirmDialogAction = async () => {
@@ -392,75 +389,42 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     }
   };
 
-  const handlePrivacyToggle = async (key, value) => {
-    try {
-      await updatePrivacySettings({ [key]: value });
-      notify('Privacy preferences updated.');
-    } catch (err) {
-      notify(err?.message || 'Could not update privacy settings.', 'error');
-    }
-  };
-
-  const handleUnblockUser = async (targetId, handle) => {
-    try {
-      await unblock(targetId);
-      notify(`Unblocked @${handle || 'user'}.`);
-    } catch (err) {
-      notify(err?.message || 'Could not unblock user.', 'error');
-    }
-  };
-
-  // Dynamic relationship button renderer for Discover & Suggestions cards
-  const renderRelationshipControls = (person) => {
+  // Single clean full-width primary action button for Discover cards
+  const renderDiscoverAction = (person) => {
     const rel = getFriendshipStatus
       ? getFriendshipStatus(person.id)
       : { status: 'none', canSendRequest: true };
     const isBusy = Boolean(
-      busyTargetId && (busyTargetId === person.id || (rel.requestId && busyTargetId === rel.requestId))
+      busyTargetId &&
+        (busyTargetId === person.id || (rel.requestId && busyTargetId === rel.requestId))
     );
 
     if (rel.status === 'friends') {
       return (
-        <div className="kk-student-actions">
-          <button
-            type="button"
-            className="kk-btn kk-btn-friends"
-            onClick={() => setSelectedPublicProfileId(person.id)}
-            aria-label="Friends status - view profile"
-          >
-            <UserCheck size={14} />
-            <span>Friends</span>
-          </button>
-          <button
-            type="button"
-            className="kk-btn kk-btn-primary"
-            onClick={() => openChatWithFriend && openChatWithFriend(person.id)}
-          >
-            <MessageSquare size={14} />
-            <span>Message</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="kk-btn kk-btn-primary kk-btn-full"
+          onClick={() => openChatWithFriend && openChatWithFriend(person.id)}
+        >
+          <MessageSquare size={14} />
+          <span>Message</span>
+        </button>
       );
     }
 
     if (rel.status === 'outgoing_pending') {
       return (
-        <div className="kk-student-actions">
-          <span className="kk-btn kk-btn-sent" aria-label="Friend request sent">
-            <Clock size={13} />
-            <span>Request Sent</span>
-          </span>
-          <button
-            type="button"
-            className="kk-btn kk-btn-ghost"
-            disabled={isBusy}
-            onClick={() => handleCancelRequest(rel.requestId || person.id, `@${person.handle}`)}
-            title="Cancel outgoing friend request"
-          >
-            <X size={13} />
-            <span>Cancel</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="kk-btn kk-btn-sent kk-btn-full"
+          disabled={isBusy}
+          onClick={() => handleCancelRequest(rel.requestId || person.id, `@${person.handle}`)}
+          title="Click to cancel outgoing friend request"
+          aria-label={`Cancel friend request sent to ${person.displayName}`}
+        >
+          <Clock size={14} />
+          <span>{isBusy ? 'Cancelling...' : 'Request Sent'}</span>
+        </button>
       );
     }
 
@@ -470,6 +434,7 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
           <button
             type="button"
             className="kk-btn kk-btn-accept"
+            style={{ flex: 1 }}
             disabled={isBusy}
             onClick={() => handleAcceptRequest(rel.requestId || person.id, `@${person.handle}`)}
           >
@@ -479,6 +444,7 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
           <button
             type="button"
             className="kk-btn kk-btn-ghost"
+            style={{ flex: 1 }}
             disabled={isBusy}
             onClick={() => handleRejectRequest(rel.requestId || person.id, `@${person.handle}`)}
           >
@@ -491,35 +457,28 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
 
     if (rel.status === 'blocked') {
       return (
-        <div className="kk-student-actions">
-          <span className="kk-btn kk-btn-danger-ghost">
-            <Ban size={13} />
-            <span>Blocked</span>
-          </span>
-        </div>
+        <span className="kk-btn kk-btn-danger-ghost kk-btn-full">
+          <Ban size={13} />
+          <span>Blocked</span>
+        </span>
       );
     }
 
     return (
-      <div className="kk-student-actions">
-        <button
-          type="button"
-          className="kk-btn kk-btn-primary"
-          disabled={isBusy || !rel.canSendRequest}
-          onClick={() => handleSendRequest(person)}
-          title={!rel.canSendRequest ? 'User restricts incoming friend requests' : `Add @${person.handle} as a friend`}
-        >
-          <UserPlus size={14} />
-          <span>{ isBusy ? 'Sending...' : rel.canSendRequest ? 'Add Friend' : 'Restricted' }</span>
-        </button>
-        <button
-          type="button"
-          className="kk-btn kk-btn-ghost"
-          onClick={() => setSelectedPublicProfileId(person.id)}
-        >
-          <span>Profile</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        className="kk-btn kk-btn-primary kk-btn-full"
+        disabled={isBusy || !rel.canSendRequest}
+        onClick={() => handleSendRequest(person)}
+        title={
+          !rel.canSendRequest
+            ? 'User restricts incoming friend requests'
+            : `Add @${person.handle} as a friend`
+        }
+      >
+        <UserPlus size={14} />
+        <span>{isBusy ? 'Sending...' : rel.canSendRequest ? 'Add Friend' : 'Restricted'}</span>
+      </button>
     );
   };
 
@@ -531,811 +490,238 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
     return (
       <article
         key={person.id}
-        className={`kk-student-card ${rel.status === 'incoming_pending' ? 'incoming-highlight' : ''}`}
+        className={`kk-student-card kk-student-card-flat ${
+          rel.status === 'incoming_pending' ? 'incoming-highlight' : ''
+        }`}
       >
         <div className="kk-student-card-body">
           <div className="kk-student-card-top">
             <button
               type="button"
               onClick={() => setSelectedPublicProfileId(person.id)}
-              style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}
+              className="kk-avatar-trigger"
               aria-label={`Open ${person.displayName}'s profile`}
             >
-              {renderProfileAvatar(person, 46, true, isOnline)}
+              {renderProfileAvatar(person, 44, isOnline, isOnline)}
             </button>
 
             <div className="kk-student-card-info">
-              <div className="kk-student-identity-line">
-                <button
-                  type="button"
-                  className="kk-student-name-btn"
-                  onClick={() => setSelectedPublicProfileId(person.id)}
-                >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {person.displayName}
-                  </span>
-                </button>
-                <span className="kk-student-handle">@{person.handle}</span>
-              </div>
-
-              {person.university && (
-                <div className="kk-student-uni">
-                  <MapPin size={12} style={{ flexShrink: 0, color: 'var(--accent-primary)' }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {person.university}
-                  </span>
-                </div>
-              )}
+              <button
+                type="button"
+                className="kk-student-name-btn"
+                onClick={() => setSelectedPublicProfileId(person.id)}
+              >
+                <span className="kk-truncate">{person.displayName}</span>
+              </button>
+              <span className="kk-student-handle">@{person.handle}</span>
             </div>
           </div>
+
+          {person.university && (
+            <div className="kk-campus-badge" title={person.university}>
+              <MapPin size={11} className="kk-campus-badge-icon" />
+              <span className="kk-truncate">{person.university}</span>
+            </div>
+          )}
 
           {person.bio && <p className="kk-student-bio">{person.bio}</p>}
         </div>
 
-        <div className="kk-student-card-footer">
-          {renderRelationshipControls(person)}
+        <div className="kk-student-card-footer kk-student-card-footer-flat">
+          {renderDiscoverAction(person)}
         </div>
       </article>
     );
   };
 
-  const totalRequestsCount = incomingFriendRequests.length + outgoingFriendRequests.length;
+  const activeSearchValue = activeSection === 'friends' ? friendsSearch : searchQuery;
+
+  const handleHeaderSearchChange = (value) => {
+    if (activeSection === 'friends') {
+      setFriendsSearch(value);
+      setFriendsPage(1);
+    } else {
+      setSearchQuery(value);
+      setDiscoverPage(1);
+      if (activeSection !== 'discover') {
+        setActiveSection('discover');
+      }
+    }
+  };
 
   return (
     <div className="kk-connect-page connect-view-container">
-      {/* 1. Compact Connect Profile Card */}
-      <section className="kk-connect-hero" aria-label="KampusKash Connect Profile Header">
-        <div className="kk-connect-hero-banner">
-          <div className="kk-connect-hero-top">
-            <div className="kk-connect-profile-main">
-              {renderProfileAvatar(publicProfile || user, 56, true, true)}
-
-              <div className="kk-connect-hero-meta">
-                <div className="kk-connect-name-row">
-                  <h1 className="kk-connect-display-name">
-                    {publicProfile?.displayName || user?.username || 'Student'}
-                  </h1>
-                  <span className="kk-connect-handle">
-                    @{publicProfile?.handle || user?.handle || 'student'}
-                  </span>
-                </div>
-
-                <div className="kk-connect-meta-row">
-                  <span className="kk-connect-meta-item kk-connect-uni-truncate">
-                    <MapPin size={12} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-                    <span>{publicProfile?.university || user?.university || 'Malaysia Campus'}</span>
-                  </span>
-                </div>
-
-                {publicProfile?.bio && (
-                  <p className="kk-connect-bio" title={publicProfile.bio}>
-                    {publicProfile.bio}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Clean Single-Row Primary Actions */}
-            <div className="kk-connect-hero-actions">
-              {onOpenProfileModal && (
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-primary"
-                  onClick={onOpenProfileModal}
-                >
-                  <Edit3 size={14} />
-                  <span>Edit Profile</span>
-                </button>
-              )}
-              <button
-                type="button"
-                className="kk-btn kk-btn-ghost"
-                onClick={navigateToMessages}
-              >
-                <MessageSquare size={14} />
-                <span>Messages</span>
-                {totalUnreadMessages > 0 && (
-                  <span className="kk-connect-tab-badge alert">{totalUnreadMessages}</span>
-                )}
-              </button>
-              {user?.id && (
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-ghost kk-btn-icon"
-                  onClick={() => setSelectedPublicProfileId(user.id)}
-                  title="View My Public Profile"
-                  aria-label="View My Public Profile"
-                >
-                  <Eye size={15} />
-                </button>
-              )}
-            </div>
-          </div>
+      {/* 1. Compact Header Row: Search Bar + 4 Core Segmented Tabs */}
+      <header className="kk-connect-topbar" aria-label="Connect navigation and search">
+        <div className="kk-connect-search-input-wrap kk-connect-topbar-search">
+          <Search size={16} className="kk-connect-search-icon" />
+          <input
+            type="search"
+            className="kk-connect-search-input"
+            placeholder={
+              activeSection === 'friends'
+                ? 'Search your friends...'
+                : 'Search students by name, @username, or campus...'
+            }
+            value={activeSearchValue}
+            onChange={(e) => handleHeaderSearchChange(e.target.value)}
+            aria-label={
+              activeSection === 'friends' ? 'Search friends list' : 'Search KampusKash students'
+            }
+          />
+          {activeSearchValue && (
+            <button
+              type="button"
+              className="kk-connect-search-clear"
+              onClick={() => handleHeaderSearchChange('')}
+              aria-label="Clear search"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
 
-        {/* Compact Single-Line Financial Privacy Strip */}
-        <div className="kk-connect-privacy-strip">
-          <span className="kk-connect-privacy-text">
-            🔒 Private: Balances &amp; transactions are hidden.
-          </span>
+        <nav className="kk-connect-nav-wrap kk-connect-segmented" aria-label="Connect tabs">
           <button
             type="button"
-            className="kk-connect-privacy-link"
-            onClick={() => setActiveSection(activeSection === 'privacy' ? 'overview' : 'privacy')}
+            className={`kk-connect-tab-btn ${activeSection === 'discover' ? 'active' : ''}`}
+            onClick={() => setActiveSection('discover')}
           >
-            Privacy
+            <Compass size={15} />
+            <span>Discover</span>
           </button>
-        </div>
-      </section>
 
-      {/* Inline Status Banner */}
+          <button
+            type="button"
+            className={`kk-connect-tab-btn ${activeSection === 'friends' ? 'active' : ''}`}
+            onClick={() => setActiveSection('friends')}
+          >
+            <Users size={15} />
+            <span>Friends</span>
+            <span className="kk-connect-tab-badge info">{friendsList.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`kk-connect-tab-btn ${activeSection === 'requests' ? 'active' : ''}`}
+            onClick={() => setActiveSection('requests')}
+          >
+            <Inbox size={15} />
+            <span>Requests</span>
+            {totalRequestsCount > 0 && (
+              <span
+                className={`kk-connect-tab-badge ${
+                  incomingFriendRequests.length > 0 ? 'alert' : 'info'
+                }`}
+              >
+                {totalRequestsCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`kk-connect-tab-btn ${activeSection === 'groups' ? 'active' : ''}`}
+            onClick={() => setActiveSection('groups')}
+          >
+            <Layers size={15} />
+            <span>Groups</span>
+          </button>
+        </nav>
+      </header>
+
+      {/* Inline Feedback Toast Banner */}
       {feedbackBanner && (
         <div
           role="status"
-          style={{
-            padding: '11px 16px',
-            borderRadius: '14px',
-            background:
-              feedbackBanner.type === 'error'
-                ? 'rgba(239, 68, 68, 0.14)'
-                : 'rgba(16, 185, 129, 0.14)',
-            color: feedbackBanner.type === 'error' ? 'var(--danger)' : 'var(--success)',
-            border: `1px solid ${
-              feedbackBanner.type === 'error'
-                ? 'rgba(239, 68, 68, 0.35)'
-                : 'rgba(16, 185, 129, 0.35)'
-            }`,
-            fontSize: '0.83rem',
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px'
-          }}
+          aria-live="polite"
+          className={`kk-connect-feedback ${feedbackBanner.type || 'success'}`}
         >
           <span>{feedbackBanner.text}</span>
           <button
             type="button"
             onClick={() => setFeedbackBanner(null)}
-            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer' }}
+            className="kk-connect-feedback-close"
             aria-label="Dismiss notification"
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
       )}
 
-      {/* 2. Primary Connect Navigation Tabs */}
-      <nav className="kk-connect-nav-wrap" aria-label="KampusKash Connect Navigation">
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'overview' ? 'active' : ''}`}
-          onClick={() => setActiveSection('overview')}
-        >
-          <Sparkles size={15} />
-          <span>Overview</span>
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'discover' ? 'active' : ''}`}
-          onClick={() => setActiveSection('discover')}
-        >
-          <Compass size={15} />
-          <span>Discover Users</span>
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'friends' ? 'active' : ''}`}
-          onClick={() => setActiveSection('friends')}
-        >
-          <Users size={15} />
-          <span>My Friends</span>
-          <span className="kk-connect-tab-badge info">{friendsList.length}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'requests' ? 'active' : ''}`}
-          onClick={() => setActiveSection('requests')}
-        >
-          <UserPlus size={15} />
-          <span>Friend Requests</span>
-          {incomingFriendRequests.length > 0 ? (
-            <span className="kk-connect-tab-badge alert">{incomingFriendRequests.length}</span>
-          ) : (
-            <span className="kk-connect-tab-badge info">{totalRequestsCount}</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className="kk-connect-tab-btn"
-          onClick={navigateToMessages}
-        >
-          <MessageSquare size={15} />
-          <span>Messages</span>
-          {totalUnreadMessages > 0 && (
-            <span className="kk-connect-tab-badge alert">{totalUnreadMessages}</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'groups' ? 'active' : ''}`}
-          onClick={() => setActiveSection('groups')}
-        >
-          <Users size={15} />
-          <span>Groups</span>
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'challenges' ? 'active' : ''}`}
-          onClick={() => setActiveSection('challenges')}
-        >
-          <Target size={15} />
-          <span>Challenges</span>
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'communities' ? 'active' : ''}`}
-          onClick={() => setActiveSection('communities')}
-        >
-          <Globe size={15} />
-          <span>Communities</span>
-        </button>
-
-        <button
-          type="button"
-          className={`kk-connect-tab-btn ${activeSection === 'privacy' ? 'active' : ''}`}
-          onClick={() => setActiveSection('privacy')}
-        >
-          <Lock size={15} />
-          <span>Privacy &amp; Safety</span>
-          {blockedProfiles.length > 0 && (
-            <span className="kk-connect-tab-badge info">{blockedProfiles.length}</span>
-          )}
-        </button>
-      </nav>
-
-      {/* Prominent User Search Bar (Visible on Overview & Discover) */}
-      {(activeSection === 'overview' || activeSection === 'discover') && (
-        <div className="kk-connect-search-shell">
-          <div className="kk-connect-search-row">
-            <div className="kk-connect-search-input-wrap">
-              <Search size={17} className="kk-connect-search-icon" />
-              <input
-                type="search"
-                className="kk-connect-search-input"
-                placeholder="Search students by @username, display name, university, or course..."
-                value={searchQuery}
-                maxLength={60}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSearchQuery(val);
-                  setDiscoverPage(1);
-                }}
-                aria-label="Search KampusKash users by username or display name"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="kk-connect-search-clear"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setDiscoverPage(1);
-                  }}
-                  aria-label="Clear search query"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-
-            {activeSection === 'overview' && (
-              <button
-                type="button"
-                className="kk-btn kk-btn-primary"
-                onClick={() => setActiveSection('discover')}
-              >
-                <Compass size={14} />
-                <span>Explore Directory ({discoveryData.totalCount})</span>
-              </button>
-            )}
-          </div>
-
-          <div className="kk-connect-filter-chips" role="group" aria-label="Filter by university">
-            {CAMPUS_QUICK_FILTERS.map((chip) => {
-              const isActive = universityFilter === chip.value;
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  className={`kk-connect-chip ${isActive ? 'active' : ''}`}
-                  onClick={() => {
-                    setUniversityFilter(isActive ? '' : chip.value);
-                    setDiscoverPage(1);
-                  }}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* =====================================================================
-         SECTION A: CONNECT LANDING PAGE (OVERVIEW)
-         ===================================================================== */}
-      {activeSection === 'overview' && (
-        <>
-          {/* If user is actively typing a search query on Overview, show instant search results right away */}
-          {(searchQuery.trim() !== '' || universityFilter !== '') && (
-            <section className="kk-connect-section">
-              <div className="kk-connect-section-header">
-                <div>
-                  <h2 className="kk-connect-section-title">
-                    <Search size={18} color="var(--accent-primary)" />
-                    <span>Search Results ({discoveryData.totalCount})</span>
-                  </h2>
-                  <p className="kk-connect-section-sub">
-                    Showing matching students across KampusKash Connect
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-ghost"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setUniversityFilter('');
-                  }}
-                >
-                  Clear Filter
-                </button>
-              </div>
-
-              {discoveryData.results.length === 0 ? (
-                <div className="kk-empty-state">
-                  <div className="kk-empty-icon">
-                    <Search size={22} />
-                  </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                    No matching students found
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '360px' }}>
-                    Try searching another @username, student name, or clear the university filter.
-                  </div>
-                </div>
-              ) : (
-                <div className="kk-connect-grid">
-                  {discoveryData.results.map((person) => renderStudentDiscoverCard(person))}
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Friends Online Strip */}
-          <section className="kk-connect-section">
-            <div className="kk-connect-section-header">
-              <div>
-                <h2 className="kk-connect-section-title">
-                  <span
-                    style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: '999px',
-                      background: 'var(--success)',
-                      boxShadow: '0 0 8px rgba(16, 185, 129, 0.7)'
-                    }}
-                  />
-                  <span>Friends Online ({onlineFriends.length})</span>
-                </h2>
-                <p className="kk-connect-section-sub">
-                  Start an instant chat or split a campus meal with friends currently active
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-ghost"
-                  onClick={() => setActiveSection('friends')}
-                >
-                  <span>All Friends ({friendsList.length})</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
-
-            {onlineFriends.length === 0 ? (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  padding: '14px 16px',
-                  borderRadius: '14px',
-                  background: 'var(--bg-secondary)',
-                  border: '1px solid var(--border-color)'
-                }}
-              >
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  {friendsList.length === 0
-                    ? 'You have no friends connected yet. Add campus friends below to see when they are online!'
-                    : 'No friends are online right now. You can still message them anytime.'}
-                </span>
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-primary"
-                  onClick={() =>
-                    friendsList.length === 0 ? setActiveSection('discover') : navigateToMessages()
-                  }
-                >
-                  {friendsList.length === 0 ? (
-                    <>
-                      <UserPlus size={14} />
-                      <span>Discover Friends</span>
-                    </>
-                  ) : (
-                    <>
-                      <MessageSquare size={14} />
-                      <span>Open Messenger</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            ) : (
-              <div className="kk-online-strip">
-                {onlineFriends.map((friend) => (
-                  <div key={friend.id} className="kk-online-friend-pill">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPublicProfileId(friend.id)}
-                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                    >
-                      {renderProfileAvatar(friend, 42, true, true)}
-                    </button>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <button
-                        type="button"
-                        className="kk-student-name-btn"
-                        style={{ fontSize: '0.85rem' }}
-                        onClick={() => setSelectedPublicProfileId(friend.id)}
-                      >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {friend.displayName}
-                        </span>
-                      </button>
-                      <span className="kk-student-handle" style={{ fontSize: '0.72rem' }}>
-                        @{friend.handle}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="kk-btn kk-btn-primary kk-btn-icon"
-                      onClick={() => openChatWithFriend && openChatWithFriend(friend.id)}
-                      title={`Message ${friend.displayName}`}
-                      aria-label={`Message ${friend.displayName}`}
-                    >
-                      <MessageSquare size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Overview Two-Column Row: Incoming Friend Requests Preview & Quick Messenger Access */}
-          <div className="kk-connect-overview-columns">
-            {/* Incoming Friend Request Preview */}
-            <section className="kk-connect-section">
-              <div className="kk-connect-section-header">
-                <div>
-                  <h2 className="kk-connect-section-title">
-                    <Inbox size={18} color="var(--accent-primary)" />
-                    <span>Incoming Friend Requests ({incomingFriendRequests.length})</span>
-                  </h2>
-                  <p className="kk-connect-section-sub">
-                    Students who want to connect with you on KampusKash
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-ghost"
-                  onClick={() => setActiveSection('requests')}
-                >
-                  <span>Manage ({totalRequestsCount})</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-
-              {incomingFriendRequests.length === 0 ? (
-                <div className="kk-empty-state" style={{ padding: '22px 16px' }}>
-                  <div className="kk-empty-icon">
-                    <UserPlus size={20} />
-                  </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
-                    No pending incoming requests
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                    {outgoingFriendRequests.length > 0
-                      ? `You have ${outgoingFriendRequests.length} outgoing request${
-                          outgoingFriendRequests.length === 1 ? '' : 's'
-                        } awaiting response.`
-                      : 'When students send you a friend request, it will appear here instantly.'}
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {incomingFriendRequests.slice(0, 3).map((req) => {
-                    const sender = req.senderProfile || {
-                      id: req.senderId,
-                      displayName: req.senderName || 'Student',
-                      handle: req.senderHandle || 'student',
-                      avatarId: req.senderAvatar || 'cat',
-                      university: req.senderUniversity || 'Malaysia Campus'
-                    };
-                    const mutuals = getMutualFriends ? getMutualFriends(sender.id) : [];
-                    return (
-                      <div
-                        key={req.id}
-                        className="kk-student-card incoming-highlight"
-                        style={{ padding: '12px 14px' }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            flexWrap: 'wrap'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedPublicProfileId(sender.id)}
-                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                            >
-                              {renderProfileAvatar(sender, 44)}
-                            </button>
-                            <div style={{ minWidth: 0 }}>
-                              <button
-                                type="button"
-                                className="kk-student-name-btn"
-                                onClick={() => setSelectedPublicProfileId(sender.id)}
-                              >
-                                {sender.displayName}
-                              </button>
-                              <span className="kk-student-handle">@{sender.handle}</span>
-                              <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                                {mutuals.length > 0
-                                  ? `${mutuals.length} mutual friend${mutuals.length === 1 ? '' : 's'} · `
-                                  : ''}
-                                {formatRelativeTime(req.createdAt)}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <button
-                              type="button"
-                              className="kk-btn kk-btn-accept"
-                              disabled={busyTargetId === req.id}
-                              onClick={() => handleAcceptRequest(req.id, `@${sender.handle}`)}
-                            >
-                              <Check size={14} />
-                              <span>Accept</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="kk-btn kk-btn-ghost"
-                              disabled={busyTargetId === req.id}
-                              onClick={() => handleRejectRequest(req.id, `@${sender.handle}`)}
-                            >
-                              <X size={14} />
-                              <span>Decline</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* Suggested Friends Preview */}
-            <section className="kk-connect-section">
-              <div className="kk-connect-section-header">
-                <div>
-                  <h2 className="kk-connect-section-title">
-                    <Sparkles size={18} color="var(--accent-primary)" />
-                    <span>Suggested for You</span>
-                  </h2>
-                  <p className="kk-connect-section-sub">
-                    Campus peers from {publicProfile?.university || 'your university'} or with mutual friends
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="kk-btn kk-btn-ghost"
-                  onClick={() => setActiveSection('discover')}
-                >
-                  <span>See All</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-
-              {friendSuggestions.length === 0 ? (
-                <div className="kk-empty-state" style={{ padding: '22px 16px' }}>
-                  <div className="kk-empty-icon">
-                    <Compass size={20} />
-                  </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
-                    You’ve explored all current suggestions!
-                  </div>
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-primary"
-                    onClick={() => setActiveSection('discover')}
-                  >
-                    Browse Full Directory
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {friendSuggestions.slice(0, 3).map((sug) => {
-                    const rel = getFriendshipStatus
-                      ? getFriendshipStatus(sug.id)
-                      : { status: 'none', canSendRequest: true };
-                    const isBusy = Boolean(
-                      busyTargetId && (busyTargetId === sug.id || (rel.requestId && busyTargetId === rel.requestId))
-                    );
-
-                    return (
-                      <div
-                        key={sug.id}
-                        className="kk-student-card"
-                        style={{ padding: '12px 14px' }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            flexWrap: 'wrap'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedPublicProfileId(sug.id)}
-                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                            >
-                              {renderProfileAvatar(sug, 44)}
-                            </button>
-                            <div style={{ minWidth: 0 }}>
-                              <button
-                                type="button"
-                                className="kk-student-name-btn"
-                                onClick={() => setSelectedPublicProfileId(sug.id)}
-                              >
-                                {sug.displayName}
-                              </button>
-                              <span className="kk-student-handle">@{sug.handle}</span>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                                {sug.mutualFriendsCount > 0
-                                  ? `${sug.mutualFriendsCount} mutual friend${sug.mutualFriendsCount === 1 ? '' : 's'}`
-                                  : sug.university}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div>
-                            {rel.status === 'outgoing_pending' ? (
-                              <button
-                                type="button"
-                                className="kk-btn kk-btn-sent"
-                                disabled={isBusy}
-                                onClick={() => handleCancelRequest(rel.requestId || sug.id, `@${sug.handle}`)}
-                              >
-                                <Clock size={13} />
-                                <span>Request Sent</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="kk-btn kk-btn-primary"
-                                disabled={isBusy || !rel.canSendRequest}
-                                onClick={() => handleSendRequest(sug)}
-                              >
-                                <UserPlus size={14} />
-                                <span>{isBusy ? 'Sending...' : 'Add Friend'}</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Discover Campus Directory Preview on Overview */}
-          {searchQuery.trim() === '' && universityFilter === '' && (
-            <section className="kk-connect-section">
-              <div className="kk-connect-section-header kk-connect-section-header-inline">
-                <h2 className="kk-connect-section-title">
-                  <Compass size={17} color="var(--accent-primary)" />
-                  <span>Discover Campus Students</span>
-                </h2>
-                <button
-                  type="button"
-                  className="kk-connect-view-all-link"
-                  onClick={() => setActiveSection('discover')}
-                >
-                  <span>View All ({discoveryData.totalCount})</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-
-              <div className="kk-connect-grid">
-                {discoveryData.results.slice(0, 6).map((person) => renderStudentDiscoverCard(person))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-
-      {/* =====================================================================
-         SECTION B: DISCOVER USERS
+         TAB 1: DISCOVER (DEFAULT) — Campus Pills + Optional Online Strip + Flat Grid
          ===================================================================== */}
       {activeSection === 'discover' && (
-        <section className="kk-connect-section">
-          <div className="kk-connect-section-header">
-            <div>
-              <h2 className="kk-connect-section-title">
-                <Compass size={18} color="var(--accent-primary)" />
-                <span>Discover KampusKash Users ({discoveryData.totalCount})</span>
-              </h2>
-              <p className="kk-connect-section-sub">
-                Search by @username or display name. Email addresses and private financial data are never exposed.
-              </p>
+        <div className="kk-connect-discover-flow">
+          {/* Campus Filter Pills */}
+          <div className="kk-connect-filter-bar">
+            <div className="kk-connect-filter-chips" role="group" aria-label="Filter by campus">
+              {CAMPUS_QUICK_FILTERS.map((campus) => (
+                <button
+                  key={campus.label}
+                  type="button"
+                  className={`kk-connect-chip ${universityFilter === campus.value ? 'active' : ''}`}
+                  onClick={() => {
+                    setUniversityFilter(campus.value);
+                    setDiscoverPage(1);
+                  }}
+                >
+                  {campus.label}
+                </button>
+              ))}
             </div>
+
             {(searchQuery || universityFilter) && (
               <button
                 type="button"
-                className="kk-btn kk-btn-ghost"
+                className="kk-connect-reset-link"
                 onClick={() => {
                   setSearchQuery('');
                   setUniversityFilter('');
                   setDiscoverPage(1);
                 }}
               >
-                Reset Search
+                Clear
               </button>
             )}
           </div>
 
+          {/* Compact Instagram-Notes-Style Active Friends Strip (ONLY when >0 friends online) */}
+          {onlineFriends.length > 0 && (
+            <div className="kk-active-notes-strip" aria-label="Active friends">
+              {onlineFriends.map((friend) => (
+                <button
+                  key={friend.id}
+                  type="button"
+                  className="kk-active-note-item"
+                  onClick={() =>
+                    openChatWithFriend
+                      ? openChatWithFriend(friend.id)
+                      : setSelectedPublicProfileId(friend.id)
+                  }
+                  title={`Message ${friend.displayName} (Online now)`}
+                >
+                  {renderProfileAvatar(friend, 48, true, true)}
+                  <span className="kk-active-note-name">
+                    {getShortFirstName(friend.displayName)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Campus Students Grid — Directly Above the Fold */}
           {discoveryData.results.length === 0 ? (
             <div className="kk-empty-state">
               <div className="kk-empty-icon">
-                <Search size={22} />
+                <Search size={20} />
               </div>
-              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+              <div className="kk-empty-title">
                 No students match &ldquo;{searchQuery || universityFilter}&rdquo;
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '380px' }}>
-                Check the spelling of their @username or display name, or clear the campus filter to browse all students.
+              <div className="kk-empty-sub">
+                Try another @username, name, or reset the campus filter.
               </div>
               <button
                 type="button"
@@ -1355,14 +741,14 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
               </div>
 
               {discoveryData.hasMore && (
-                <div style={{ display: 'flex', justifyContent: 'center', marginTop: '18px' }}>
+                <div className="kk-connect-load-more">
                   <button
                     type="button"
                     className="kk-btn kk-btn-ghost"
                     onClick={() => setDiscoverPage((p) => p + 1)}
                   >
                     <span>
-                      Load More Students ({discoveryData.results.length} of {discoveryData.totalCount})
+                      Load More ({discoveryData.results.length} of {discoveryData.totalCount})
                     </span>
                     <ChevronRight size={14} />
                   </button>
@@ -1370,84 +756,51 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
               )}
             </>
           )}
-        </section>
+        </div>
       )}
 
       {/* =====================================================================
-         SECTION C: MY FRIENDS
+         TAB 2: FRIENDS (Online Friends Pinned First with Green Dot)
          ===================================================================== */}
       {activeSection === 'friends' && (
-        <section className="kk-connect-section">
-          <div className="kk-connect-section-header">
-            <div>
-              <h2 className="kk-connect-section-title">
-                <Users size={18} color="var(--accent-primary)" />
-                <span>My Friends ({friendsList.length})</span>
-              </h2>
-              <p className="kk-connect-section-sub">
-                Your connected campus network — message in real time, view profiles, or split group expenses
-              </p>
-            </div>
+        <div className="kk-connect-discover-flow">
+          <div className="kk-connect-subbar">
+            <span className="kk-connect-subbar-meta">
+              {friendsList.length} connected
+              {onlineFriends.length > 0 ? ` · ${onlineFriends.length} online` : ''}
+            </span>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', minWidth: '210px' }}>
-                <Search
-                  size={14}
-                  style={{
-                    position: 'absolute',
-                    left: '11px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-muted)'
-                  }}
-                />
-                <input
-                  type="search"
-                  className="kk-connect-search-input"
-                  style={{ padding: '8px 12px 8px 32px', fontSize: '0.8rem' }}
-                  placeholder="Search my friends..."
-                  value={friendsSearch}
-                  onChange={(e) => {
-                    setFriendsSearch(e.target.value);
-                    setFriendsPage(1);
-                  }}
-                  aria-label="Search friends list"
-                />
-              </div>
-
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <ArrowUpDown size={14} color="var(--text-secondary)" />
-                <select
-                  className="kk-connect-search-input"
-                  style={{ width: 'auto', padding: '8px 12px', fontSize: '0.78rem', fontWeight: 700 }}
-                  value={friendsSortBy}
-                  onChange={(e) => setFriendsSortBy(e.target.value)}
-                  aria-label="Sort friends by"
-                >
-                  <option value="online">Sort: Online First</option>
-                  <option value="name">Sort: Name (A–Z)</option>
-                  <option value="university">Sort: Same University</option>
-                  <option value="mutuals">Sort: Most Mutual Friends</option>
-                  <option value="recent">Sort: Recently Connected</option>
-                </select>
-              </div>
+            <div className="kk-connect-sort-wrap">
+              <ArrowUpDown size={13} className="kk-muted-icon" />
+              <select
+                className="kk-connect-sort-select"
+                value={friendsSortBy}
+                onChange={(e) => setFriendsSortBy(e.target.value)}
+                aria-label="Sort friends by"
+              >
+                <option value="online">Online First</option>
+                <option value="name">Name (A–Z)</option>
+                <option value="university">Same Campus</option>
+                <option value="mutuals">Most Mutuals</option>
+                <option value="recent">Recently Added</option>
+              </select>
             </div>
           </div>
 
           {filteredAndSortedFriends.length === 0 ? (
             <div className="kk-empty-state">
               <div className="kk-empty-icon">
-                <Users size={22} />
+                <Users size={20} />
               </div>
-              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+              <div className="kk-empty-title">
                 {friendsList.length === 0
-                  ? 'Your friends list is empty'
+                  ? 'No friends connected yet'
                   : `No friends match "${friendsSearch}"`}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '380px' }}>
+              <div className="kk-empty-sub">
                 {friendsList.length === 0
-                  ? 'Discover classmates and campus peers to start chatting and splitting bills on KampusKash Connect.'
-                  : 'Try clearing your search filter to see all connected friends.'}
+                  ? 'Explore the Discover tab to add classmates and split bills together.'
+                  : 'Clear your search to view all connected friends.'}
               </div>
               <button
                 type="button"
@@ -1463,7 +816,7 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                     <span>Discover Students</span>
                   </>
                 ) : (
-                  <span>Reset Filter</span>
+                  <span>Clear Search</span>
                 )}
               </button>
             </div>
@@ -1473,16 +826,16 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                 {visibleFriends.map((friend) => {
                   const isMenuOpen = openMoreMenuFriendId === friend.id;
                   return (
-                    <article key={friend.id} className="kk-student-card">
-                      <div>
+                    <article key={friend.id} className="kk-student-card kk-student-card-flat">
+                      <div className="kk-student-card-body">
                         <div className="kk-student-card-top">
                           <button
                             type="button"
                             onClick={() => setSelectedPublicProfileId(friend.id)}
-                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                            className="kk-avatar-trigger"
                             aria-label={`View ${friend.displayName}'s profile`}
                           >
-                            {renderProfileAvatar(friend, 52, true, friend.isOnline)}
+                            {renderProfileAvatar(friend, 46, true, friend.isOnline)}
                           </button>
 
                           <div className="kk-student-card-info">
@@ -1491,129 +844,126 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                               className="kk-student-name-btn"
                               onClick={() => setSelectedPublicProfileId(friend.id)}
                             >
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {friend.displayName}
-                              </span>
+                              <span className="kk-truncate">{friend.displayName}</span>
                             </button>
                             <span className="kk-student-handle">@{friend.handle}</span>
-
-                            <div className="kk-student-uni">
-                              <MapPin size={12} style={{ flexShrink: 0, color: 'var(--accent-primary)' }} />
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {friend.university || 'Malaysia Campus'}
-                              </span>
-                            </div>
-
-                            {friend.course && (
-                              <div className="kk-student-uni" style={{ marginTop: '2px' }}>
-                                <GraduationCap size={12} style={{ flexShrink: 0 }} />
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {friend.course}
-                                </span>
-                              </div>
-                            )}
                           </div>
                         </div>
 
+                        <div className="kk-campus-badge" title={friend.university || 'Malaysia Campus'}>
+                          <MapPin size={11} className="kk-campus-badge-icon" />
+                          <span className="kk-truncate">
+                            {friend.university || 'Malaysia Campus'}
+                          </span>
+                        </div>
+
+                        {friend.course && (
+                          <div className="kk-student-uni" style={{ marginTop: '4px' }}>
+                            <GraduationCap size={12} style={{ flexShrink: 0 }} />
+                            <span className="kk-truncate">{friend.course}</span>
+                          </div>
+                        )}
+
                         <div className="kk-student-tags">
                           <span className={`kk-student-tag ${friend.isOnline ? 'online' : ''}`}>
-                            {friend.isOnline ? '● Online now' : 'Offline'}
+                            {friend.isOnline ? '● Online' : 'Offline'}
                           </span>
                           {friend.mutualFriendsCount > 0 && (
                             <span className="kk-student-tag mutual">
-                              <Users size={11} />
-                              {friend.mutualFriendsCount} mutual friend{friend.mutualFriendsCount === 1 ? '' : 's'}
+                              {friend.mutualFriendsCount} mutual
                             </span>
-                          )}
-                          {friend.sameCampus && (
-                            <span className="kk-student-tag same-campus">Same Campus</span>
                           )}
                         </div>
                       </div>
 
-                      <div className="kk-student-card-footer">
+                      <div className="kk-student-card-footer kk-student-card-footer-flat">
                         <div className="kk-student-actions">
                           <button
                             type="button"
                             className="kk-btn kk-btn-primary"
+                            style={{ flex: 1 }}
                             onClick={() => openChatWithFriend && openChatWithFriend(friend.id)}
                           >
                             <MessageSquare size={14} />
                             <span>Message</span>
                           </button>
-                          <button
-                            type="button"
-                            className="kk-btn kk-btn-ghost"
-                            onClick={() => setSelectedPublicProfileId(friend.id)}
-                          >
-                            <span>View Profile</span>
-                          </button>
-                        </div>
 
-                        {/* More Options Menu (⋯) */}
-                        <div
-                          className="kk-more-menu-wrap"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            className="kk-btn kk-btn-ghost kk-btn-icon"
-                            onClick={() =>
-                              setOpenMoreMenuFriendId(isMenuOpen ? null : friend.id)
-                            }
-                            aria-label={`More options for ${friend.displayName}`}
-                            aria-expanded={isMenuOpen}
-                            title="More options"
+                          <div
+                            className="kk-more-menu-wrap"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <MoreHorizontal size={16} />
-                          </button>
+                            <button
+                              type="button"
+                              className="kk-btn kk-btn-ghost kk-btn-icon"
+                              onClick={() =>
+                                setOpenMoreMenuFriendId(isMenuOpen ? null : friend.id)
+                              }
+                              aria-label={`More options for ${friend.displayName}`}
+                              aria-expanded={isMenuOpen}
+                              title="More options"
+                            >
+                              <MoreHorizontal size={16} />
+                            </button>
 
-                          {isMenuOpen && (
-                            <div className="kk-more-dropdown" role="menu">
-                              <button
-                                type="button"
-                                className="kk-more-item"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMoreMenuFriendId(null);
-                                  startSendMoneyToUser(friend, { mode: 'send' });
-                                }}
-                              >
-                                <Send size={14} color="var(--accent-primary)" />
-                                <span>Send Demo RM</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="kk-more-item"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMoreMenuFriendId(null);
-                                  startSendMoneyToUser(friend, { mode: 'split' });
-                                }}
-                              >
-                                <Split size={14} color="var(--accent-secondary)" />
-                                <span>Split a Bill</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="kk-more-item danger"
-                                role="menuitem"
-                                onClick={() => promptRemoveFriend(friend)}
-                              >
-                                <UserMinus size={14} />
-                                <span>Remove Friend</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="kk-more-item danger"
-                                role="menuitem"
-                                onClick={() => promptBlockUser(friend)}
-                              >
-                                <Ban size={14} />
-                                <span>Block @{friend.handle}</span>
-                              </button>
-                            </div>
-                          )}
+                            {isMenuOpen && (
+                              <div className="kk-more-dropdown" role="menu">
+                                <button
+                                  type="button"
+                                  className="kk-more-item"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMoreMenuFriendId(null);
+                                    setSelectedPublicProfileId(friend.id);
+                                  }}
+                                >
+                                  <Users size={14} />
+                                  <span>View Profile</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="kk-more-item"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMoreMenuFriendId(null);
+                                    startSendMoneyToUser(friend, { mode: 'send' });
+                                  }}
+                                >
+                                  <Send size={14} color="var(--accent-primary)" />
+                                  <span>Send Demo RM</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="kk-more-item"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMoreMenuFriendId(null);
+                                    startSendMoneyToUser(friend, { mode: 'split' });
+                                  }}
+                                >
+                                  <Split size={14} color="var(--accent-secondary)" />
+                                  <span>Split a Bill</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="kk-more-item danger"
+                                  role="menuitem"
+                                  onClick={() => promptRemoveFriend(friend)}
+                                >
+                                  <UserMinus size={14} />
+                                  <span>Remove Friend</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="kk-more-item danger"
+                                  role="menuitem"
+                                  onClick={() => promptBlockUser(friend)}
+                                >
+                                  <Ban size={14} />
+                                  <span>Block @{friend.handle}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -1622,14 +972,15 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
               </div>
 
               {visibleFriends.length < filteredAndSortedFriends.length && (
-                <div style={{ display: 'flex', justifyContent: 'center', marginTop: '18px' }}>
+                <div className="kk-connect-load-more">
                   <button
                     type="button"
                     className="kk-btn kk-btn-ghost"
                     onClick={() => setFriendsPage((p) => p + 1)}
                   >
                     <span>
-                      Load More Friends ({visibleFriends.length} of {filteredAndSortedFriends.length})
+                      Load More Friends ({visibleFriends.length} of{' '}
+                      {filteredAndSortedFriends.length})
                     </span>
                     <ChevronRight size={14} />
                   </button>
@@ -1637,30 +988,22 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
               )}
             </>
           )}
-        </section>
+        </div>
       )}
 
       {/* =====================================================================
-         SECTION D: FRIEND REQUESTS (INCOMING & OUTGOING)
+         TAB 3: REQUESTS — Unified Incoming & Outgoing List
          ===================================================================== */}
       {activeSection === 'requests' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '10px'
-            }}
-          >
+        <div className="kk-connect-discover-flow">
+          <div className="kk-connect-subbar">
             <div className="kk-connect-filter-chips">
               <button
                 type="button"
                 className={`kk-connect-chip ${requestsFilter === 'all' ? 'active' : ''}`}
                 onClick={() => setRequestsFilter('all')}
               >
-                All Requests ({totalRequestsCount})
+                All ({totalRequestsCount})
               </button>
               <button
                 type="button"
@@ -1674,471 +1017,152 @@ export default function ConnectView({ onOpenProfileModal, onNavigateTab }) {
                 className={`kk-connect-chip ${requestsFilter === 'outgoing' ? 'active' : ''}`}
                 onClick={() => setRequestsFilter('outgoing')}
               >
-                Outgoing Sent ({outgoingFriendRequests.length})
+                Sent ({outgoingFriendRequests.length})
               </button>
             </div>
-
-            <button
-              type="button"
-              className="kk-btn kk-btn-ghost"
-              onClick={() => setActiveSection('discover')}
-            >
-              <UserPlus size={14} />
-              <span>Find More Students</span>
-            </button>
           </div>
 
-          {/* Incoming Friend Requests */}
-          {(requestsFilter === 'all' || requestsFilter === 'incoming') && (
-            <section className="kk-connect-section">
-              <div className="kk-connect-section-header">
-                <div>
-                  <h2 className="kk-connect-section-title">
-                    <Inbox size={18} color="var(--accent-primary)" />
-                    <span>Incoming Requests ({incomingFriendRequests.length})</span>
-                  </h2>
-                  <p className="kk-connect-section-sub">
-                    Accepting a request creates a mutual friendship and unlocks real-time messaging
-                  </p>
-                </div>
+          {unifiedRequests.length === 0 ? (
+            <div className="kk-empty-state">
+              <div className="kk-empty-icon">
+                <Inbox size={20} />
               </div>
+              <div className="kk-empty-title">
+                {requestsFilter === 'incoming'
+                  ? 'No incoming requests'
+                  : requestsFilter === 'outgoing'
+                    ? 'No sent requests'
+                    : 'No pending requests'}
+              </div>
+              <div className="kk-empty-sub">
+                You&apos;re all caught up. Find classmates in Discover to send a friend request.
+              </div>
+              <button
+                type="button"
+                className="kk-btn kk-btn-primary"
+                onClick={() => setActiveSection('discover')}
+              >
+                <UserPlus size={14} />
+                <span>Discover Students</span>
+              </button>
+            </div>
+          ) : (
+            <div className="kk-requests-list">
+              {unifiedRequests.map((req) => {
+                const person = req.profile;
+                const isIncoming = req.direction === 'incoming';
+                const mutuals =
+                  isIncoming && getMutualFriends ? getMutualFriends(person.id) : [];
+                const isBusy = Boolean(
+                  busyTargetId && (busyTargetId === req.id || busyTargetId === person.id)
+                );
 
-              {incomingFriendRequests.length === 0 ? (
-                <div className="kk-empty-state">
-                  <div className="kk-empty-icon">
-                    <Inbox size={22} />
-                  </div>
-                  <div style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
-                    No incoming friend requests
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '360px' }}>
-                    You’re all caught up! Share your @{publicProfile?.handle || 'username'} with campus friends or discover peers in the directory.
-                  </div>
-                </div>
-              ) : (
-                <div className="kk-connect-grid">
-                  {incomingFriendRequests.map((req) => {
-                    const sender = req.senderProfile || {
-                      id: req.senderId,
-                      displayName: req.senderName || 'Student',
-                      handle: req.senderHandle || 'student',
-                      avatarId: req.senderAvatar || 'cat',
-                      university: req.senderUniversity || 'Malaysia Campus'
-                    };
-                    const mutuals = getMutualFriends ? getMutualFriends(sender.id) : [];
-                    const isBusy = Boolean(
-                      busyTargetId && (busyTargetId === req.id || busyTargetId === sender.id)
-                    );
+                return (
+                  <article
+                    key={`${req.direction}-${req.id}`}
+                    className={`kk-request-row ${isIncoming ? 'incoming-highlight' : ''}`}
+                  >
+                    <div className="kk-request-row-main">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPublicProfileId(person.id)}
+                        className="kk-avatar-trigger"
+                        aria-label={`View ${person.displayName}'s profile`}
+                      >
+                        {renderProfileAvatar(person, 44)}
+                      </button>
 
-                    return (
-                      <article key={req.id} className="kk-student-card incoming-highlight">
-                        <div>
-                          <div className="kk-student-card-top">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedPublicProfileId(sender.id)}
-                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                            >
-                              {renderProfileAvatar(sender, 50)}
-                            </button>
-                            <div className="kk-student-card-info">
-                              <button
-                                type="button"
-                                className="kk-student-name-btn"
-                                onClick={() => setSelectedPublicProfileId(sender.id)}
-                              >
-                                {sender.displayName}
-                              </button>
-                              <span className="kk-student-handle">@{sender.handle}</span>
-                              {sender.university && (
-                                <div className="kk-student-uni">
-                                  <MapPin size={12} color="var(--accent-primary)" />
-                                  <span>{sender.university}</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                      <div className="kk-student-card-info">
+                        <div className="kk-request-row-title">
+                          <button
+                            type="button"
+                            className="kk-student-name-btn"
+                            onClick={() => setSelectedPublicProfileId(person.id)}
+                          >
+                            <span className="kk-truncate">{person.displayName}</span>
+                          </button>
+                          <span className={`kk-request-dir-pill ${req.direction}`}>
+                            {isIncoming ? 'Incoming' : 'Sent'}
+                          </span>
+                        </div>
 
-                          {req.note && (
-                            <p className="kk-student-bio" style={{ fontStyle: 'italic' }}>
-                              &ldquo;{req.note}&rdquo;
-                            </p>
+                        <div className="kk-request-row-meta">
+                          <span className="kk-student-handle" style={{ display: 'inline' }}>
+                            @{person.handle}
+                          </span>
+                          {person.university && (
+                            <span className="kk-truncate">· {person.university}</span>
                           )}
-
-                          <div className="kk-student-tags">
-                            <span className="kk-student-tag">
-                              <Clock size={11} />
-                              {formatRelativeTime(req.createdAt)}
+                          <span>· {formatRelativeTime(req.createdAt)}</span>
+                          {mutuals.length > 0 && (
+                            <span>
+                              · {mutuals.length} mutual{mutuals.length === 1 ? '' : 's'}
                             </span>
-                            {mutuals.length > 0 && (
-                              <span className="kk-student-tag mutual">
-                                <Users size={11} />
-                                {mutuals.length} mutual friend{mutuals.length === 1 ? '' : 's'}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
 
-                        <div className="kk-student-card-footer">
-                          <div className="kk-student-actions">
-                            <button
-                              type="button"
-                              className="kk-btn kk-btn-accept"
-                              disabled={isBusy}
-                              onClick={() => handleAcceptRequest(req.id, `@${sender.handle}`)}
-                            >
-                              <Check size={14} />
-                              <span>Accept</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="kk-btn kk-btn-ghost"
-                              disabled={isBusy}
-                              onClick={() => handleRejectRequest(req.id, `@${sender.handle}`)}
-                            >
-                              <X size={14} />
-                              <span>Decline</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="kk-btn kk-btn-ghost"
-                              onClick={() => setSelectedPublicProfileId(sender.id)}
-                            >
-                              <span>Profile</span>
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
+                        {req.note && (
+                          <p className="kk-student-bio" style={{ fontStyle: 'italic' }}>
+                            &ldquo;{req.note}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
-          {/* Outgoing Friend Requests */}
-          {(requestsFilter === 'all' || requestsFilter === 'outgoing') && (
-            <section className="kk-connect-section">
-              <div className="kk-connect-section-header">
-                <div>
-                  <h2 className="kk-connect-section-title">
-                    <SendHorizontal size={18} color="var(--accent-primary)" />
-                    <span>Outgoing Requests ({outgoingFriendRequests.length})</span>
-                  </h2>
-                  <p className="kk-connect-section-sub">
-                    Friend requests you’ve sent that are awaiting approval
-                  </p>
-                </div>
-              </div>
-
-              {outgoingFriendRequests.length === 0 ? (
-                <div className="kk-empty-state">
-                  <div className="kk-empty-icon">
-                    <Clock size={22} />
-                  </div>
-                  <div style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
-                    No pending outgoing requests
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '360px' }}>
-                    Requests you send to other KampusKash students will show up here until accepted.
-                  </div>
-                </div>
-              ) : (
-                <div className="kk-connect-grid">
-                  {outgoingFriendRequests.map((req) => {
-                    const receiver = req.receiverProfile || {
-                      id: req.receiverId,
-                      displayName: req.receiverName || 'Student',
-                      handle: req.receiverHandle || 'student',
-                      avatarId: req.receiverAvatar || 'cat',
-                      university: req.receiverUniversity || 'Malaysia Campus'
-                    };
-                    const isBusy = Boolean(
-                      busyTargetId && (busyTargetId === req.id || busyTargetId === receiver.id)
-                    );
-
-                    return (
-                      <article key={req.id} className="kk-student-card">
-                        <div>
-                          <div className="kk-student-card-top">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedPublicProfileId(receiver.id)}
-                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                            >
-                              {renderProfileAvatar(receiver, 50)}
-                            </button>
-                            <div className="kk-student-card-info">
-                              <button
-                                type="button"
-                                className="kk-student-name-btn"
-                                onClick={() => setSelectedPublicProfileId(receiver.id)}
-                              >
-                                {receiver.displayName}
-                              </button>
-                              <span className="kk-student-handle">@{receiver.handle}</span>
-                              {receiver.university && (
-                                <div className="kk-student-uni">
-                                  <MapPin size={12} color="var(--accent-primary)" />
-                                  <span>{receiver.university}</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="kk-student-tags">
-                            <span className="kk-student-tag">
-                              <Clock size={11} />
-                              Sent {formatRelativeTime(req.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="kk-student-card-footer">
-                          <div className="kk-student-actions">
-                            <span className="kk-btn kk-btn-sent">
-                              <Clock size={13} />
-                              <span>Request Sent</span>
-                            </span>
-                            <button
-                              type="button"
-                              className="kk-btn kk-btn-danger-ghost"
-                              disabled={isBusy}
-                              onClick={() => handleCancelRequest(req.id, `@${receiver.handle}`)}
-                            >
-                              <X size={13} />
-                              <span>Cancel Request</span>
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+                    <div className="kk-request-row-actions">
+                      {isIncoming ? (
+                        <>
+                          <button
+                            type="button"
+                            className="kk-btn kk-btn-accept"
+                            disabled={isBusy}
+                            onClick={() => handleAcceptRequest(req.id, `@${person.handle}`)}
+                          >
+                            <Check size={14} />
+                            <span>Accept</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="kk-btn kk-btn-ghost"
+                            disabled={isBusy}
+                            onClick={() => handleRejectRequest(req.id, `@${person.handle}`)}
+                          >
+                            <X size={14} />
+                            <span>Decline</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="kk-btn kk-btn-sent"
+                          disabled={isBusy}
+                          onClick={() => handleCancelRequest(req.id, `@${person.handle}`)}
+                          title="Cancel outgoing request"
+                        >
+                          <X size={13} />
+                          <span>{isBusy ? 'Cancelling...' : 'Cancel Request'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
 
       {/* =====================================================================
-         PHASE 4: GROUPS, SAVINGS CHALLENGES & STUDENT COMMUNITIES
+         TAB 4: GROUPS (Split-Bill & Campus Groups)
          ===================================================================== */}
-      {(activeSection === 'groups' ||
-        activeSection === 'challenges' ||
-        activeSection === 'communities') && (
+      {activeSection === 'groups' && (
         <Phase4GroupsChallengesCommunitiesPanel
-          activeTab={activeSection}
+          activeTab="groups"
           onOpenConversationInMessenger={(conversationId) => {
             if (setActiveConversationId) setActiveConversationId(conversationId);
             navigateToMessages();
           }}
         />
-      )}
-
-      {/* =====================================================================
-         PRIVACY & SAFETY SETTINGS PANEL
-         ===================================================================== */}
-      {activeSection === 'privacy' && (
-        <section className="kk-connect-section">
-          <div className="kk-connect-section-header">
-            <div>
-              <h2 className="kk-connect-section-title">
-                <Lock size={18} color="var(--accent-primary)" />
-                <span>Privacy &amp; Safety Controls</span>
-              </h2>
-              <p className="kk-connect-section-sub">
-                Control who can view your full profile, send you friend requests, see your online status, or find you in search
-              </p>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '14px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px'
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                  Social Profile Visibility
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Choose whether all authenticated students or only your confirmed friends can view your full bio, course, and friends list.
-                </div>
-              </div>
-              <select
-                className="kk-connect-search-input"
-                style={{ width: 'auto', minWidth: '185px', padding: '8px 12px' }}
-                value={publicProfile?.privacySettings?.profileVisibility || 'public'}
-                onChange={(e) => handlePrivacyToggle('profileVisibility', e.target.value)}
-                aria-label="Profile visibility setting"
-              >
-                <option value="public">Public (All Students)</option>
-                <option value="friends">Friends Only</option>
-              </select>
-            </div>
-
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '14px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px'
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                  Allow Incoming Friend Requests
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  When disabled, other users cannot send you new friend requests.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={publicProfile?.privacySettings?.allowFriendRequests !== false}
-                onChange={(e) => handlePrivacyToggle('allowFriendRequests', e.target.checked)}
-                aria-label="Allow incoming friend requests"
-              />
-            </div>
-
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '14px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px'
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                  Allow Profile Discovery in Search
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  When disabled, your profile is hidden from general user discovery and friend suggestions for non-friends.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={publicProfile?.privacySettings?.allowDiscovery !== false}
-                onChange={(e) => handlePrivacyToggle('allowDiscovery', e.target.checked)}
-                aria-label="Allow profile discovery in search"
-              />
-            </div>
-
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '14px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px'
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                  Show Online Status Indicator
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Let your friends see when you are active on KampusKash Connect and Messenger.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={publicProfile?.privacySettings?.showOnlineStatus !== false}
-                onChange={(e) => handlePrivacyToggle('showOnlineStatus', e.target.checked)}
-                aria-label="Show online status indicator"
-              />
-            </div>
-          </div>
-
-          {/* Blocked Users Management */}
-          <div style={{ paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
-            <h3
-              style={{
-                fontSize: '0.94rem',
-                fontWeight: 800,
-                color: 'var(--text-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '7px',
-                margin: '0 0 6px'
-              }}
-            >
-              <Ban size={16} color="var(--danger)" />
-              <span>Blocked Users ({blockedProfiles.length})</span>
-            </h3>
-            <p style={{ fontSize: '0.77rem', color: 'var(--text-secondary)', margin: '0 0 12px' }}>
-              Blocked users cannot send you friend requests, message you, or view your profile details.
-            </p>
-
-            {blockedProfiles.length === 0 ? (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                You haven&apos;t blocked any users.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {blockedProfiles.map((bp) => (
-                  <div
-                    key={bp.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 14px',
-                      borderRadius: '12px',
-                      background: 'var(--bg-secondary)',
-                      border: '1px solid var(--border-color)'
-                    }}
-                  >
-                    <div>
-                      <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>
-                        {bp.displayName}
-                      </strong>
-                      <span
-                        style={{
-                          fontSize: '0.78rem',
-                          color: 'var(--accent-primary)',
-                          marginLeft: '8px',
-                          fontWeight: 700
-                        }}
-                      >
-                        @{bp.handle}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="kk-btn kk-btn-ghost"
-                      onClick={() => handleUnblockUser(bp.id, bp.handle)}
-                    >
-                      Unblock
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
       )}
 
       {/* Destructive Action Confirmation Modal (Remove Friend / Block User) */}
