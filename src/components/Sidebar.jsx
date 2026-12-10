@@ -7,6 +7,7 @@ import {
   PiggyBank,
   Settings,
   PlusCircle,
+  Plus,
   LogOut,
   X,
   Landmark,
@@ -17,9 +18,12 @@ import {
   UtensilsCrossed,
   QrCode,
   Download,
-  MessageSquare
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import KashLogo from './KashLogo';
+import KashLogoIcon from './KashLogoIcon';
 import KashAIIcon from './AIChat/KashAIIcon';
 import UserAvatar from './UserAvatar';
 import { triggerInstallPrompt } from './PWAInstallPrompt';
@@ -50,7 +54,9 @@ export default function Sidebar({
   onOpenProfileModal,
   isMobileOpen,
   setIsMobileOpen,
-  hideMobileBottomNav = false
+  hideMobileBottomNav = false,
+  isCollapsed = false,
+  onToggleCollapse
 }) {
   const { user, logout } = useAuth();
   const { incomingFriendRequests = [], totalUnreadMessages = 0 } = useSocialWallet() || {};
@@ -158,11 +164,11 @@ export default function Sidebar({
         />
       )}
 
-      <aside className={`sidebar ${isMobileOpen ? 'mobile-open' : ''}`}>
+      <aside className={`sidebar ${isMobileOpen ? 'mobile-open' : ''} ${!isMobileViewport && isCollapsed ? 'sidebar--collapsed' : ''}`}>
         <div className="sidebar-content-top">
           {/* Brand Logo & Header */}
           <div className="sidebar-brand-wrapper">
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: !isMobileViewport && isCollapsed ? 'center' : 'space-between', width: '100%' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -171,9 +177,13 @@ export default function Sidebar({
                 }}
                 className="sidebar-logo-btn"
                 aria-label="KampusKash - Go to Dashboard"
-                title="Go to Dashboard"
+                title="KampusKash — Dashboard"
               >
-                <KashLogo size={34} showWordmark={true} />
+                {!isMobileViewport && isCollapsed ? (
+                  <KashLogoIcon size={30} glow={true} />
+                ) : (
+                  <KashLogo size={32} showWordmark={true} />
+                )}
               </button>
 
               <button
@@ -186,12 +196,14 @@ export default function Sidebar({
               </button>
             </div>
 
-            <span className="sidebar-tagline">
-              Smart Student Finance
-            </span>
+            {(!isCollapsed || isMobileViewport) && (
+              <span className="sidebar-tagline">
+                Smart Student Finance
+              </span>
+            )}
           </div>
 
-          {/* Quick Add Button with Min 44px Height */}
+          {/* Quick Add Button (shrinks to sleek centered violet + icon when collapsed on desktop) */}
           <button
             data-tour="add-transaction"
             onClick={() => {
@@ -199,16 +211,25 @@ export default function Sidebar({
               if (isMobileOpen) setIsMobileOpen(false);
             }}
             className="btn sidebar-add-btn"
+            title="Add Transaction"
+            aria-label="Add Transaction"
           >
-            <PlusCircle size={18} />
-            <span>+ Add Transaction</span>
+            {!isMobileViewport && isCollapsed ? (
+              <Plus size={20} strokeWidth={2.4} />
+            ) : (
+              <>
+                <PlusCircle size={18} />
+                <span className="sidebar-label">+ Add Transaction</span>
+              </>
+            )}
           </button>
 
           {/* Navigation Links with Accessible Touch Targets (min 44px) */}
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '1.25rem' }}>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', marginBottom: '1rem' }}>
             {displayedNavItems.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              const desktopCollapsed = !isMobileViewport && isCollapsed;
               return (
                 <button
                   key={item.id}
@@ -227,15 +248,27 @@ export default function Sidebar({
                   }}
                   className={`sidebar-nav-item ${isActive ? 'active' : ''} ${item.isHighlight && !isActive ? 'highlight-nav' : ''}`}
                   aria-label={item.label}
+                  title={desktopCollapsed ? item.label : undefined}
                 >
-                  {item.id === 'ai-chat' ? (
-                    <KashAIIcon size={22} glow={isActive} decorative={true} />
-                  ) : (
-                    <Icon size={20} color={isActive ? 'var(--sidebar-active-text)' : 'var(--sidebar-text-muted)'} />
-                  )}
-                  <span>{item.label}</span>
-                  {item.badge && (
+                  <span className="sidebar-nav-icon-slot">
+                    {item.id === 'ai-chat' ? (
+                      <KashAIIcon size={22} glow={isActive} decorative={true} />
+                    ) : (
+                      <Icon size={20} color={isActive ? 'var(--sidebar-active-text)' : 'var(--sidebar-text-muted)'} />
+                    )}
+                    {desktopCollapsed && item.badge && (
+                      <span
+                        className={`sidebar-collapsed-dot ${/^\d+$/.test(String(item.badge)) ? 'sidebar-collapsed-count' : ''}`}
+                        aria-hidden="true"
+                      >
+                        {/^\d+$/.test(String(item.badge)) ? (Number(item.badge) > 9 ? '9+' : item.badge) : ''}
+                      </span>
+                    )}
+                  </span>
+                  {!desktopCollapsed && <span className="sidebar-label">{item.label}</span>}
+                  {!desktopCollapsed && item.badge && (
                     <span
+                      className="sidebar-nav-badge"
                       style={{
                         marginLeft: 'auto',
                         fontSize: '0.62rem',
@@ -244,10 +277,16 @@ export default function Sidebar({
                         borderRadius: '6px',
                         background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-badge) 100%)',
                         color: 'var(--text-on-primary)',
-                        letterSpacing: '0.05em'
+                        letterSpacing: '0.05em',
+                        flexShrink: 0
                       }}
                     >
                       {item.badge}
+                    </span>
+                  )}
+                  {desktopCollapsed && (
+                    <span className="sidebar-tooltip" role="tooltip">
+                      {item.label}
                     </span>
                   )}
                 </button>
@@ -256,10 +295,10 @@ export default function Sidebar({
           </nav>
         </div>
 
-        {/* Footer User Profile & Logout */}
+        {/* Footer User Profile, Collapse Toggle & Logout */}
         <div className="sidebar-content-footer" style={{
-          paddingTop: '1.25rem',
-          borderTop: '1px solid rgba(var(--sidebar-overlay-rgb), 0.12)',
+          paddingTop: '0.9rem',
+          borderTop: '1px solid rgba(var(--sidebar-overlay-rgb), 0.1)',
           marginTop: 'auto',
           flexShrink: 0
         }}>
@@ -279,38 +318,41 @@ export default function Sidebar({
                 if (isMobileOpen) setIsMobileOpen(false);
               }
             }}
-            title="Edit Profile & Avatar"
+            title={!isMobileViewport && isCollapsed ? `${displayName} — Edit Profile` : 'Edit Profile & Avatar'}
             aria-label="Edit Profile & Avatar"
+            className="sidebar-profile-card"
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.75rem',
-              background: 'rgba(var(--sidebar-overlay-rgb), 0.08)',
+              justifyContent: !isMobileViewport && isCollapsed ? 'center' : 'space-between',
+              padding: !isMobileViewport && isCollapsed ? '0.4rem' : '0.65rem',
+              background: !isMobileViewport && isCollapsed ? 'transparent' : 'rgba(var(--sidebar-overlay-rgb), 0.08)',
               borderRadius: 'var(--radius-md)',
               cursor: onOpenProfileModal ? 'pointer' : 'default',
-              transition: 'background var(--transition-fast)'
+              transition: 'background-color 150ms ease'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
-              <UserAvatar avatar={user?.avatar} name={displayName} size={36} />
-              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--sidebar-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {displayName}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: !isMobileViewport && isCollapsed ? 'center' : 'flex-start', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+              <UserAvatar avatar={user?.avatar} name={displayName} size={!isMobileViewport && isCollapsed ? 32 : 34} />
+              {(!isCollapsed || isMobileViewport) && (
+                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--sidebar-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {displayName}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--sidebar-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user?.bio || user?.university || 'Student'}
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--sidebar-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {user?.bio || user?.university || 'Student'}
-                </div>
-              </div>
+              )}
             </div>
-            {onOpenProfileModal && (
+            {onOpenProfileModal && (!isCollapsed || isMobileViewport) && (
               <span style={{ color: 'var(--sidebar-text-muted)', display: 'flex', alignItems: 'center', marginLeft: '0.35rem' }}>
                 <UserIcon size={14} />
               </span>
             )}
           </div>
 
-          {!isPWAInstalled() && (
+          {!isPWAInstalled() && (!isCollapsed || isMobileViewport) && (
             <button
               onClick={() => {
                 triggerInstallPrompt();
@@ -321,7 +363,22 @@ export default function Sidebar({
               className="sidebar-install-btn"
             >
               <Download size={15} />
-              <span>Install App</span>
+              <span className="sidebar-label">Install App</span>
+            </button>
+          )}
+
+          {/* Desktop-only Collapse / Expand Sidebar Toggle */}
+          {typeof onToggleCollapse === 'function' && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="sidebar-collapse-toggle"
+              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!isCollapsed}
+            >
+              {isCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+              {!isCollapsed && <span className="sidebar-label">Collapse</span>}
             </button>
           )}
 
@@ -332,7 +389,7 @@ export default function Sidebar({
             className="sidebar-logout-btn"
           >
             <LogOut size={15} />
-            <span>Log Out</span>
+            {(!isCollapsed || isMobileViewport) && <span className="sidebar-label">Log Out</span>}
           </button>
         </div>
       </aside>
@@ -449,17 +506,18 @@ export default function Sidebar({
 
       <style>{`
         .sidebar {
-          width: 260px;
-          min-width: 260px;
+          width: 240px;
+          min-width: 240px;
           background: var(--bg-sidebar);
           color: var(--sidebar-text);
+          border-right: 1px solid rgba(255, 255, 255, 0.06);
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          padding: 1.5rem 1.25rem;
+          padding: 1.25rem 1rem;
           flex-shrink: 0;
           z-index: 100;
-          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+          transition: width 250ms cubic-bezier(0.22, 1, 0.36, 1), min-width 250ms cubic-bezier(0.22, 1, 0.36, 1), padding 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
           position: fixed;
           top: 0;
           left: 0;
@@ -473,6 +531,141 @@ export default function Sidebar({
           -webkit-overflow-scrolling: touch;
           scrollbar-width: thin;
           scrollbar-color: rgba(var(--sidebar-overlay-rgb), 0.2) transparent;
+        }
+
+        @media (min-width: 901px) {
+          .sidebar.sidebar--collapsed {
+            width: 72px;
+            min-width: 72px;
+            padding: 1.1rem 0.65rem;
+            overflow-x: visible;
+          }
+
+          .sidebar.sidebar--collapsed .sidebar-brand-wrapper {
+            align-items: center;
+            padding-bottom: 1rem;
+          }
+
+          .sidebar.sidebar--collapsed .sidebar-add-btn {
+            width: 44px;
+            height: 44px;
+            min-height: 44px;
+            padding: 0;
+            margin: 0 auto 1rem;
+            border-radius: 14px;
+          }
+
+          .sidebar.sidebar--collapsed .sidebar-nav-item {
+            justify-content: center;
+            padding: 0.65rem 0;
+            gap: 0;
+          }
+
+          .sidebar.sidebar--collapsed .sidebar-logout-btn,
+          .sidebar.sidebar--collapsed .sidebar-collapse-toggle {
+            padding: 0.6rem 0;
+            justify-content: center;
+          }
+        }
+
+        .sidebar-label {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          transition: opacity 160ms ease;
+        }
+
+        .sidebar-nav-icon-slot {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .sidebar-collapsed-dot {
+          position: absolute;
+          top: -3px;
+          right: -5px;
+          width: 7px;
+          height: 7px;
+          border-radius: 999px;
+          background: var(--primary, #7C3AED);
+          border: 1.5px solid var(--bg-sidebar, #09090B);
+        }
+
+        .sidebar-collapsed-dot.sidebar-collapsed-count {
+          width: auto;
+          min-width: 16px;
+          height: 16px;
+          padding: 0 4px;
+          top: -6px;
+          right: -9px;
+          font-size: 0.58rem;
+          font-weight: 800;
+          color: #FFFFFF;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          line-height: 1;
+        }
+
+        .sidebar-tooltip {
+          position: absolute;
+          left: calc(100% + 12px);
+          top: 50%;
+          transform: translateY(-50%) translateX(-4px);
+          background: #18181B;
+          color: #FAFAFA;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 8px;
+          padding: 0.35rem 0.65rem;
+          font-size: 0.78rem;
+          font-weight: 600;
+          white-space: nowrap;
+          pointer-events: none;
+          opacity: 0;
+          z-index: 300;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+          transition: opacity 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .sidebar.sidebar--collapsed .sidebar-nav-item:hover .sidebar-tooltip,
+        .sidebar.sidebar--collapsed .sidebar-nav-item:focus-visible .sidebar-tooltip {
+          opacity: 1;
+          transform: translateY(-50%) translateX(0);
+        }
+
+        .sidebar-collapse-toggle {
+          width: 100%;
+          min-height: 40px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          margin-top: 0.6rem;
+          padding: 0.5rem 0.75rem;
+          background: rgba(var(--sidebar-overlay-rgb), 0.05);
+          color: var(--sidebar-text-muted);
+          border: 1px solid rgba(var(--sidebar-overlay-rgb), 0.09);
+          border-radius: var(--radius-sm);
+          font-size: 0.8rem;
+          font-weight: 600;
+          font-family: var(--font-sans);
+          cursor: pointer;
+          transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, color 150ms ease;
+        }
+
+        .sidebar-collapse-toggle:hover {
+          background: rgba(var(--sidebar-overlay-rgb), 0.11);
+          color: var(--sidebar-text);
+        }
+
+        @media (max-width: 900px) {
+          .sidebar-collapse-toggle,
+          .sidebar-tooltip {
+            display: none !important;
+          }
         }
 
         .sidebar::-webkit-scrollbar {
@@ -587,6 +780,7 @@ export default function Sidebar({
           color: var(--sidebar-text-muted);
           font-weight: 500;
           font-size: 0.92rem;
+          position: relative;
           cursor: pointer;
           transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, color 150ms ease;
           text-align: left;
