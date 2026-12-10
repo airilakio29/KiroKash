@@ -236,10 +236,12 @@ export function getConversationForParticipant(conversationId, viewerId) {
 }
 
 /**
- * Starts or retrieves a 1-to-1 conversation between two friends.
- * Enforces that both users are mutual friends and neither has blocked the other.
+ * Starts or retrieves a 1-to-1 conversation between two users.
+ * By default (`allowRequest = false`), enforces mutual friendship (backwards-compatible).
+ * When `allowRequest = true`, non-friends create/retrieve a `pending_request` conversation
+ * routed to the recipient's Message Requests tab until accepted.
  */
-export function ensureDirectConversation(actorId, friendUserId) {
+export function ensureDirectConversation(actorId, friendUserId, { allowRequest = false } = {}) {
     if (!actorId || !friendUserId) {
         throw new Error('Both participant user IDs are required.');
     }
@@ -249,21 +251,63 @@ export function ensureDirectConversation(actorId, friendUserId) {
     if (isBlockedBetween(actorId, friendUserId)) {
         throw new Error('Cannot start a conversation: user is blocked.');
     }
-    if (!areFriends(actorId, friendUserId)) {
+    const mutualFriends = areFriends(actorId, friendUserId);
+    if (!mutualFriends && !allowRequest) {
         throw new Error('You can only start a conversation with friends.');
     }
 
     const conversationId = getDirectConversationId(actorId, friendUserId);
     const convMap = getAllConversationsMap();
-    if (convMap[conversationId]) {
-        return convMap[conversationId];
+    const existing = convMap[conversationId];
+    const nowIso = new Date().toISOString();
+
+    if (existing) {
+        // Reactivate if previously hidden/declined or upgrade if now mutual friends
+        let changed = false;
+        const next = { ...existing };
+
+        if (mutualFriends && next.status === 'pending_request') {
+            next.status = 'active';
+            next.acceptedAt = next.acceptedAt || nowIso;
+            changed = true;
+        }
+        if (next.status === 'declined' && allowRequest) {
+            next.status = mutualFriends ? 'active' : 'pending_request';
+            next.requestedBy = mutualFriends ? null : String(actorId);
+            next.recipientId = mutualFriends ? null : String(friendUserId);
+            next.hiddenFor = [];
+            changed = true;
+        } else if (Array.isArray(next.hiddenFor) && next.hiddenFor.includes(actorId)) {
+            next.hiddenFor = next.hiddenFor.filter((uid) => uid !== actorId);
+            changed = true;
+        }
+
+        if (changed) {
+            next.updatedAt = nowIso;
+            convMap[conversationId] = next;
+            saveAllConversationsMap(convMap);
+            if (db) {
+                setDoc(doc(db, 'conversations', conversationId), next, { merge: true }).catch(() => {});
+            }
+            for (const uid of next.participants || []) {
+                notifyUserInboxSubscribers(uid);
+            }
+            return next;
+        }
+
+        return existing;
     }
 
     const participants = [String(actorId), String(friendUserId)].sort();
-    const nowIso = new Date().toISOString();
+    const isRequest = !mutualFriends;
     const conversation = {
         id: conversationId,
-        type: 'direct', // 'direct' | 'group' (future compatible)
+        type: 'direct', // 'direct' | 'group'
+        status: isRequest ? 'pending_request' : 'active', // 'active' | 'pending_request' | 'declined'
+        requestedBy: isRequest ? String(actorId) : null,
+        recipientId: isRequest ? String(friendUserId) : null,
+        acceptedAt: null,
+        hiddenFor: [],
         participants,
         unreadCounts: {
             [participants[0]]: 0,
@@ -293,6 +337,171 @@ export function ensureDirectConversation(actorId, friendUserId) {
     }
 
     return conversation;
+}
+
+/**
+ * Convenience wrapper for opening a direct chat with any KampusKash user:
+ * friends open an active chat; non-friends open a pending message request.
+ */
+export function startDirectConversationOrRequest(actorId, targetUserId) {
+    return ensureDirectConversation(actorId, targetUserId, { allowRequest: true });
+}
+
+/**
+ * Accepts a pending message request on behalf of the recipient, moving it into
+ * the main Messages inbox and unlocking full messaging, payments, and GPS sharing.
+ */
+export function acceptMessageRequest(conversationId, actorId) {
+    const conv = getConversationForParticipant(conversationId, actorId);
+    if (conv.type !== 'direct') {
+        throw new Error('Only direct message requests can be accepted.');
+    }
+    if (conv.status !== 'pending_request') {
+        return conv;
+    }
+    if (conv.recipientId && conv.recipientId !== actorId && conv.requestedBy === actorId) {
+        throw new Error('Only the recipient can accept this message request.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const convMap = getAllConversationsMap();
+    const updated = {
+        ...conv,
+        status: 'active',
+        acceptedAt: nowIso,
+        hiddenFor: Array.isArray(conv.hiddenFor)
+            ? conv.hiddenFor.filter((uid) => uid !== actorId)
+            : [],
+        updatedAt: nowIso
+    };
+
+    convMap[conversationId] = updated;
+    saveAllConversationsMap(convMap);
+
+    if (db) {
+        updateDoc(doc(db, 'conversations', conversationId), {
+            status: 'active',
+            acceptedAt: nowIso,
+            hiddenFor: updated.hiddenFor,
+            updatedAt: nowIso
+        }).catch(() => {
+            setDoc(doc(db, 'conversations', conversationId), updated, { merge: true }).catch(() => {});
+        });
+    }
+
+    // Now that the recipient has accepted, mark unread messages as read
+    try {
+        markConversationRead(conversationId, actorId);
+    } catch {
+        // ignore read sync error
+    }
+
+    notifyConversationSubscribers(conversationId);
+    return updated;
+}
+
+/**
+ * Deletes/declines a pending message request for the recipient without sending a read receipt.
+ */
+export function deleteMessageRequest(conversationId, actorId) {
+    const conv = getConversationForParticipant(conversationId, actorId);
+    const nowIso = new Date().toISOString();
+    const convMap = getAllConversationsMap();
+    const existingHidden = Array.isArray(conv.hiddenFor) ? conv.hiddenFor : [];
+    const hiddenFor = Array.from(new Set([...existingHidden, String(actorId)]));
+    const nextStatus =
+        conv.status === 'pending_request' && (conv.recipientId === actorId || conv.requestedBy !== actorId)
+            ? 'declined'
+            : conv.status || 'active';
+
+    const updated = {
+        ...conv,
+        status: nextStatus,
+        hiddenFor,
+        unreadCounts: {
+            ...(conv.unreadCounts || {}),
+            [actorId]: 0
+        },
+        updatedAt: nowIso
+    };
+
+    convMap[conversationId] = updated;
+    saveAllConversationsMap(convMap);
+
+    if (db) {
+        updateDoc(doc(db, 'conversations', conversationId), {
+            status: nextStatus,
+            hiddenFor,
+            unreadCounts: updated.unreadCounts,
+            updatedAt: nowIso
+        }).catch(() => {
+            setDoc(doc(db, 'conversations', conversationId), updated, { merge: true }).catch(() => {});
+        });
+    }
+
+    notifyConversationSubscribers(conversationId);
+    return updated;
+}
+
+/**
+ * Creates a standalone group conversation directly from Messages and persists it locally & in Firestore.
+ */
+export function createGroupChatConversation({
+    creatorId,
+    memberIds = [],
+    name = '',
+    icon = ''
+} = {}) {
+    if (!creatorId) {
+        throw new Error('Authentication required to create a group chat.');
+    }
+
+    const filteredMembers = Array.from(
+        new Set(
+            [String(creatorId), ...(Array.isArray(memberIds) ? memberIds.map(String) : [])].filter(Boolean)
+        )
+    ).filter((uid) => uid === String(creatorId) || !isBlockedBetween(creatorId, uid));
+
+    if (filteredMembers.length < 3) {
+        throw new Error('Select at least 2 other users to create a group chat.');
+    }
+
+    const cleanName = sanitizeText(name || 'Campus Group', 80) || 'Campus Group';
+    const cleanIcon = sanitizeText(icon || '', 12);
+    const nowIso = new Date().toISOString();
+    const unreadCounts = {};
+    filteredMembers.forEach((uid) => {
+        unreadCounts[uid] = 0;
+    });
+
+    const conversationId = `conv_group_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const groupConversation = {
+        id: conversationId,
+        type: 'group',
+        status: 'active',
+        name: cleanName,
+        title: cleanName,
+        icon: cleanIcon || null,
+        avatarUrl: cleanIcon ? `emoji:${cleanIcon}` : 'cat',
+        creatorId: String(creatorId),
+        members: filteredMembers,
+        participants: filteredMembers,
+        admins: [String(creatorId)],
+        adminIds: [String(creatorId)],
+        hiddenFor: [],
+        unreadCounts,
+        lastMessage: null,
+        lastMessageAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        metadata: {
+            futureGroupCompatible: true,
+            phase3PaymentReady: true,
+            phase4GroupReady: true
+        }
+    };
+
+    return upsertGroupConversationInMessenger(groupConversation);
 }
 
 /**
@@ -370,6 +579,7 @@ export function getUserConversations(userId, { searchQuery = '', includeEmptyFri
     const hideDemoPeople = !isSocialDemoMode();
     const list = Object.values(convMap)
         .filter((conv) => Array.isArray(conv.participants) && conv.participants.includes(userId))
+        .filter((conv) => !Array.isArray(conv.hiddenFor) || !conv.hiddenFor.includes(userId))
         // Real users never see chats with fictional demo students
         .filter((conv) => !hideDemoPeople || !conv.participants.some(isDemoPersonId))
         .map((conv) => {
@@ -383,17 +593,26 @@ export function getUserConversations(userId, { searchQuery = '', includeEmptyFri
 
             if (conv.type === 'group') {
                 const otherParticipantId = conv.participants.find((p) => p !== userId) || userId;
+                const displayName = conv.name || conv.title || 'Campus Group';
                 const friendProfile = {
                     id: conv.groupId || conv.id,
-                    displayName: conv.title || 'Campus Group',
+                    displayName,
                     username: `${conv.participants.length} members`,
                     handle: 'group_chat',
                     avatarId: conv.avatarUrl || 'cat',
                     avatarUrl: conv.avatarUrl || '',
+                    groupIcon: conv.icon || (String(conv.avatarUrl || '').startsWith('emoji:') ? String(conv.avatarUrl).slice(6) : ''),
                     isGroup: true
                 };
                 return {
                     ...conv,
+                    name: displayName,
+                    title: displayName,
+                    status: 'active',
+                    isPendingRequest: false,
+                    isIncomingRequest: false,
+                    isOutgoingRequest: false,
+                    canUseRichFeatures: true,
                     otherParticipantId,
                     friendProfile,
                     presence: { state: 'online', lastSeen: null },
@@ -418,8 +637,29 @@ export function getUserConversations(userId, { searchQuery = '', includeEmptyFri
             const stillFriends = areFriends(userId, otherParticipantId);
             const presence = getUserPresenceForViewer(otherParticipantId, userId);
 
+            // Auto-upgrade pending requests once mutual friendship is established
+            const effectiveStatus =
+                conv.status === 'pending_request' && stillFriends
+                    ? 'active'
+                    : conv.status || 'active';
+            const isPendingRequest = effectiveStatus === 'pending_request';
+            const isIncomingRequest =
+                isPendingRequest &&
+                (conv.recipientId === userId || (conv.requestedBy && conv.requestedBy !== userId));
+            const isOutgoingRequest = isPendingRequest && !isIncomingRequest;
+            const isAcceptedNonFriend = Boolean(conv.acceptedAt) && effectiveStatus === 'active';
+            const canSendMessage =
+                !blocked &&
+                (stillFriends || isAcceptedNonFriend || isOutgoingRequest);
+            const canUseRichFeatures = !blocked && !isPendingRequest && (stillFriends || isAcceptedNonFriend);
+
             return {
                 ...conv,
+                status: effectiveStatus,
+                isPendingRequest,
+                isIncomingRequest,
+                isOutgoingRequest,
+                canUseRichFeatures,
                 otherParticipantId,
                 friendProfile,
                 presence,
@@ -428,7 +668,7 @@ export function getUserConversations(userId, { searchQuery = '', includeEmptyFri
                 typingUsers,
                 isTyping: typingUsers.length > 0,
                 isBlocked: blocked,
-                canSendMessage: !blocked && stillFriends
+                canSendMessage
             };
         })
         .filter((item) => {
@@ -454,7 +694,16 @@ export function getUserConversations(userId, { searchQuery = '', includeEmptyFri
 export function getTotalUnreadMessageCount(userId) {
     if (!userId) return 0;
     const conversations = getUserConversations(userId);
-    return conversations.reduce((sum, conv) => sum + (conv.isBlocked ? 0 : Number(conv.unreadCount || 0)), 0);
+    return conversations.reduce(
+        (sum, conv) =>
+            sum + (conv.isBlocked || conv.isIncomingRequest ? 0 : Number(conv.unreadCount || 0)),
+        0
+    );
+}
+
+export function getIncomingMessageRequestCount(userId) {
+    if (!userId) return 0;
+    return getUserConversations(userId).filter((conv) => conv.isIncomingRequest && !conv.isBlocked).length;
 }
 
 export function subscribeToUserConversations(userId, callback) {
@@ -569,7 +818,12 @@ export async function uploadConversationImage({
         if (isBlockedBetween(senderId, otherParticipantId)) {
             throw new Error('Cannot upload image: user is blocked.');
         }
-        if (!areFriends(senderId, otherParticipantId)) {
+        const isPendingRequest = conv.status === 'pending_request' && !areFriends(senderId, otherParticipantId);
+        if (isPendingRequest) {
+            throw new Error('Photos can be shared once your message request is accepted.');
+        }
+        const isAcceptedRequest = Boolean(conv.acceptedAt) && conv.status === 'active';
+        if (!areFriends(senderId, otherParticipantId) && !isAcceptedRequest) {
             throw new Error('Cannot upload image: you must be friends with the recipient.');
         }
     }
@@ -797,7 +1051,18 @@ export function sendMessage({
         if (isBlockedBetween(senderId, recipientId)) {
             throw new Error('Cannot send message: user is blocked.');
         }
-        if (!areFriends(senderId, recipientId)) {
+        const mutualFriends = areFriends(senderId, recipientId);
+        const isPendingRequest = conv.status === 'pending_request' && !mutualFriends;
+        const isAcceptedRequest = Boolean(conv.acceptedAt) && conv.status === 'active';
+
+        if (isPendingRequest) {
+            if (conv.recipientId === senderId && conv.requestedBy !== senderId) {
+                throw new Error('Accept this message request before replying.');
+            }
+            if (type !== MESSAGE_TYPES.TEXT) {
+                throw new Error('Only text messages are allowed until your message request is accepted.');
+            }
+        } else if (!mutualFriends && !isAcceptedRequest) {
             throw new Error('Cannot send message: you must be friends to message this user.');
         }
     }
