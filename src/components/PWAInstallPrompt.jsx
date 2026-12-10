@@ -467,6 +467,9 @@ export default function PWAInstallPrompt() {
       )}
 
       <style>{`
+        [data-hide-pwa-banner="true"] .pwa-install-banner-container {
+          display: none !important;
+        }
         .pwa-install-banner-container {
           position: fixed;
           bottom: calc(max(1rem, env(safe-area-inset-bottom, 0px)) + 12px);
