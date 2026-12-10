@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { generateFinancialPDF } from '../utils/pdfExport';
 import { useAuth } from './AuthContext';
-import { db, doc, onSnapshot, setDoc } from '../firebase';
+import { db, doc, onSnapshot, setDoc, writeBatch } from '../firebase';
 import {
   calculateTotalIncome,
   calculateTotalExpenses,
@@ -539,6 +539,110 @@ export function FinanceProvider({ children }) {
     persistUserData(categories, updatedTx, budgets, savingsGoals, updatedAccounts);
   }, [transactions, accounts, categories, budgets, savingsGoals, persistUserData]);
 
+  /**
+   * Bulk-imports confirmed bank statement transactions using Firestore `writeBatch`
+   * and atomically updates the target account balance if applicable.
+   */
+  const importTransactionsBatch = useCallback(async (items = [], { accountId = null, updateAccountBalance = true, sourceFileName = '' } = {}) => {
+    if (!Array.isArray(items) || items.length === 0) {
+      return { importedCount: 0, netDelta: 0 };
+    }
+
+    const nowIso = new Date().toISOString();
+    const targetAccountId = accountId || null;
+    const createdBatch = [];
+    let netDelta = 0;
+
+    for (let i = 0; i < items.length; i += 1) {
+      const raw = items[i];
+      const parsedAmount = Number(raw?.amount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > MAX_TRANSACTION_AMOUNT) {
+        continue;
+      }
+      const roundedAmount = Math.round(parsedAmount * 100) / 100;
+      const txType = raw?.type === 'income' ? 'income' : 'expense';
+      if (txType === 'income') netDelta += roundedAmount;
+      else netDelta -= roundedAmount;
+
+      createdBatch.push({
+        id: `tx-stmt-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        type: txType,
+        title: String(raw?.merchant || raw?.title || 'Bank Transaction').trim().slice(0, 100),
+        amount: roundedAmount,
+        categoryId: raw?.categoryId || categories[0]?.id || 'cat-6',
+        accountId: targetAccountId,
+        date: raw?.date || getLocalDateString(),
+        isRecurring: false,
+        note: raw?.note || (sourceFileName ? `Imported from ${sourceFileName}` : 'Imported from bank statement'),
+        source: 'statement_import',
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
+    }
+
+    if (createdBatch.length === 0) {
+      return { importedCount: 0, netDelta: 0 };
+    }
+
+    let updatedAccounts = accounts;
+    if (targetAccountId && updateAccountBalance) {
+      updatedAccounts = accounts.map((a) => {
+        if (a.accountId !== targetAccountId) return a;
+        return {
+          ...a,
+          balance: Math.round((Number(a.balance || 0) + netDelta) * 100) / 100,
+          updatedAt: nowIso
+        };
+      });
+      setAccounts(updatedAccounts);
+    }
+
+    const updatedTx = [...createdBatch, ...transactions];
+    setTransactions(updatedTx);
+
+    try {
+      localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${userId}`, JSON.stringify(updatedTx));
+      localStorage.setItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`, JSON.stringify(updatedAccounts));
+    } catch (e) {
+      console.error('LocalStorage batch write error', e);
+    }
+
+    if (userId && db && !user?.isDemoUser && typeof writeBatch === 'function') {
+      const batch = writeBatch(db);
+      const userDocRef = doc(db, 'users', userId);
+      batch.set(
+        userDocRef,
+        {
+          categories,
+          transactions: updatedTx,
+          budgets,
+          savingsGoals,
+          accounts: updatedAccounts,
+          updatedAt: nowIso
+        },
+        { merge: true }
+      );
+
+      // Write an atomic statement import audit log under users/{userId}/statementImports
+      const importLogId = `imp-${Date.now()}`;
+      const importLogRef = doc(db, 'users', userId, 'statementImports', importLogId);
+      batch.set(importLogRef, {
+        importId: importLogId,
+        accountId: targetAccountId,
+        importedCount: createdBatch.length,
+        netDelta: Math.round(netDelta * 100) / 100,
+        createdAt: nowIso
+      });
+
+      await batch.commit();
+    }
+
+    return {
+      importedCount: createdBatch.length,
+      netDelta: Math.round(netDelta * 100) / 100
+    };
+  }, [userId, user?.isDemoUser, transactions, accounts, categories, budgets, savingsGoals]);
+
   const updateTransaction = useCallback((id, updatedTx) => {
     const parsedAmount = Number(updatedTx?.amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > MAX_TRANSACTION_AMOUNT) {
@@ -890,6 +994,7 @@ export function FinanceProvider({ children }) {
     deleteAccount,
     // Transaction CRUD
     addTransaction,
+    importTransactionsBatch,
     updateTransaction,
     deleteTransaction,
     recordWalletTransferInTracker,
@@ -922,7 +1027,7 @@ export function FinanceProvider({ children }) {
     categories, transactions, budgets, savingsGoals, accounts, isLoading, loadError,
     totalBalance, totalIncome, totalExpense, totalAccountBalance, totalSavedInGoals, categorySpendingBreakdown,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, updateTransaction, deleteTransaction, recordWalletTransferInTracker, reloadFinanceFromStorage,
+    addTransaction, importTransactionsBatch, updateTransaction, deleteTransaction, recordWalletTransferInTracker, reloadFinanceFromStorage,
     addCategory, deleteCategory,
     upsertBudget, deleteBudget,
     addSavingsGoal, updateSavingsGoal, depositToSavingsGoal, deleteSavingsGoal,

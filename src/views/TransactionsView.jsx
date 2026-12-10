@@ -10,6 +10,7 @@ import { filterTransactions, sortTransactionsByDateDesc } from '../services/tran
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
 import ReceiptSourceSheet from '../components/ReceiptSourceSheet';
+import StatementImportModal from '../components/StatementImportModal';
 import EmptyState from '../components/EmptyState';
 import CategoryCombobox from '../components/CategoryCombobox';
 import { TransactionsSkeleton } from '../components/Skeleton';
@@ -17,6 +18,7 @@ import {
   Search,
   PlusCircle,
   ScanLine,
+  FileUp,
   Loader2,
   Trash2,
   Edit3,
@@ -61,6 +63,7 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
   const galleryInputRef = useRef(null);
   const [isScanning, setIsScanning] = useState(false);
   const [showReceiptSource, setShowReceiptSource] = useState(false);
+  const [showStatementImport, setShowStatementImport] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -200,7 +203,7 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
           Transactions
         </h2>
 
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <input
             ref={cameraInputRef}
             type="file"
@@ -220,6 +223,14 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
             aria-hidden="true"
             tabIndex={-1}
           />
+          <button
+            type="button"
+            onClick={() => setShowStatementImport(true)}
+            className="btn btn-secondary btn-sm"
+            style={{ minHeight: '44px' }}
+          >
+            <FileUp size={15} /> Import Statement
+          </button>
           <button
             type="button"
             onClick={handleScanReceiptClick}
@@ -556,6 +567,11 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
         }}
         onChooseFromGallery={() => openReceiptInput(galleryInputRef)}
         onClose={() => setShowReceiptSource(false)}
+      />
+
+      <StatementImportModal
+        isOpen={showStatementImport}
+        onClose={() => setShowStatementImport(false)}
       />
     </div>
   );
