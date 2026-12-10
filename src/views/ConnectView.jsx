@@ -414,17 +414,29 @@ export default function ConnectView({ onNavigateTab }) {
 
     if (rel.status === 'outgoing_pending') {
       return (
-        <button
-          type="button"
-          className="kk-btn kk-btn-sent kk-btn-full"
-          disabled={isBusy}
-          onClick={() => handleCancelRequest(rel.requestId || person.id, `@${person.handle}`)}
-          title="Click to cancel outgoing friend request"
-          aria-label={`Cancel friend request sent to ${person.displayName}`}
-        >
-          <Clock size={14} />
-          <span>{isBusy ? 'Cancelling...' : 'Request Sent'}</span>
-        </button>
+        <div className="kk-student-actions">
+          <button
+            type="button"
+            className="kk-btn kk-btn-sent kk-btn-full"
+            style={{ flex: 1 }}
+            disabled={isBusy}
+            onClick={() => handleCancelRequest(rel.requestId || person.id, `@${person.handle}`)}
+            title="Click to cancel outgoing friend request"
+            aria-label={`Cancel friend request sent to ${person.displayName}`}
+          >
+            <Clock size={14} />
+            <span>{isBusy ? 'Cancelling...' : 'Request Sent'}</span>
+          </button>
+          <button
+            type="button"
+            className="kk-btn kk-btn-ghost kk-btn-icon"
+            onClick={() => openChatWithFriend && openChatWithFriend(person.id)}
+            title={`Send message request to @${person.handle}`}
+            aria-label={`Message ${person.displayName}`}
+          >
+            <MessageSquare size={15} />
+          </button>
+        </div>
       );
     }
 
@@ -465,20 +477,32 @@ export default function ConnectView({ onNavigateTab }) {
     }
 
     return (
-      <button
-        type="button"
-        className="kk-btn kk-btn-primary kk-btn-full"
-        disabled={isBusy || !rel.canSendRequest}
-        onClick={() => handleSendRequest(person)}
-        title={
-          !rel.canSendRequest
-            ? 'User restricts incoming friend requests'
-            : `Add @${person.handle} as a friend`
-        }
-      >
-        <UserPlus size={14} />
-        <span>{isBusy ? 'Sending...' : rel.canSendRequest ? 'Add Friend' : 'Restricted'}</span>
-      </button>
+      <div className="kk-student-actions">
+        <button
+          type="button"
+          className="kk-btn kk-btn-primary kk-btn-full"
+          style={{ flex: 1 }}
+          disabled={isBusy || !rel.canSendRequest}
+          onClick={() => handleSendRequest(person)}
+          title={
+            !rel.canSendRequest
+              ? 'User restricts incoming friend requests'
+              : `Add @${person.handle} as a friend`
+          }
+        >
+          <UserPlus size={14} />
+          <span>{isBusy ? 'Sending...' : rel.canSendRequest ? 'Add Friend' : 'Restricted'}</span>
+        </button>
+        <button
+          type="button"
+          className="kk-btn kk-btn-ghost kk-btn-icon"
+          onClick={() => openChatWithFriend && openChatWithFriend(person.id)}
+          title={`Send message request to @${person.handle}`}
+          aria-label={`Message ${person.displayName}`}
+        >
+          <MessageSquare size={15} />
+        </button>
+      </div>
     );
   };
 

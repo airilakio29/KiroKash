@@ -90,6 +90,10 @@ import {
 } from '../demo/pitchSeedData';
 import {
     ensureDirectConversation,
+    startDirectConversationOrRequest,
+    createGroupChatConversation,
+    acceptMessageRequest,
+    deleteMessageRequest,
     getUserConversations,
     getTotalUnreadMessageCount,
     subscribeToUserConversations,
@@ -727,10 +731,10 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         }
     }, [onNavigateTab]);
 
-    const openChatWithFriend = useCallback((friendUserId) => {
-        if (!user?.id || !friendUserId) return null;
+    const openChatWithFriend = useCallback((targetUserId) => {
+        if (!user?.id || !targetUserId) return null;
         setSelectedPublicProfileId(null);
-        const conv = ensureDirectConversation(user.id, friendUserId);
+        const conv = startDirectConversationOrRequest(user.id, targetUserId);
         setActiveConversationId(conv.id);
         setConversations(getUserConversations(user.id));
         if (typeof onNavigateTab === 'function') {
@@ -738,6 +742,36 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         }
         return conv;
     }, [user?.id, onNavigateTab]);
+
+    const createGroupChat = useCallback(({ memberIds = [], name = '', icon = '' } = {}) => {
+        if (!user?.id) throw new Error('Sign in required.');
+        const conv = createGroupChatConversation({
+            creatorId: user.id,
+            memberIds,
+            name,
+            icon
+        });
+        setActiveConversationId(conv.id);
+        setConversations(getUserConversations(user.id));
+        if (typeof onNavigateTab === 'function') {
+            onNavigateTab('messages');
+        }
+        return conv;
+    }, [user?.id, onNavigateTab]);
+
+    const acceptMessageRequestAction = useCallback((conversationId) => {
+        if (!user?.id || !conversationId) return null;
+        const updated = acceptMessageRequest(conversationId, user.id);
+        setConversations(getUserConversations(user.id));
+        return updated;
+    }, [user?.id]);
+
+    const deleteMessageRequestAction = useCallback((conversationId) => {
+        if (!user?.id || !conversationId) return null;
+        const updated = deleteMessageRequest(conversationId, user.id);
+        setConversations(getUserConversations(user.id));
+        return updated;
+    }, [user?.id]);
 
     // Phase 3: Separate Social Demo P2P Wallet Actions (Zero impact on real finance tracker!)
     const topUpSocialDemoWallet = useCallback(async ({ amount, note, idempotencyKey }) => {
@@ -1004,6 +1038,10 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         paySocialDemoSplitBill,
         startSendMoneyToUser,
         openChatWithFriend,
+        openChatWithUser: openChatWithFriend,
+        createGroupChat,
+        acceptMessageRequestAction,
+        deleteMessageRequestAction,
         openWalletReceiptById,
         loadPitchDemoData,
         resetPitchDemoData,
@@ -1092,6 +1130,9 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         paySocialDemoSplitBill,
         startSendMoneyToUser,
         openChatWithFriend,
+        createGroupChat,
+        acceptMessageRequestAction,
+        deleteMessageRequestAction,
         openWalletReceiptById,
         loadPitchDemoData,
         resetPitchDemoData,

@@ -581,16 +581,31 @@ export default function PublicProfileModal() {
                       </button>
                     </>
                   ) : (
-                    /* Secondary Follow Button only for non-friends (Friends auto-follow) */
-                    <button
-                      type="button"
-                      className="kk-btn kk-btn-ghost"
-                      onClick={handleFollowToggle}
-                      disabled={isBlocked}
-                    >
-                      {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
-                      <span>{following ? 'Following' : 'Follow'}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-ghost"
+                        disabled={isBlocked}
+                        onClick={() => {
+                          setSelectedPublicProfileId(null);
+                          if (openChatWithFriend) openChatWithFriend(profile.id);
+                        }}
+                        title="Send a message request"
+                      >
+                        <MessageSquare size={14} />
+                        <span>Message</span>
+                      </button>
+                      {/* Secondary Follow Button only for non-friends (Friends auto-follow) */}
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-ghost"
+                        onClick={handleFollowToggle}
+                        disabled={isBlocked}
+                      >
+                        {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
+                        <span>{following ? 'Following' : 'Follow'}</span>
+                      </button>
+                    </>
                   )}
 
                   <button
