@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('1. Mobile bottom nav bar has Home, Explore, Scan QR, Spot Jimat, and Messages (with unread badge)', () => {
+test('1. Mobile bottom nav bar has Home, Explore, Scan Receipt, Spot Jimat, and Messages (with unread badge)', () => {
   const sidebar = read('src/components/Sidebar.jsx');
   const bottomNavStart = sidebar.indexOf('<nav className="mobile-bottom-nav"');
   const bottomNavEnd = sidebar.indexOf('</nav>', bottomNavStart);
@@ -14,10 +14,10 @@ test('1. Mobile bottom nav bar has Home, Explore, Scan QR, Spot Jimat, and Messa
 
   const bottomNav = sidebar.slice(bottomNavStart, bottomNavEnd);
 
-  // Required 4 tabs around center Scan QR FAB
+  // Required 4 tabs around center Scan Receipt FAB
   assert.ok(bottomNav.includes("setActiveTab('dashboard')") && bottomNav.includes('>Home<'), 'Tab 1 must be Home');
   assert.ok(bottomNav.includes("setActiveTab('explore')") && bottomNav.includes('>Explore<'), 'Tab 2 must be Explore');
-  assert.ok(bottomNav.includes("setActiveTab('pay', 'scan')") && bottomNav.includes('mobile-bottom-qr-btn'), 'Center FAB must remain Scan QR');
+  assert.ok(bottomNav.includes('onOpenReceiptScanner') && bottomNav.includes('mobile-bottom-qr-btn'), 'Center FAB must open Scan Receipt camera');
   assert.ok(bottomNav.includes("setActiveTab('community')") && bottomNav.includes('{SPOT_FEED_NAME}'), 'Tab 3 must remain Spot Jimat');
   assert.ok(bottomNav.includes("setActiveTab('messages')") && bottomNav.includes('{MESSAGES_SECTION_NAME}'), 'Tab 4 must be Messages');
 
@@ -29,15 +29,15 @@ test('1. Mobile bottom nav bar has Home, Explore, Scan QR, Spot Jimat, and Messa
   assert.ok(!bottomNav.includes("setActiveTab('accounts')"), 'Accounts must no longer be on the bottom nav bar');
   assert.ok(!bottomNav.includes('>More<'), 'More must no longer be on the bottom nav bar');
 
-  // Confirm tab order: Home -> Explore -> Scan QR -> Spot Jimat -> Messages
+  // Confirm tab order: Home -> Explore -> Scan Receipt -> Spot Jimat -> Messages
   const idxHome = bottomNav.indexOf("setActiveTab('dashboard')");
   const idxExplore = bottomNav.indexOf("setActiveTab('explore')");
-  const idxScanQr = bottomNav.indexOf("setActiveTab('pay', 'scan')");
+  const idxScanReceipt = bottomNav.indexOf('onOpenReceiptScanner');
   const idxSpotJimat = bottomNav.indexOf("setActiveTab('community')");
   const idxMessages = bottomNav.indexOf("setActiveTab('messages')");
   assert.ok(
-    idxHome < idxExplore && idxExplore < idxScanQr && idxScanQr < idxSpotJimat && idxSpotJimat < idxMessages,
-    'Bottom nav tabs must be ordered: Home, Explore, Scan QR, Spot Jimat, Messages'
+    idxHome < idxExplore && idxExplore < idxScanReceipt && idxScanReceipt < idxSpotJimat && idxSpotJimat < idxMessages,
+    'Bottom nav tabs must be ordered: Home, Explore, Scan Receipt, Spot Jimat, Messages'
   );
 });
 
