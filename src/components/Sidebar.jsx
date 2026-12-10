@@ -22,7 +22,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
-import KashLogo from './KashLogo';
 import KashLogoIcon from './KashLogoIcon';
 import KashAIIcon from './AIChat/KashAIIcon';
 import UserAvatar from './UserAvatar';
@@ -167,7 +166,7 @@ export default function Sidebar({
 
       <aside className={`sidebar ${isMobileOpen ? 'mobile-open' : ''} ${!isMobileViewport && isCollapsed ? 'sidebar--collapsed' : ''}`}>
         <div className="sidebar-content-top">
-          {/* Brand Logo & Header */}
+          {/* Brand Logo & Header (Unified Mascot + Solid White KampusKash Wordmark) */}
           <div className="sidebar-brand-wrapper">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: !isMobileViewport && isCollapsed ? 'center' : 'space-between', width: '100%' }}>
               <button
@@ -180,10 +179,9 @@ export default function Sidebar({
                 aria-label="KampusKash - Go to Dashboard"
                 title="KampusKash — Dashboard"
               >
-                {!isMobileViewport && isCollapsed ? (
-                  <KashLogoIcon size={30} glow={true} />
-                ) : (
-                  <KashLogo size={32} showWordmark={true} />
+                <KashLogoIcon size={!isMobileViewport && isCollapsed ? 30 : 28} glow={true} decorative={true} />
+                {(!isCollapsed || isMobileViewport) && (
+                  <span className="sidebar-brand-text">KampusKash</span>
                 )}
               </button>
 
@@ -196,12 +194,6 @@ export default function Sidebar({
                 <X size={20} />
               </button>
             </div>
-
-            {(!isCollapsed || isMobileViewport) && (
-              <span className="sidebar-tagline">
-                Smart Student Finance
-              </span>
-            )}
           </div>
 
           {/* Quick Add Button (shrinks to sleek centered violet + icon when collapsed on desktop) */}
@@ -704,13 +696,30 @@ export default function Sidebar({
         .sidebar-logo-btn {
           background: transparent;
           border: none;
-          padding: 0;
+          padding: 0.15rem 0;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
+          gap: 0.6rem;
           text-align: left;
           border-radius: 8px;
           transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .sidebar-brand-text {
+          font-family: 'Plus Jakarta Sans', var(--font-sans);
+          font-size: 1.12rem;
+          font-weight: 700;
+          letter-spacing: -0.025em;
+          color: #FFFFFF;
+          line-height: 1;
+          white-space: nowrap;
+        }
+
+        [data-theme="light"] .sidebar-brand-text,
+        [data-theme="paper"] .sidebar-brand-text,
+        [data-theme="pastel"] .sidebar-brand-text {
+          color: var(--sidebar-text, var(--text-main));
         }
 
         .sidebar-logo-btn:hover {

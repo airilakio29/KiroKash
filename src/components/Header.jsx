@@ -106,7 +106,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
   return (
     <header className="app-header">
-      {/* Left: Consistent Clickable KampusKash Brand Header */}
+      {/* Left: Mobile-Only KampusKash Brand Header (hidden on desktop where sidebar shows brand) */}
       <div className="header-left-group" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flexShrink: 0 }}>
         <button
           onClick={onOpenMobileMenu}
@@ -120,7 +120,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
         <button
           type="button"
           onClick={() => onNavigateTab && onNavigateTab('dashboard')}
-          className="header-brand-btn"
+          className="header-brand-btn lg:hidden"
           data-tour="header-greeting"
           aria-label="KampusKash — Go to Dashboard"
           title="Go to Dashboard"
@@ -548,6 +548,14 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease;
         }
 
+        /* Hide top header brand lockup on desktop where the left sidebar is visible */
+        @media (min-width: 901px) {
+          .header-left-group,
+          .header-brand-btn {
+            display: none !important;
+          }
+        }
+
         .header-brand-btn:hover {
           opacity: 0.9;
         }
@@ -581,6 +589,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           justify-content: flex-end;
           flex-wrap: nowrap;
           gap: 0.4rem;
+          margin-left: auto;
           min-width: 0;
           max-width: 100%;
           overflow: visible;
@@ -790,6 +799,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
         .header-mobile-actions {
             display: block;
             flex-shrink: 0;
+            margin-left: auto;
           }
         }
 
