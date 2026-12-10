@@ -6,10 +6,181 @@
 .kk-connect-page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   padding-bottom: 36px;
   max-width: 100%;
   overflow-x: hidden;
+}
+
+/* -------------------------------------------------------------------------
+   1. Compact Topbar (Search + 4-Tab Segmented Bar)
+   ------------------------------------------------------------------------- */
+.kk-connect-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kk-connect-topbar-search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.kk-connect-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+[data-theme="light"] .kk-connect-segmented,
+[data-theme="paper"] .kk-connect-segmented,
+[data-theme="pastel"] .kk-connect-segmented {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+}
+
+.kk-connect-feedback {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kk-connect-feedback.success {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: var(--success);
+}
+
+.kk-connect-feedback.info {
+  background: rgba(124, 58, 237, 0.14);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  color: #c4b5fd;
+}
+
+.kk-connect-feedback.error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--danger);
+}
+
+.kk-connect-feedback-close {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kk-connect-discover-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kk-connect-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kk-connect-reset-link {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #a78bfa;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kk-connect-reset-link:hover {
+  text-decoration: underline;
+}
+
+.kk-connect-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kk-connect-subbar-meta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.kk-connect-sort-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kk-muted-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.kk-connect-sort-select {
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+
+[data-theme="light"] .kk-connect-sort-select,
+[data-theme="paper"] .kk-connect-sort-select,
+[data-theme="pastel"] .kk-connect-sort-select {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+}
+
+.kk-connect-load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.kk-avatar-trigger {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.kk-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* -------------------------------------------------------------------------
@@ -262,13 +433,13 @@
 .kk-connect-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
-  border-radius: 11px;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -278,39 +449,38 @@
 
 .kk-connect-tab-btn:hover {
   color: var(--text-primary);
-  background: var(--bg-card-hover);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .kk-connect-tab-btn.active {
-  background: var(--gradient-primary, var(--primary));
-  background-color: var(--primary);
-  color: var(--text-on-primary, #ffffff);
-  border-color: var(--primary);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 32%, transparent);
+  background: #7c3aed;
+  color: #ffffff;
+  border-color: rgba(167, 139, 250, 0.35);
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.32);
 }
 
 .kk-connect-tab-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 19px;
-  height: 19px;
-  padding: 0 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 800;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
   color: inherit;
 }
 
 .kk-connect-tab-btn:not(.active) .kk-connect-tab-badge.alert {
-  background: var(--danger);
+  background: #7c3aed;
   color: #ffffff;
 }
 
 .kk-connect-tab-btn:not(.active) .kk-connect-tab-badge.info {
-  background: rgba(139, 92, 246, 0.18);
-  color: var(--accent-primary);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-secondary);
 }
 
 /* -------------------------------------------------------------------------
@@ -350,19 +520,27 @@
 
 .kk-connect-search-input {
   width: 100%;
-  padding: 11px 38px 11px 40px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-secondary);
+  padding: 10px 36px 10px 38px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
   color: var(--text-primary);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+[data-theme="light"] .kk-connect-search-input,
+[data-theme="paper"] .kk-connect-search-input,
+[data-theme="pastel"] .kk-connect-search-input {
+  background: var(--bg-card);
+  border-color: var(--border-color);
 }
 
 .kk-connect-search-input:focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16);
+  border-color: #7c3aed;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
 }
 
 .kk-connect-search-clear {
@@ -396,27 +574,40 @@
 }
 
 .kk-connect-chip {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 700;
-  border: 1px solid var(--border-color);
-  background: var(--bg-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
   transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
+[data-theme="light"] .kk-connect-chip,
+[data-theme="paper"] .kk-connect-chip,
+[data-theme="pastel"] .kk-connect-chip {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+}
+
 .kk-connect-chip:hover {
-  border-color: var(--accent-primary);
+  border-color: rgba(124, 58, 237, 0.45);
   color: var(--text-primary);
 }
 
 .kk-connect-chip.active {
-  background: rgba(139, 92, 246, 0.18);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+  background: rgba(124, 58, 237, 0.18);
+  border-color: #7c3aed;
+  color: #c4b5fd;
+}
+
+[data-theme="light"] .kk-connect-chip.active,
+[data-theme="paper"] .kk-connect-chip.active,
+[data-theme="pastel"] .kk-connect-chip.active {
+  color: #6d28d9;
 }
 
 /* -------------------------------------------------------------------------
@@ -456,7 +647,7 @@
 
 .kk-connect-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 14px;
 }
 
@@ -467,25 +658,73 @@
 }
 
 /* -------------------------------------------------------------------------
-   5. Student / Friend / Request Cards
+   5. Student / Friend / Request Cards (Flat Onyx Monochrome)
    ------------------------------------------------------------------------- */
 .kk-student-card {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  padding: 15px 16px;
+  gap: 14px;
+  padding: 16px;
   border-radius: 16px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: transform 160ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), border-color 160ms ease, background-color 160ms ease;
+}
+
+[data-theme="light"] .kk-student-card,
+[data-theme="paper"] .kk-student-card,
+[data-theme="pastel"] .kk-student-card {
+  background: var(--bg-card);
+  border-color: var(--border-color);
 }
 
 .kk-student-card:hover {
   transform: translateY(-2px);
+  border-color: rgba(124, 58, 237, 0.42);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+[data-theme="light"] .kk-student-card:hover,
+[data-theme="paper"] .kk-student-card:hover,
+[data-theme="pastel"] .kk-student-card:hover {
+  background: var(--bg-card);
   border-color: var(--border-highlight);
-  box-shadow: var(--shadow-sm);
+}
+
+.kk-student-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.kk-campus-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .kk-campus-badge,
+[data-theme="paper"] .kk-campus-badge,
+[data-theme="pastel"] .kk-campus-badge {
+  background: var(--bg-secondary);
+  border-color: var(--border-color);
+}
+
+.kk-campus-badge-icon {
+  flex-shrink: 0;
+  color: #a78bfa;
 }
 
 .kk-student-card.incoming-highlight {
@@ -610,6 +849,18 @@
   padding-top: 10px;
   border-top: 1px solid var(--border-color);
   flex-wrap: wrap;
+}
+
+.kk-student-card-footer-flat {
+  padding-top: 2px;
+  border-top: none;
+}
+
+.kk-btn-full {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 11px;
+  font-size: 0.78rem;
 }
 
 .kk-student-actions {
@@ -766,8 +1017,145 @@
 }
 
 /* -------------------------------------------------------------------------
-   7. Friends Online Horizontal Strip
+   7. Compact Active Friends Strip (Instagram Notes Style) & Requests Rows
    ------------------------------------------------------------------------- */
+.kk-active-notes-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kk-active-notes-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.kk-active-note-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+  width: 62px;
+  transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kk-active-note-item:hover {
+  transform: translateY(-2px);
+}
+
+.kk-active-note-name {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kk-requests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kk-request-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  flex-wrap: wrap;
+}
+
+[data-theme="light"] .kk-request-row,
+[data-theme="paper"] .kk-request-row,
+[data-theme="pastel"] .kk-request-row {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+}
+
+.kk-request-row.incoming-highlight {
+  border-color: rgba(124, 58, 237, 0.38);
+}
+
+.kk-request-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.kk-request-row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kk-request-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.kk-request-dir-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.kk-request-dir-pill.incoming {
+  background: rgba(124, 58, 237, 0.18);
+  color: #c4b5fd;
+  border: 1px solid rgba(124, 58, 237, 0.35);
+}
+
+.kk-request-dir-pill.outgoing {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.kk-request-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kk-empty-title {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--text-primary);
+}
+
+.kk-empty-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  max-width: 360px;
+}
+
 .kk-online-strip {
   display: flex;
   align-items: center;
@@ -845,6 +1233,36 @@
 
   .kk-connect-grid {
     grid-template-columns: 1fr;
+  }
+
+  .kk-connect-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .kk-connect-topbar-search {
+    flex: none;
+    width: 100%;
+  }
+
+  .kk-connect-segmented {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .kk-connect-segmented .kk-connect-tab-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 8px 10px;
+  }
+
+  .kk-request-row-actions {
+    width: 100%;
+  }
+
+  .kk-request-row-actions .kk-btn {
+    flex: 1 1 0;
   }
 
   .kk-connect-overview-columns {
