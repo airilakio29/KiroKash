@@ -3,7 +3,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { SocialWalletProvider, useSocialWallet } from './context/SocialWalletContext';
 import { missingFirebaseKeys } from './firebase';
-import { SPOT_FEED_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from './config/appConstants';
 import { scheduleIdlePreloads } from './utils/viewPreloader';
 
 import FullScreenLoader from './components/FullScreenLoader';
@@ -366,33 +365,6 @@ function AppLayout({
     }
   };
 
-  const getPageTitle = () => {
-    switch (activeTab) {
-      case 'dashboard': return 'Financial Dashboard';
-      case 'ai-chat': return 'Kash';
-      case 'transactions': return 'Transaction Records';
-      case 'budgets': return 'Category Budgets';
-      case 'savings': return 'Student Savings Goals';
-      case 'accounts': return 'My Accounts';
-      case 'pay': {
-        if (paySubroute === 'scan') return 'Scan QR — Pay & Transfer';
-        if (paySubroute === 'my-qr') return 'My QR Code — Receive Money';
-        if (paySubroute === 'transfer') return 'Transfer Money — Instant Demo Transfer';
-        if (paySubroute === 'request') return 'Request Money & Split Bill';
-        if (paySubroute === 'history') return 'Transaction History — KampusKash Demo';
-        return 'Pay — QR & Instant Transfer';
-      }
-      case 'community': return `${SPOT_FEED_NAME} (Student Spots)`;
-      case 'connect': return `KampusKash ${CONNECT_SECTION_NAME} — Friends & Profiles`;
-      case 'messages': return `KampusKash ${MESSAGES_SECTION_NAME} — Real-Time Messenger`;
-      case 'explore': return user?.isDemoUser ? 'Explore Ipoh' : 'Explore Food & Deals';
-      case 'reports': return 'Reports & Analytics';
-      case 'settings': return 'App Settings & Backup';
-      case 'profile': return 'Student Profile & Customization';
-      default: return 'Financial Dashboard';
-    }
-  };
-
   return (
     <div className={`app-container ${isScanQrScreen ? 'scan-qr-locked-mode' : ''}`}>
       <GlitterBackground />
@@ -410,7 +382,6 @@ function AppLayout({
 
       <div className="main-wrapper">
         <Header
-          title={getPageTitle()}
           onOpenMobileMenu={() => setIsMobileOpen(true)}
           onOpenProfileModal={handleOpenProfileModal}
           onNavigateTab={handleTabChange}
