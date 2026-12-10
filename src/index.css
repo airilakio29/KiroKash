@@ -297,18 +297,17 @@ textarea,
 
 .content-area {
   flex: 1;
-  padding: 2rem 2rem calc(5.5rem + env(safe-area-inset-bottom, 0px)) 2rem;
+  padding: 1.25rem 1.75rem calc(5.5rem + env(safe-area-inset-bottom, 0px)) 1.75rem;
   max-width: 1400px;
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
-  overflow-x: hidden;
   overflow-x: clip;
 }
 
 @media (max-width: 900px) {
   .content-area {
-    padding: 1.25rem 1rem calc(var(--mobile-nav-clearance, 88px) + 3.5rem + env(safe-area-inset-bottom, 0px)) 1rem;
+    padding: 0.85rem 1rem calc(var(--mobile-nav-clearance, 88px) + 3.5rem + env(safe-area-inset-bottom, 0px)) 1rem;
   }
 
   /* Scan QR locked non-scrollable viewport on mobile */
