@@ -101,11 +101,12 @@ test('3. Top-right mobile Profile dropdown is compact & focused without Theme Pr
   assert.ok(dropdown.includes('Export PDF Report'), 'Dropdown must include Export PDF Report');
   assert.ok(dropdown.includes('Log Out') && dropdown.includes('handleLogout'), 'Dropdown must include Log Out at the bottom');
 
-  // Desktop header remains intact (still has Theme Selector, Connect, Public Profile, Profile, Export PDF, Log Out)
+  // Desktop header is decluttered: NotificationBell + Profile dropdown housing Theme, Public Profile, Export PDF, Log Out
   const desktopSection = header.slice(header.indexOf('className="header-desktop-actions"'), dropdownStart);
-  assert.ok(desktopSection.includes('Preset Themes'), 'Desktop header must retain Theme Selector');
-  assert.ok(desktopSection.includes("onNavigateTab('connect')"), 'Desktop header must retain Connect button');
-  assert.ok(desktopSection.includes('Export PDF'), 'Desktop header must retain Export PDF button');
+  assert.ok(desktopSection.includes('desktop-profile-dropdown'), 'Desktop header must render minimal Profile dropdown');
+  assert.ok(desktopSection.includes('PRESET_THEMES'), 'Desktop Profile dropdown must preserve Theme switcher');
+  assert.ok(desktopSection.includes('Public Profile'), 'Desktop Profile dropdown must preserve Public Profile');
+  assert.ok(desktopSection.includes('Export PDF Report'), 'Desktop Profile dropdown must preserve Export PDF Report');
 });
 
 test('4. Mobile left drawer removes bottom-bar redundant links while preserving full desktop sidebar', () => {

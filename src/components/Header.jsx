@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Menu, Calendar, ShieldCheck, FileText, LogOut, ChevronDown, User, Users, Settings, Sparkles, Globe } from 'lucide-react';
+import { Menu, ShieldCheck, FileText, LogOut, ChevronDown, User, Settings, Sparkles, Globe, Palette } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
@@ -19,9 +19,10 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
     switchPitchDemoAccount
   } = useSocialWallet();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
+  const [isThemeSectionOpen, setIsThemeSectionOpen] = useState(false);
   const { shouldRender: renderProfileDropdown, state: profileDropdownState } = useAnimatedPresence(isProfileOpen, 200);
-  const { shouldRender: renderThemeDropdown, state: themeDropdownState } = useAnimatedPresence(isThemeOpen, 180);
+  const { shouldRender: renderDesktopDropdown, state: desktopDropdownState } = useAnimatedPresence(isDesktopMenuOpen, 180);
   const [currentThemeId, setCurrentThemeId] = useState(() => {
     if (typeof document !== 'undefined') {
       return document.documentElement.getAttribute('data-theme-preset') || loadSavedTheme()?.presetId || DEFAULT_PRESET_ID;
@@ -30,7 +31,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
   });
 
   const dropdownRef = useRef(null);
-  const themeDropdownRef = useRef(null);
+  const desktopDropdownRef = useRef(null);
 
   useEffect(() => {
     const handleThemeChange = (e) => {
@@ -45,7 +46,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
   const handleSelectTheme = (presetId) => {
     saveTheme({ presetId, customColors: null });
     setCurrentThemeId(presetId);
-    setIsThemeOpen(false);
+    setIsThemeSectionOpen(false);
   };
 
   const currentTheme = PRESET_THEMES.find(t => t.id === currentThemeId)
@@ -62,31 +63,26 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
   const handleStr = publicProfile?.handle || user?.handle;
 
-  const todayStr = new Date().toLocaleDateString('en-MY', {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  });
-
   // Handle click outside to close dropdowns
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsProfileOpen(false);
       }
-      if (themeDropdownRef.current && !themeDropdownRef.current.contains(event.target)) {
-        setIsThemeOpen(false);
+      if (desktopDropdownRef.current && !desktopDropdownRef.current.contains(event.target)) {
+        setIsDesktopMenuOpen(false);
+        setIsThemeSectionOpen(false);
       }
     };
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setIsProfileOpen(false);
-        setIsThemeOpen(false);
+        setIsDesktopMenuOpen(false);
+        setIsThemeSectionOpen(false);
       }
     };
 
-    if (isProfileOpen || isThemeOpen) {
+    if (isProfileOpen || isDesktopMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
@@ -94,15 +90,17 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isProfileOpen, isThemeOpen]);
+  }, [isProfileOpen, isDesktopMenuOpen]);
 
   const handleExportPDF = () => {
     setIsProfileOpen(false);
+    setIsDesktopMenuOpen(false);
     exportToPDF(user);
   };
 
   const handleLogout = () => {
     setIsProfileOpen(false);
+    setIsDesktopMenuOpen(false);
     logout();
   };
 
@@ -132,7 +130,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
         </button>
       </div>
 
-      {/* Right Desktop: Action Bar */}
+      {/* Right Desktop: Minimal Top-Right Essentials (Notifications + Profile Dropdown) */}
       <div className="header-desktop-actions">
         {/* Pitch Mode Live Account Switcher Pill */}
         {(pitchModeLoaded || user?.isPitchDemo) && (
@@ -155,181 +153,199 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           </div>
         )}
 
-        {/* Date Display Pill */}
-        <div
-          className="header-date-pill"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            background: 'var(--bg-card-subtle)',
-            padding: '0.45rem 0.85rem',
-            borderRadius: '20px',
-            border: '1px solid var(--border-light)',
-            fontSize: '0.82rem',
-            color: 'var(--text-main)',
-            fontWeight: 500,
-            whiteSpace: 'nowrap'
-          }}
-        >
-          <Calendar size={14} color="var(--text-main)" />
-          <span>{todayStr}</span>
-        </div>
-
         {/* Notifications Bell */}
         <NotificationBell onNavigateTab={onNavigateTab} />
 
-        {/* Navbar Theme Selector */}
-        <div style={{ position: 'relative' }} ref={themeDropdownRef}>
+        {/* Desktop Profile Avatar Dropdown (Theme Switcher, Public Profile, Export PDF, Settings, Log Out) */}
+        <div style={{ position: 'relative' }} ref={desktopDropdownRef}>
           <button
-            onClick={() => setIsThemeOpen(prev => !prev)}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.35rem 0.75rem' }}
-            title="Switch Theme"
-            aria-label="Theme Selector"
-            aria-expanded={isThemeOpen}
+            type="button"
+            data-tour="profile-btn"
+            onClick={() => setIsDesktopMenuOpen(prev => !prev)}
+            className="desktop-profile-trigger"
+            aria-expanded={isDesktopMenuOpen}
+            aria-label="Account menu"
+            title={`${displayName} — Account & Preferences`}
           >
-            <span style={{ fontWeight: 600 }}>{currentTheme?.name || 'Theme'}</span>
-            <ChevronDown size={14} style={{ transform: isThemeOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+            <UserAvatar avatar={publicProfile?.avatarId || user?.avatar} name={displayName} size={28} showBorder={false} />
+            <ChevronDown
+              size={14}
+              style={{
+                color: 'var(--text-muted)',
+                transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transform: isDesktopMenuOpen ? 'rotate(180deg)' : 'none'
+              }}
+            />
           </button>
 
-          {renderThemeDropdown && (
-            <div
-              className="navbar-theme-dropdown kk-dropdown-panel"
-              data-state={themeDropdownState}
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                width: '220px',
-                background: 'var(--surface-solid, var(--bg-card))',
-                border: '1px solid var(--border-light)',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-modal)',
-                padding: '0.4rem',
-                zIndex: 1000,
+          {renderDesktopDropdown && (
+            <div className="desktop-profile-dropdown kk-dropdown-panel" data-state={desktopDropdownState}>
+              {/* Identity Summary */}
+              <div style={{
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '0.2rem'
-              }}
-            >
-              <div style={{ padding: '0.35rem 0.5rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Preset Themes
+                alignItems: 'center',
+                gap: '0.7rem',
+                padding: '0.8rem 0.9rem',
+                borderBottom: '1px solid var(--border-light)'
+              }}>
+                <UserAvatar avatar={publicProfile?.avatarId || user?.avatar} name={displayName} size={36} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {displayName}
+                  </div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {handleStr ? `@${handleStr}` : (user?.university || 'Student')}
+                  </div>
+                </div>
               </div>
-              {PRESET_THEMES.map(t => {
-                const isSelected = currentThemeId === t.id;
-                return (
+
+              {/* Actions */}
+              <div style={{ padding: '0.4rem' }}>
+                {onOpenProfileModal && (
                   <button
-                    key={t.id}
-                    onClick={() => handleSelectTheme(t.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                      padding: '0.45rem 0.6rem',
-                      border: 'none',
-                      borderRadius: 'var(--radius-sm)',
-                      background: isSelected ? 'color-mix(in srgb, var(--primary) 18%, transparent)' : 'transparent',
-                      color: isSelected ? 'var(--accent-fg)' : 'var(--text-main)',
-                      fontSize: '0.82rem',
-                      fontWeight: isSelected ? 700 : 500,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'background 0.15s ease'
+                    type="button"
+                    onClick={() => {
+                      setIsDesktopMenuOpen(false);
+                      onOpenProfileModal();
                     }}
-                    onMouseEnter={(e) => {
-                      if (!isSelected) e.currentTarget.style.background = 'var(--bg-card-subtle)';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isSelected) e.currentTarget.style.background = 'transparent';
-                    }}
+                    className="dropdown-action-btn"
                   >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span>{t.name}</span>
-                    </span>
-                    <span
-                      style={{
-                        width: '12px',
-                        height: '12px',
-                        borderRadius: '50%',
-                        background: t.tokens['--primary'],
-                        boxShadow: isSelected ? `0 0 6px ${t.tokens['--primary']}` : 'none',
-                        border: '1px solid var(--border-light)'
-                      }}
-                    />
+                    <User size={15} color="var(--primary-light, var(--primary))" />
+                    <span>Edit Profile &amp; Avatar</span>
                   </button>
-                );
-              })}
+                )}
+
+                {user?.id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDesktopMenuOpen(false);
+                      setSelectedPublicProfileId(user.id);
+                    }}
+                    className="dropdown-action-btn"
+                  >
+                    <Globe size={15} color="var(--primary-light, var(--primary))" />
+                    <span>Public Profile</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-tour="export-pdf-btn"
+                  onClick={handleExportPDF}
+                  className="dropdown-action-btn"
+                >
+                  <FileText size={15} color="var(--primary-light, var(--primary))" />
+                  <span>Export PDF Report</span>
+                </button>
+
+                {onNavigateTab && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDesktopMenuOpen(false);
+                      onNavigateTab('settings');
+                    }}
+                    className="dropdown-action-btn"
+                  >
+                    <Settings size={15} color="var(--primary-light, var(--primary))" />
+                    <span>Settings</span>
+                  </button>
+                )}
+
+                {/* Collapsible Theme Switcher inside Profile Dropdown */}
+                <button
+                  type="button"
+                  onClick={() => setIsThemeSectionOpen(prev => !prev)}
+                  className="dropdown-action-btn"
+                  aria-expanded={isThemeSectionOpen}
+                >
+                  <Palette size={15} color="var(--primary-light, var(--primary))" />
+                  <span style={{ flex: 1 }}>Theme</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                    {currentTheme?.name || 'Onyx'}
+                  </span>
+                  <ChevronDown
+                    size={13}
+                    style={{
+                      color: 'var(--text-muted)',
+                      transform: isThemeSectionOpen ? 'rotate(180deg)' : 'none',
+                      transition: 'transform 150ms ease'
+                    }}
+                  />
+                </button>
+
+                {isThemeSectionOpen && (
+                  <div style={{
+                    padding: '0.25rem 0.35rem 0.35rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.15rem',
+                    background: 'rgba(255, 255, 255, 0.03)',
+                    borderRadius: 'var(--radius-sm)',
+                    margin: '0.15rem 0.25rem 0.25rem'
+                  }}>
+                    {PRESET_THEMES.map(t => {
+                      const isSelected = currentThemeId === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => handleSelectTheme(t.id)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            width: '100%',
+                            padding: '0.38rem 0.55rem',
+                            border: 'none',
+                            borderRadius: '6px',
+                            background: isSelected ? 'color-mix(in srgb, var(--primary) 18%, transparent)' : 'transparent',
+                            color: isSelected ? 'var(--accent-fg)' : 'var(--text-main)',
+                            fontSize: '0.78rem',
+                            fontWeight: isSelected ? 700 : 500,
+                            cursor: 'pointer',
+                            textAlign: 'left'
+                          }}
+                        >
+                          <span>{t.name}</span>
+                          <span
+                            style={{
+                              width: '10px',
+                              height: '10px',
+                              borderRadius: '50%',
+                              background: t.tokens['--primary'],
+                              boxShadow: isSelected ? `0 0 6px ${t.tokens['--primary']}` : 'none',
+                              border: '1px solid var(--border-light)'
+                            }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    height: '1px',
+                    background: 'var(--border-light)',
+                    margin: '0.3rem 0.45rem'
+                  }}
+                  role="separator"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="dropdown-action-btn dropdown-action-danger"
+                >
+                  <LogOut size={15} />
+                  <span>Log Out</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
-
-        {/* KampusKash Connect Button */}
-        {onNavigateTab && (
-          <button
-            type="button"
-            onClick={() => onNavigateTab('connect')}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.7rem' }}
-            title="KampusKash Connect — Friends & Profiles"
-          >
-            <Users size={14} />
-            <span>Connect</span>
-          </button>
-        )}
-
-        {/* Public Social Profile Button */}
-        {user?.id && (
-          <button
-            type="button"
-            onClick={() => setSelectedPublicProfileId(user.id)}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.7rem' }}
-            title="View Your Public Social Profile & Saved Spots"
-          >
-            <Globe size={14} />
-            <span>Public Profile</span>
-          </button>
-        )}
-
-        {/* Profile Pill Button */}
-        {onOpenProfileModal && (
-          <button
-            data-tour="profile-btn"
-            onClick={onOpenProfileModal}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 0.75rem' }}
-            title="Edit Profile & Avatar"
-            aria-label="Edit Profile"
-          >
-            <UserAvatar avatar={publicProfile?.avatarId || user?.avatar} name={displayName} size={24} showBorder={false} />
-            <span style={{ fontWeight: 600 }}>Profile</span>
-          </button>
-        )}
-
-        {/* Quick PDF Export */}
-        <button
-          data-tour="export-pdf-btn"
-          onClick={handleExportPDF}
-          className="btn btn-secondary btn-sm"
-          title="Export PDF Report"
-          aria-label="Export PDF"
-        >
-          <FileText size={15} />
-          <span>Export PDF</span>
-        </button>
-
-        {/* Log Out Button */}
-        <button
-          onClick={handleLogout}
-          className="btn btn-secondary btn-sm"
-          title="Log Out"
-          aria-label="Log Out"
-        >
-          <LogOut size={15} />
-          <span>Log Out</span>
-        </button>
       </div>
 
       {/* Right Mobile: Notifications + Avatar / Profile Dropdown Trigger */}
@@ -603,6 +619,37 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           color: var(--text-on-primary, #FFFFFF);
         }
 
+        .desktop-profile-trigger {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          padding: 0.2rem 0.5rem 0.2rem 0.25rem;
+          border-radius: 999px;
+          background: var(--bg-card-subtle);
+          border: 1px solid var(--border-light);
+          color: var(--text-main);
+          cursor: pointer;
+          min-height: 36px;
+          transition: background-color 150ms ease, transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+
+        .desktop-profile-trigger:hover {
+          background: color-mix(in srgb, var(--text-main) 10%, transparent);
+        }
+
+        .desktop-profile-dropdown {
+          position: absolute;
+          top: calc(100% + 8px);
+          right: 0;
+          width: 256px;
+          background: var(--surface-solid, var(--bg-card));
+          border: 1px solid var(--border-light);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-modal, 0 18px 40px -6px rgba(0, 0, 0, 0.6));
+          overflow: hidden;
+          z-index: 1000;
+        }
+
         .header-mobile-actions {
           display: none;
           position: relative;
@@ -709,7 +756,38 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           .header-desktop-actions {
             display: none;
           }
-          .header-mobile-actions {
+          .desktop-profile-trigger {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          padding: 0.2rem 0.5rem 0.2rem 0.25rem;
+          border-radius: 999px;
+          background: var(--bg-card-subtle);
+          border: 1px solid var(--border-light);
+          color: var(--text-main);
+          cursor: pointer;
+          min-height: 36px;
+          transition: background-color 150ms ease, transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+
+        .desktop-profile-trigger:hover {
+          background: color-mix(in srgb, var(--text-main) 10%, transparent);
+        }
+
+        .desktop-profile-dropdown {
+          position: absolute;
+          top: calc(100% + 8px);
+          right: 0;
+          width: 256px;
+          background: var(--surface-solid, var(--bg-card));
+          border: 1px solid var(--border-light);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-modal, 0 18px 40px -6px rgba(0, 0, 0, 0.6));
+          overflow: hidden;
+          z-index: 1000;
+        }
+
+        .header-mobile-actions {
             display: block;
             flex-shrink: 0;
           }
