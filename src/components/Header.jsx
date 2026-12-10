@@ -5,10 +5,11 @@ import { useFinance } from '../context/FinanceContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
 import UserAvatar from './UserAvatar';
+import KashLogoIcon from './KashLogoIcon';
 import NotificationBell from './social/NotificationBell';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
-export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigateTab, title = "Dashboard" }) {
+export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigateTab }) {
   const { user, logout } = useAuth();
   const { exportToPDF } = useFinance();
   const {
@@ -107,33 +108,28 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
   return (
     <header className="app-header">
-      {/* Left: Hamburger + Title */}
-      <div className="header-left-group" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: '1 1 200px' }}>
+      {/* Left: Consistent Clickable KampusKash Brand Header */}
+      <div className="header-left-group" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flexShrink: 0 }}>
         <button
           onClick={onOpenMobileMenu}
           className="btn btn-secondary btn-icon header-mobile-menu"
           aria-label="Open navigation menu"
           title="Open menu"
         >
-          <Menu size={22} />
+          <Menu size={20} />
         </button>
 
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <h2 className="header-page-title">
-            {title}
-          </h2>
-          <div className="header-subtitle" data-tour="header-greeting">
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Welcome back, <strong>{displayName}</strong>
-              {handleStr ? <span style={{ opacity: 0.8 }}> (@{handleStr})</span> : ''} 👋
-            </span>
-            {(publicProfile?.bio || user?.bio) && (
-              <span className="header-bio-pill" title={publicProfile?.bio || user?.bio}>
-                · &ldquo;{publicProfile?.bio || user?.bio}&rdquo;
-              </span>
-            )}
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => onNavigateTab && onNavigateTab('dashboard')}
+          className="header-brand-btn"
+          data-tour="header-greeting"
+          aria-label="KampusKash — Go to Dashboard"
+          title="Go to Dashboard"
+        >
+          <KashLogoIcon size={26} glow={true} decorative={true} />
+          <span className="header-brand-text">KampusKash</span>
+        </button>
       </div>
 
       {/* Right Desktop: Action Bar */}
@@ -347,9 +343,9 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
             aria-expanded={isProfileOpen}
             aria-label="User profile and quick actions menu"
           >
-            <UserAvatar avatar={publicProfile?.avatarId || user?.avatar} name={displayName} size={32} showBorder={false} />
+            <UserAvatar avatar={publicProfile?.avatarId || user?.avatar} name={displayName} size={28} showBorder={false} />
             <ChevronDown
-              size={16}
+              size={14}
               style={{
                 transition: 'transform var(--transition-fast)',
                 transform: isProfileOpen ? 'rotate(180deg)' : 'none'
@@ -499,16 +495,17 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           display: flex;
           align-items: center;
           justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 0.65rem 1rem;
-          padding: 1rem 1.75rem;
-          padding-top: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.65rem));
-          padding-left: max(1.75rem, env(safe-area-inset-left, 0px));
-          padding-right: max(1.75rem, env(safe-area-inset-right, 0px));
-          background: color-mix(in srgb, var(--bg-app) 92%, transparent);
+          flex-wrap: nowrap;
+          gap: 0.75rem;
+          min-height: calc(56px + env(safe-area-inset-top, 0px));
+          padding: 0 1.5rem;
+          padding-top: env(safe-area-inset-top, 0px);
+          padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+          padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+          background: color-mix(in srgb, var(--bg-app, #09090B) 92%, transparent);
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
-          border-bottom: 1px solid color-mix(in srgb, var(--border-light) 100%, transparent);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
           position: sticky;
           top: 0;
           z-index: 90;
@@ -516,33 +513,50 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
           box-sizing: border-box;
         }
 
-        .header-page-title {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: 1.35rem;
-          font-weight: 800;
-          color: var(--text-main);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+        [data-theme="light"] .app-header {
+          border-bottom-color: var(--border-light);
         }
 
-        .header-subtitle {
-          font-size: 0.82rem;
-          color: var(--text-muted);
-          display: flex;
+        .header-brand-btn {
+          display: inline-flex;
           align-items: center;
-          gap: 0.35rem;
-          margin-top: 0.15rem;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          gap: 0.55rem;
+          padding: 0.25rem 0.4rem 0.25rem 0.1rem;
+          margin: 0;
+          background: transparent;
+          border: none;
+          border-radius: var(--radius-md, 10px);
+          cursor: pointer;
+          color: var(--text-main, #FFFFFF);
+          text-decoration: none;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), opacity 150ms ease;
         }
 
-        .header-bio-pill {
-          overflow: hidden;
-          text-overflow: ellipsis;
+        .header-brand-btn:hover {
+          opacity: 0.9;
+        }
+
+        .header-brand-btn:active {
+          transform: scale(0.97);
+        }
+
+        .header-brand-btn:focus-visible {
+          outline: 2px solid var(--primary);
+          outline-offset: 2px;
+        }
+
+        .header-brand-text {
+          font-family: 'Plus Jakarta Sans', var(--font-sans);
+          font-size: 1.05rem;
+          font-weight: 700;
+          letter-spacing: -0.025em;
+          color: #FFFFFF;
+          line-height: 1;
           white-space: nowrap;
-          max-width: 220px;
+        }
+
+        [data-theme="light"] .header-brand-text {
+          color: var(--text-main);
         }
 
         .header-desktop-actions {
@@ -601,15 +615,15 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
         .mobile-profile-trigger {
           display: flex;
           align-items: center;
-          gap: 0.4rem;
+          gap: 0.3rem;
           background: var(--bg-card-subtle);
           border: 1px solid var(--border-light);
-          padding: 0.35rem 0.65rem;
-          border-radius: 24px;
+          padding: 0.22rem 0.5rem 0.22rem 0.28rem;
+          border-radius: 999px;
           color: var(--text-main);
           cursor: pointer;
-          min-height: 44px;
-          transition: background var(--transition-fast);
+          min-height: 36px;
+          transition: background-color 150ms ease, transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1));
         }
 
         .mobile-profile-trigger:hover,
@@ -676,31 +690,21 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
         }
 
         @media (max-width: 1440px) {
-          .header-date-pill,
-          .header-bio-pill {
+          .header-date-pill {
             display: none !important;
           }
         }
 
         @media (max-width: 960px) {
           .app-header {
-            flex-wrap: nowrap;
-            padding: 0.85rem 1rem;
-            padding-top: max(0.95rem, calc(env(safe-area-inset-top, 0px) + 0.55rem));
+            min-height: calc(56px + env(safe-area-inset-top, 0px));
+            padding: 0 1rem;
+            padding-top: env(safe-area-inset-top, 0px);
             padding-left: max(1rem, env(safe-area-inset-left, 0px));
             padding-right: max(1rem, env(safe-area-inset-right, 0px));
           }
-          .header-left-group {
-            flex: 1 1 0% !important;
-          }
           .header-mobile-menu {
             display: none !important;
-          }
-          .header-page-title {
-            font-size: 1.15rem;
-          }
-          .header-subtitle {
-            font-size: 0.75rem;
           }
           .header-desktop-actions {
             display: none;
@@ -713,20 +717,18 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
         @media (max-width: 480px) {
           .app-header {
-            padding: 0.65rem 0.75rem;
-            padding-top: max(0.85rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
-            padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-            padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+            min-height: calc(56px + env(safe-area-inset-top, 0px));
+            padding: 0 0.85rem;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-left: max(0.85rem, env(safe-area-inset-left, 0px));
+            padding-right: max(0.85rem, env(safe-area-inset-right, 0px));
             gap: 0.5rem;
           }
-          .header-page-title {
-            font-size: 1.02rem;
-          }
-          .header-subtitle {
-            font-size: 0.7rem;
+          .header-brand-text {
+            font-size: 1rem;
           }
           .mobile-profile-trigger {
-            padding: 0.3rem 0.5rem;
+            padding: 0.2rem 0.45rem 0.2rem 0.25rem;
           }
         }
       `}</style>
