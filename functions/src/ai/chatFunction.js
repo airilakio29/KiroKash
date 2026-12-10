@@ -4,36 +4,56 @@
  * and calls the AI provider.
  */
 
-import { SYSTEM_PROMPT } from './systemPrompt.js';
+import { SYSTEM_PROMPT, PROMPT_INJECTION_REFUSAL } from './systemPrompt.js';
 import {
   buildFinancialSummary,
   formatContextForPrompt,
-  sanitizeUserInput
+  sanitizeUserInput,
+  detectPromptInjectionAttempt
 } from './financialContextService.js';
 import { executeAIChat } from './groqProvider.js';
 import { extractAndStripActionBlocks, deduplicateActions } from './actionParser.js';
 import { verifyFirebaseAuthToken } from '../auth/verifyToken.js';
 
-// In-memory rate limiter: uid -> [timestamps]
+// In-memory rate limiter: `${bucket}:${uid}` -> [timestamps]
 const rateLimitMap = new Map();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const MAX_REQUESTS_PER_WINDOW = 15;
+const DEFAULT_CHAT_COOLDOWN_MS = 1200;
 
 /**
- * Basic in-memory rate limiting check
+ * Per-user server-side rate limiting with sliding per-minute window and optional cooldown.
+ * Calling checkRateLimit(uid) with no options preserves the 15 req/min cap.
  */
-export function checkRateLimit(uid) {
+export function checkRateLimit(uid, options = {}) {
   if (!uid) return { allowed: false, error: 'Unauthorized request.' };
 
+  const bucket = options.bucket || 'default';
+  const windowMs = Number(options.windowMs) > 0 ? Number(options.windowMs) : RATE_LIMIT_WINDOW_MS;
+  const maxRequests = Number(options.maxRequests) > 0 ? Number(options.maxRequests) : MAX_REQUESTS_PER_WINDOW;
+  const cooldownMs = Number(options.cooldownMs) > 0 ? Number(options.cooldownMs) : 0;
+
+  const key = `${bucket}:${uid}`;
   const now = Date.now();
-  const timestamps = rateLimitMap.get(uid) || [];
+  const timestamps = rateLimitMap.get(key) || [];
 
   // Filter out timestamps older than the window
-  const recent = timestamps.filter(t => now - t < RATE_LIMIT_WINDOW_MS);
+  const recent = timestamps.filter(t => now - t < windowMs);
 
-  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+  if (cooldownMs > 0 && recent.length > 0) {
+    const lastTs = recent[recent.length - 1];
+    if (now - lastTs < cooldownMs) {
+      const waitSec = Math.max(1, Math.ceil((cooldownMs - (now - lastTs)) / 1000));
+      return {
+        allowed: false,
+        error: `Please wait ${waitSec}s before sending another message.`
+      };
+    }
+  }
+
+  if (recent.length >= maxRequests) {
     const oldest = recent[0];
-    const retryAfterSeconds = Math.ceil((RATE_LIMIT_WINDOW_MS - (now - oldest)) / 1000);
+    const retryAfterSeconds = Math.ceil((windowMs - (now - oldest)) / 1000);
     return {
       allowed: false,
       error: `Rate limit exceeded. Please wait ${retryAfterSeconds}s before sending another message.`
@@ -41,8 +61,50 @@ export function checkRateLimit(uid) {
   }
 
   recent.push(now);
-  rateLimitMap.set(uid, recent);
+  rateLimitMap.set(key, recent);
   return { allowed: true };
+}
+
+/**
+ * Strictly scopes financial context passed to Kash AI to the authenticated UID.
+ * Rejects spoofed profile IDs and drops any record carrying a foreign userId.
+ */
+export function scopeUserDataToUid(userData = {}, authenticatedUid) {
+  if (!userData || typeof userData !== 'object') {
+    return { valid: true, scopedData: {} };
+  }
+  const rawProfile = userData.profile && typeof userData.profile === 'object' ? userData.profile : {};
+  const claimedId = rawProfile.id || rawProfile.uid || null;
+  if (claimedId && authenticatedUid && String(claimedId) !== String(authenticatedUid)) {
+    return {
+      valid: false,
+      error: 'Forbidden: Financial context does not match the authenticated user.'
+    };
+  }
+
+  const filterOwned = (list) =>
+    Array.isArray(list)
+      ? list.filter((item) => {
+          if (!item || typeof item !== 'object') return false;
+          const owner = item.userId || item.uid;
+          return !owner || String(owner) === String(authenticatedUid);
+        })
+      : [];
+
+  return {
+    valid: true,
+    scopedData: {
+      profile: {
+        ...rawProfile,
+        id: authenticatedUid
+      },
+      accounts: filterOwned(userData.accounts),
+      transactions: filterOwned(userData.transactions),
+      budgets: filterOwned(userData.budgets),
+      savingsGoals: filterOwned(userData.savingsGoals),
+      categories: filterOwned(userData.categories)
+    }
+  };
 }
 
 /**
@@ -135,8 +197,11 @@ export async function handleAIChatRequest(req, res, options = {}) {
 
     const uid = authUser.uid;
 
-    // 2. Rate Limiting Check
-    const rateCheck = checkRateLimit(uid);
+    // 2. Rate Limiting Check (15 req/min + cooldown)
+    const rateCheck = checkRateLimit(uid, {
+      bucket: 'chat',
+      cooldownMs: options.skipCooldown ? 0 : DEFAULT_CHAT_COOLDOWN_MS
+    });
     if (!rateCheck.allowed) {
       return res.status(429).json({
         error: rateCheck.error
@@ -148,7 +213,7 @@ export async function handleAIChatRequest(req, res, options = {}) {
       message,
       conversationId = `conv-${Date.now()}`,
       history = [],
-      userData = {}
+      userData: rawUserData = {}
     } = req.body || {};
 
     const cleanMessage = sanitizeUserInput(message, 1000);
@@ -158,8 +223,28 @@ export async function handleAIChatRequest(req, res, options = {}) {
       });
     }
 
-    // 4. Build Financial Context
-    // Only process financial context for the verified authenticated user
+    // 3b. Prompt-Injection & Jailbreak Pre-Filter (OWASP LLM01)
+    if (detectPromptInjectionAttempt(cleanMessage)) {
+      return res.status(200).json({
+        success: true,
+        conversationId,
+        reply: PROMPT_INJECTION_REFUSAL,
+        proposedAction: null,
+        proposedActions: [],
+        provider: 'security-guard',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    // 4. Strictly Scope Financial Context to Authenticated UID
+    const scopedResult = scopeUserDataToUid(rawUserData, uid);
+    if (!scopedResult.valid) {
+      return res.status(403).json({
+        error: scopedResult.error
+      });
+    }
+    const userData = scopedResult.scopedData;
+
     const summary = buildFinancialSummary(userData);
     const financialContextText = formatContextForPrompt(summary);
 

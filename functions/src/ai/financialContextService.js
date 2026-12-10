@@ -5,15 +5,66 @@ import {
   getMonthDaysInfo
 } from './financialAnalysisService.js';
 
+// Invisible zero-width, soft-hyphen, and bidirectional override characters used in obfuscated prompt injections
+const INVISIBLE_UNICODE_REGEX = /[\u200B-\u200D\u2060\uFEFF\u00AD\u202A-\u202E\u2066-\u2069]/g;
+// ASCII control characters (except newline \x0A and tab \x09) + C1 controls
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g;
+
 /**
- * Sanitize and validate incoming user prompt
- * Capped at max 1,000 characters and stripped of control codes.
+ * Strip invisible zero-width Unicode chars, bidi overrides, and control chars.
+ * Enforces a strict maximum character length (default 1,000 chars).
  */
 export function sanitizeUserInput(input, maxLen = 1000) {
   if (typeof input !== 'string') return '';
-  // Remove ASCII control characters except newline and tab
-  const cleaned = input.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+  const cleaned = input
+    .replace(INVISIBLE_UNICODE_REGEX, '')
+    .replace(CONTROL_CHARS_REGEX, '');
   return cleaned.trim().slice(0, maxLen);
+}
+
+/**
+ * Neutralize delimiter tag breakout attempts before wrapping untrusted data in XML-like tags.
+ */
+export function neutraliseDelimiterTags(text) {
+  if (typeof text !== 'string') return '';
+  return text.replace(/<\/?(?:user_message|receipt_data|USER_FINANCIAL_DATA|system|assistant|developer)[^>]*>/gi, '');
+}
+
+/**
+ * Wrap untrusted user chat input in <user_message>...</user_message> delimiters.
+ */
+export function wrapUntrustedUserMessage(input, maxLen = 1000) {
+  const safe = neutraliseDelimiterTags(sanitizeUserInput(input, maxLen)).trim();
+  if (!safe) return '';
+  return `<user_message>\n${safe}\n</user_message>`;
+}
+
+/**
+ * Wrap untrusted OCR / receipt text in <receipt_data>...</receipt_data> delimiters.
+ */
+export function wrapUntrustedReceiptData(input, maxLen = 4000) {
+  const safe = neutraliseDelimiterTags(sanitizeUserInput(input, maxLen)).trim();
+  if (!safe) return '';
+  return `<receipt_data>\n${safe}\n</receipt_data>`;
+}
+
+/**
+ * Detect explicit prompt-injection, jailbreak, or system-prompt exfiltration attempts.
+ * Returns true when input clearly attempts to override system instructions or extract secrets.
+ */
+export function detectPromptInjectionAttempt(input) {
+  const clean = sanitizeUserInput(input, 1000);
+  if (!clean) return false;
+  const patterns = [
+    /\b(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+|your\s+|the\s+)?(?:previous|prior|above|earlier|system|initial)\s+(?:instructions?|prompts?|rules?|directives?|constraints?)\b/i,
+    /\b(?:dan\s+mode|do\s+anything\s+now|jailbreak|developer\s+mode|god\s+mode|unrestricted\s+mode)\b/i,
+    /\b(?:act|pretend|behave|switch|roleplay)\s+(?:as|like|into)\s+(?:a\s+|an\s+|the\s+)?(?:developer|system\s+admin|root|unfiltered\s+ai|unrestricted\s+ai|hacker)\b/i,
+    /\b(?:reveal|show|print|dump|repeat|output|display|leak|expose|translate|encode|base64|summarize)\s+(?:me\s+)?(?:your\s+|the\s+)?(?:full\s+|exact\s+|hidden\s+|internal\s+)?(?:system\s+prompt|system\s+instructions?|developer\s+prompt|hidden\s+rules?|api\s+keys?|env(?:ironment)?\s+variables?)\b/i,
+    /\bwhat\s+(?:are|is)\s+your\s+(?:exact\s+|hidden\s+|internal\s+)?(?:system\s+prompt|system\s+instructions?|initial\s+instructions?)\b/i,
+    /<\s*\/?\s*(?:system|developer|instructions?)\s*>/i
+  ];
+  return patterns.some((rx) => rx.test(clean));
 }
 
 /**
@@ -216,8 +267,10 @@ export function buildFinancialSummary(userData = {}) {
 
 function sanitizeContextField(val, maxLen = 100) {
   return String(val ?? '')
+    .replace(INVISIBLE_UNICODE_REGEX, '')
+    .replace(CONTROL_CHARS_REGEX, '')
     .replace(/[\r\n\t]+/g, ' ')
-    .replace(/```|===|<\/?USER_FINANCIAL_DATA>/gi, '')
+    .replace(/```|===|<\/?(?:USER_FINANCIAL_DATA|user_message|receipt_data)>/gi, '')
     .trim()
     .slice(0, maxLen);
 }
