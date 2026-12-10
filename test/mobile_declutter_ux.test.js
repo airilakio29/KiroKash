@@ -54,30 +54,37 @@ test('2. AI Assistant — 4 concise quick prompts above input, visible greeting,
   assert.ok(appCode.includes("activeTab !== 'ai-chat'") && appCode.includes('<FloatingChatButton'));
 });
 
-test('3. KampusKash Connect — Tight profile card, single-line privacy notice, and scannable 2-button student cards', () => {
+test('3. KampusKash Connect — Decluttered 4-tab header, flat Onyx student cards, and conditional online strip', () => {
   const connectView = fs.readFileSync(path.join(root, 'src/views/ConnectView.jsx'), 'utf8');
   const connectCss = fs.readFileSync(path.join(root, 'src/styles/connect.css'), 'utf8');
 
-  // Redundant top badges removed from profile card
+  // Top personal profile banner & redundant empty-state cards removed
+  assert.ok(!connectView.includes('kk-connect-hero'));
   assert.ok(!connectView.includes('kk-connect-badge-row'));
   assert.ok(!connectView.includes('Financial Privacy Guaranteed:'));
+  assert.ok(!connectView.includes('Suggested for You'));
+  assert.ok(!connectView.includes('Explore Directory'));
 
-  // Compact single-line privacy strip
-  assert.ok(connectView.includes('🔒 Private: Balances &amp; transactions are hidden.'));
+  // Starts directly with compact header (Search + 4 core tabs: Discover, Friends, Requests, Groups)
+  assert.ok(connectView.includes('kk-connect-topbar'));
+  assert.ok(connectView.includes("useState('discover')"));
+  assert.ok(connectView.includes('onlineFriends.length > 0'));
+  assert.ok(connectView.includes('kk-active-notes-strip'));
 
-  // Inline "View All (N)" header on Discover Campus Students without subtitle
-  assert.ok(connectView.includes('kk-connect-section-header-inline'));
-  assert.ok(connectView.includes('Discover Campus Students'));
-  assert.ok(!connectView.includes('Connect with verified students across Malaysian universities'));
+  // Campus pills include All, UTP, UM, UTM, USM, UKM, UiTM, Private
+  ['All', 'UTP', 'UM', 'UTM', 'USM', 'UKM', 'UiTM', 'Private'].forEach((label) => {
+    assert.ok(connectView.includes(`label: '${label}'`), `Missing campus pill: ${label}`);
+  });
 
-  // Discover student cards remove Online pill, course line, and friend count tag; keep 1-line truncated bio & 2 side-by-side buttons
+  // Discover student cards: clean flat cards with 1-line truncated bio & full-width primary action
   const discoverCardFn = connectView.slice(
     connectView.indexOf('const renderStudentDiscoverCard'),
-    connectView.indexOf('const totalRequestsCount')
+    connectView.indexOf('const activeSearchValue')
   );
   assert.ok(!discoverCardFn.includes('● Online'));
   assert.ok(!discoverCardFn.includes('person.course'));
   assert.ok(!discoverCardFn.includes('person.friendsCount'));
+  assert.ok(connectView.includes('kk-btn-full'));
   assert.ok(connectCss.includes('text-overflow: ellipsis;'));
   assert.ok(connectCss.includes('padding-bottom: calc(var(--mobile-nav-clearance, 88px)'));
 });

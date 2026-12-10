@@ -408,9 +408,10 @@ test('Scenario 12 & 13: Firestore Security Rules & Responsive Connect Redesign V
     const connectCssCode = fs.readFileSync(path.resolve('src/styles/connect.css'), 'utf8');
     const modalCode = fs.readFileSync(path.resolve('src/components/social/PublicProfileModal.jsx'), 'utf8');
 
-    assert.ok(connectViewCode.includes('Friends Online'), 'ConnectView must feature Friends Online section');
-    assert.ok(connectViewCode.includes('Incoming Friend Requests'), 'ConnectView must feature Incoming Friend Requests preview');
-    assert.ok(connectViewCode.includes('Suggested for You'), 'ConnectView must feature Suggested Friends section');
+    assert.ok(!connectViewCode.includes('kk-connect-hero'), 'ConnectView must omit the redundant top profile banner card');
+    assert.ok(connectViewCode.includes("useState('discover')"), 'ConnectView must default to the Discover tab');
+    assert.ok(connectViewCode.includes('kk-active-notes-strip'), 'ConnectView must render compact active friends strip only when friends are online');
+    assert.ok(!connectViewCode.includes('Suggested for You'), 'ConnectView must remove redundant Suggested for You empty-state card');
     assert.ok(connectViewCode.includes('ConfirmModal'), 'ConnectView must use ConfirmModal for destructive actions');
     assert.ok(connectViewCode.includes('useToast'), 'ConnectView must provide toast notifications');
     assert.ok(modalCode.includes('createPortal'), 'PublicProfileModal must render via createPortal');
