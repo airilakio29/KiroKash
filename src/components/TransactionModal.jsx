@@ -229,14 +229,32 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
       isOpen={isOpen}
       onClose={onClose}
       ariaLabelledBy="tx-modal-title"
-      contentStyle={{ maxHeight: '90vh', overflowY: 'auto' }}
+      backdropClassName="modal-overlay overflow-x-hidden max-w-[100vw] w-full touch-pan-y overscroll-contain"
+      contentClassName="modal-content overflow-x-hidden max-w-full w-full touch-pan-y overscroll-contain"
+      backdropStyle={{
+        zIndex: 1250,
+        overflowX: 'hidden',
+        touchAction: 'pan-y',
+        overscrollBehavior: 'contain'
+      }}
+      contentStyle={{
+        maxHeight: '90dvh',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        overscrollBehavior: 'contain',
+        touchAction: 'pan-y',
+        width: '100%',
+        maxWidth: 'min(500px, 100vw)',
+        boxSizing: 'border-box',
+        paddingBottom: 'max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1.25rem))'
+      }}
       mobileVariant="sheet"
     >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-          <h3 id="tx-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', minWidth: 0, maxWidth: '100%', gap: '0.75rem' }}>
+          <h3 id="tx-modal-title" style={{ fontFamily: 'Plus Jakarta Sans', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {initialData && initialData.id ? 'Edit Transaction' : 'Add New Transaction'}
           </h3>
-          <button onClick={onClose} className="btn btn-secondary btn-icon" aria-label="Close" type="button">
+          <button onClick={onClose} className="btn btn-secondary btn-icon" style={{ flexShrink: 0 }} aria-label="Close" type="button">
             <X size={18} />
           </button>
         </div>
@@ -249,19 +267,22 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
             borderRadius: 'var(--radius-sm)',
             fontSize: '0.85rem',
             marginBottom: '1rem',
-            fontWeight: 500
+            fontWeight: 500,
+            maxWidth: '100%',
+            minWidth: 0,
+            overflowWrap: 'anywhere'
           }}>
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="w-full max-w-full min-w-0" style={{ width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
           {/* Income / Expense Toggle */}
-          <div data-tour="transaction-type" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
+          <div data-tour="transaction-type" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', minWidth: 0, maxWidth: '100%' }}>
             <button
               type="button"
               className={`btn ${type === 'expense' ? 'btn-danger' : 'btn-secondary'}`}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 0 }}
               onClick={() => {
                 setType('expense');
                 setCategoryId('');
@@ -272,7 +293,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
             <button
               type="button"
               className={`btn ${type === 'income' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 0 }}
               onClick={() => {
                 setType('income');
                 setCategoryId('');
@@ -283,7 +304,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
           </div>
 
           {/* Upload Receipt Section: Take Photo (Live Camera) or Upload File */}
-          <div className="form-group" style={{ marginBottom: '1.15rem' }}>
+          <div className="form-group min-w-0 max-w-full" style={{ marginBottom: '1.15rem', minWidth: 0, maxWidth: '100%' }}>
             <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <Receipt size={14} color="var(--primary)" />
               <span>Upload Receipt (Optional)</span>
@@ -299,7 +320,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
               tabIndex={-1}
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '0.55rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
               <button
                 type="button"
                 onClick={() => setIsScannerOpen(true)}
@@ -307,6 +328,8 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                 className="btn btn-secondary"
                 style={{
                   minHeight: '42px',
+                  minWidth: 0,
+                  maxWidth: '100%',
                   fontSize: '0.83rem',
                   fontWeight: 600,
                   display: 'inline-flex',
@@ -316,8 +339,8 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                   borderColor: 'color-mix(in srgb, var(--primary) 35%, var(--border-light))'
                 }}
               >
-                <Camera size={15} color="var(--primary)" />
-                <span>Take Photo</span>
+                <Camera size={15} color="var(--primary)" style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Take Photo</span>
               </button>
 
               <button
@@ -327,6 +350,8 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                 className="btn btn-secondary"
                 style={{
                   minHeight: '42px',
+                  minWidth: 0,
+                  maxWidth: '100%',
                   fontSize: '0.83rem',
                   fontWeight: 600,
                   display: 'inline-flex',
@@ -335,13 +360,14 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                   gap: '0.4rem'
                 }}
               >
-                <Upload size={15} />
-                <span>Upload File</span>
+                <Upload size={15} style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Upload File</span>
               </button>
             </div>
 
             {receiptPreviewUrl && (
               <div
+                className="min-w-0 max-w-full"
                 style={{
                   marginTop: '0.6rem',
                   padding: '0.55rem 0.7rem',
@@ -350,7 +376,12 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                   border: '1px solid var(--border-light)',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.65rem'
+                  gap: '0.65rem',
+                  width: '100%',
+                  maxWidth: '100%',
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  boxSizing: 'border-box'
                 }}
               >
                 <img
@@ -365,7 +396,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                     flexShrink: 0
                   }}
                 />
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
                   <div
                     style={{
                       fontSize: '0.78rem',
@@ -385,15 +416,18 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                       display: 'flex',
                       alignItems: 'center',
                       gap: '0.3rem',
-                      marginTop: '2px'
+                      marginTop: '2px',
+                      minWidth: 0
                     }}
                   >
                     {isScanningReceipt ? (
-                      <Loader2 size={12} className="spin-icon" />
+                      <Loader2 size={12} className="spin-icon" style={{ flexShrink: 0 }} />
                     ) : (
-                      <CheckCircle2 size={12} color="var(--income)" />
+                      <CheckCircle2 size={12} color="var(--income)" style={{ flexShrink: 0 }} />
                     )}
-                    <span>{receiptStatusText || 'Receipt attached'}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {receiptStatusText || 'Receipt attached'}
+                    </span>
                   </div>
                 </div>
                 <button
@@ -411,9 +445,9 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
           </div>
 
           {/* Amount Input with RM prefix */}
-          <div className="form-group">
+          <div className="form-group min-w-0 max-w-full">
             <label className="form-label">Amount (RM)</label>
-            <div style={{ position: 'relative' }}>
+            <div style={{ position: 'relative', width: '100%', maxWidth: '100%', minWidth: 0 }}>
               <span style={{
                 position: 'absolute',
                 left: '1rem',
@@ -430,8 +464,8 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
                 step="0.01"
                 min="0.01"
                 required
-                className="form-control"
-                style={{ paddingLeft: '3.2rem', fontSize: '1.1rem', fontWeight: 700 }}
+                className="form-control w-full max-w-full min-w-0"
+                style={{ paddingLeft: '3.2rem', fontSize: '1.1rem', fontWeight: 700, width: '100%', maxWidth: '100%', minWidth: 0 }}
                 placeholder="0.00"
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
@@ -440,12 +474,13 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
           </div>
 
           {/* Title Input */}
-          <div className="form-group">
+          <div className="form-group min-w-0 max-w-full">
             <label className="form-label">Title / Description</label>
             <input
               type="text"
               required
-              className="form-control"
+              className="form-control w-full max-w-full min-w-0"
+              style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}
               placeholder="e.g. Cafeteria Lunch, PTPTN Loan"
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -454,7 +489,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
           </div>
 
           {/* Category Dropdown */}
-          <div className="form-group">
+          <div className="form-group min-w-0 max-w-full">
             <label className="form-label" htmlFor="tx-category">Category</label>
             <CategoryCombobox
               id="tx-category"
@@ -472,11 +507,12 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
           </div>
 
           {/* Account Dropdown */}
-          <div className="form-group">
+          <div className="form-group min-w-0 max-w-full">
             <label className="form-label">Account (Optional)</label>
             <select
               data-tour="transaction-account"
-              className="form-control"
+              className="form-control w-full max-w-full min-w-0"
+              style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}
               value={accountId}
               onChange={e => setAccountId(e.target.value)}
             >
@@ -489,24 +525,34 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
             </select>
           </div>
 
-          {/* Date Picker */}
-          <div className="form-group">
+          {/* Date Picker (iOS Safari width-clamped) */}
+          <div className="form-group min-w-0 max-w-full" style={{ minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
             <label className="form-label">Date</label>
             <input
               type="date"
               required
-              className="form-control"
+              className="form-control w-full max-w-full min-w-0 block appearance-none"
+              style={{
+                width: '100%',
+                maxWidth: '100%',
+                minWidth: 0,
+                display: 'block',
+                WebkitAppearance: 'none',
+                appearance: 'none',
+                boxSizing: 'border-box'
+              }}
               value={date}
               onChange={e => setDate(e.target.value)}
             />
           </div>
 
           {/* Note Input */}
-          <div className="form-group">
+          <div className="form-group min-w-0 max-w-full">
             <label className="form-label">Optional Note</label>
             <input
               type="text"
-              className="form-control"
+              className="form-control w-full max-w-full min-w-0"
+              style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}
               placeholder="Add details, receipt reference..."
               value={note}
               onChange={e => setNote(e.target.value)}
@@ -515,22 +561,23 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
           </div>
 
           {/* Recurring Checkbox */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem', minWidth: 0, maxWidth: '100%' }}>
             <input
               type="checkbox"
               id="isRecurring"
               checked={isRecurring}
               onChange={e => setIsRecurring(e.target.checked)}
-              style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+              style={{ cursor: 'pointer', width: '16px', height: '16px', flexShrink: 0 }}
             />
-            <label htmlFor="isRecurring" style={{ fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Repeat size={14} color="var(--primary)" /> Recurring monthly expense / income
+            <label htmlFor="isRecurring" style={{ fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+              <Repeat size={14} color="var(--primary)" style={{ flexShrink: 0 }} />
+              <span>Recurring monthly expense / income</span>
             </label>
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button type="button" onClick={onClose} disabled={isSubmitting} className="btn btn-secondary" style={{ flex: 1 }}>
+          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="btn btn-secondary" style={{ flex: 1, minWidth: 0 }}>
               Cancel
             </button>
             <button
@@ -538,7 +585,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
               type="submit"
               disabled={isSubmitting}
               className="btn btn-primary"
-              style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+              style={{ flex: 1, minWidth: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
             >
               {isSubmitting ? (
                 <>
