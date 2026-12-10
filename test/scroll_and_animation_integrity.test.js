@@ -80,3 +80,19 @@ test('4. First-click animation entrances use true @keyframes, deferred heavy mou
   assert.ok(exploreView.includes('loadExploreMap') && exploreView.includes('useDeferredMount'), 'ExploreView must use preloaded map and deferred mount');
   assert.ok(communityView.includes('useDeferredMount'), 'CommunityView (Spot Jimat) must defer heavy feed render until after shell frame 0');
 });
+
+test('5. Add Transaction modal locks horizontal scroll, clamps iOS date input width, and sits above bottom nav', () => {
+  const txModal = fs.readFileSync(path.join(root, 'src/components/TransactionModal.jsx'), 'utf8');
+  const indexCss = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
+
+  // Vertical-only scroll containment on modal wrapper & panel
+  assert.ok(txModal.includes('overflow-x-hidden') && txModal.includes('touch-pan-y') && txModal.includes('overscroll-contain'));
+  assert.ok(txModal.includes("overflowX: 'hidden'") && txModal.includes("touchAction: 'pan-y'") && txModal.includes("overscrollBehavior: 'contain'"));
+  assert.ok(txModal.includes('zIndex: 1250'), 'TransactionModal backdrop must layer above mobile bottom nav (950)');
+
+  // iOS Safari <input type="date"> width clamp
+  assert.ok(txModal.includes('w-full max-w-full min-w-0 block appearance-none'));
+  assert.ok(indexCss.includes('input[type="date"].form-control'));
+  assert.ok(indexCss.includes('-webkit-appearance: none;'));
+  assert.ok(indexCss.includes('z-index: 1200;'));
+});
