@@ -52,6 +52,7 @@ export default function Sidebar({
   setActiveTab,
   onOpenAddTransaction,
   onOpenProfileModal,
+  onOpenReceiptScanner,
   isMobileOpen,
   setIsMobileOpen,
   hideMobileBottomNav = false,
@@ -430,21 +431,17 @@ export default function Sidebar({
           <button
             type="button"
             data-tour="mobile-scan-pay-btn"
-            className={`mobile-bottom-qr-btn ${activeTab === 'pay' ? 'active' : ''}`}
+            className="mobile-bottom-qr-btn"
             onClick={() => {
-              if (!hasVisitedPay) {
-                try {
-                  localStorage.setItem('kirokash_visited_pay_tab', 'true');
-                } catch {}
-                setHasVisitedPay(true);
+              if (typeof onOpenReceiptScanner === 'function') {
+                onOpenReceiptScanner();
               }
-              // Center button opens camera scanner immediately (fastest path!)
-              setActiveTab('pay', 'scan');
             }}
-            aria-label={t('scanQrBtnLabel') || 'Scan QR'}
+            title={t('scanReceiptBtnLabel') || 'Scan Receipt'}
+            aria-label={t('scanReceiptBtnLabel') || 'Scan Receipt'}
           >
             <span className="mobile-bottom-qr-circle">
-              {/* Authentic Scanner QR icon with framing corners */}
+              {/* Sleek Receipt-in-Camera-Frame Scanner Icon */}
               <svg
                 className="mobile-bottom-qr-icon"
                 width="24"
@@ -452,23 +449,20 @@ export default function Sidebar({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.3"
+                strokeWidth="2.1"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-                <path d="M16 4h3a1 1 0 0 1 1 1v3" />
-                <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                <path d="M8 20H5a1 1 0 0 1-1-1v-3" />
-                <rect x="7" y="7" width="3" height="3" fill="currentColor" stroke="none" rx="0.5" />
-                <rect x="14" y="7" width="3" height="3" fill="currentColor" stroke="none" rx="0.5" />
-                <rect x="7" y="14" width="3" height="3" fill="currentColor" stroke="none" rx="0.5" />
-                <path d="M14 14h1v1h-1z" fill="currentColor" />
-                <path d="M16 16h1v1h-1z" fill="currentColor" />
-                <path d="M14 17h3" strokeWidth="1.8" />
+                <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8" />
+                <path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8" />
+                <path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16" />
+                <path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+                <path d="M8.5 7.5h7v9l-1.75-1.15L12 16.5l-1.75-1.15L8.5 16.5v-9z" strokeWidth="1.8" />
+                <path d="M10.5 10.5h3" strokeWidth="1.7" />
+                <path d="M10.5 13h2" strokeWidth="1.7" />
               </svg>
             </span>
-            <span className="mobile-bottom-qr-label">{t('scanQrBtnLabel') || 'Scan QR'}</span>
+            <span className="mobile-bottom-qr-label">{t('scanReceiptBtnLabel') || 'Scan Receipt'}</span>
           </button>
         </div>
 

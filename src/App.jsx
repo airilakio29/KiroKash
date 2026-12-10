@@ -40,6 +40,7 @@ import FloatingChatButton from './components/AIChat/FloatingChatButton';
 import FloatingNavButton from './components/FloatingNavButton';
 
 import TransactionModal from './components/TransactionModal';
+import ReceiptScannerModal from './components/ReceiptScannerModal';
 import BudgetModal from './components/BudgetModal';
 import SavingsModal from './components/SavingsModal';
 import CategoryModal from './components/CategoryModal';
@@ -243,8 +244,9 @@ function AppLayout({
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
 
-  // Floating AI Assistant State
+  // Floating AI Assistant State & Live Receipt Camera Modal State
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
+  const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
 
   // Prefetch heavy lazy chunks (e.g., Leaflet ExploreMap) during browser idle time
   useEffect(() => scheduleIdlePreloads(), []);
@@ -324,6 +326,7 @@ function AppLayout({
           <TransactionsView
             onOpenAddTransaction={handleOpenAddTransaction}
             onEditTransaction={handleEditTransaction}
+            onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
           />
         );
       case 'budgets':
@@ -422,6 +425,7 @@ function AppLayout({
         setActiveTab={handleTabChange}
         onOpenAddTransaction={handleOpenAddTransaction}
         onOpenProfileModal={handleOpenProfileModal}
+        onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
         isMobileOpen={isMobileOpen}
         setIsMobileOpen={setIsMobileOpen}
         hideMobileBottomNav={hideMobileBottomNav}
@@ -471,6 +475,18 @@ function AppLayout({
         isOpen={isTransactionModalOpen}
         onClose={() => setIsTransactionModalOpen(false)}
         initialData={editingTransaction}
+      />
+
+      <ReceiptScannerModal
+        isOpen={isReceiptScannerOpen}
+        onClose={() => setIsReceiptScannerOpen(false)}
+        onCapture={(file, previewUrl) => {
+          handleOpenAddTransaction({
+            type: 'expense',
+            receiptFile: file,
+            receiptPreviewUrl: previewUrl
+          });
+        }}
       />
 
       <BudgetModal
