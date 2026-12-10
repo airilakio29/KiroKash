@@ -439,11 +439,19 @@ service cloud.firestore {
             && request.resource.data.participants.size() >= 1
             && request.resource.data.adminIds is list
             && request.auth.uid in request.resource.data.adminIds) ||
-          (request.resource.data.type != 'group' && request.resource.data.participants.size() == 2)
+          (request.resource.data.type != 'group'
+            && request.resource.data.participants.size() == 2
+            && (!('status' in request.resource.data)
+              || request.resource.data.status == 'active'
+              || (request.resource.data.status == 'pending_request'
+                && request.resource.data.requestedBy == request.auth.uid
+                && request.resource.data.recipientId in request.resource.data.participants
+                && request.resource.data.recipientId != request.auth.uid)))
         )
         && request.auth.uid in request.resource.data.participants;
 
-      // Non-admin participants may ONLY update message preview/unread metadata (never adminIds/participants).
+      // Non-admin participants may ONLY update message preview/unread metadata,
+      // or accept/decline/hide a direct message request.
       // Group admins may manage membership/settings while keeping type & creatorId immutable.
       allow update: if isSignedIn()
         && request.auth.uid in resource.data.participants
@@ -451,6 +459,18 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'lastMessage', 'lastMessageAt', 'lastMessageSenderId', 'unreadCounts', 'updatedAt'
           ]) ||
+          (resource.data.type != 'group'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'acceptedAt', 'hiddenFor', 'requestedBy', 'recipientId', 'unreadCounts', 'updatedAt'
+            ])
+            && (
+              (resource.data.status == 'pending_request'
+                && resource.data.recipientId == request.auth.uid
+                && request.resource.data.status in ['active', 'declined']) ||
+              (resource.data.status == 'declined'
+                && request.resource.data.status in ['pending_request', 'active']) ||
+              (request.resource.data.status == resource.data.status)
+            )) ||
           (resource.data.type == 'group'
             && request.auth.uid in resource.data.adminIds
             && request.resource.data.type == resource.data.type
@@ -467,12 +487,16 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
 
         // Only authenticated conversation participants can send user message types
-        // (forbids client-forged 'system' and 'payment' cards and raw binary payloads)
+        // (forbids client-forged 'system' and 'payment' cards, raw binary payloads, and non-text spam on pending requests)
         allow create: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.conversationId == conversationId
           && request.resource.data.type in ['text', 'image', 'location', 'voice', 'group_challenge']
+          && (
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.status != 'pending_request' ||
+            request.resource.data.type == 'text'
+          )
           && optionalStringWithin(request.resource.data, 'text', 4000)
           && hasNoForbiddenMessageBinaryKeys(request.resource.data);
 
