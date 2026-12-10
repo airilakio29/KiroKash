@@ -6,6 +6,7 @@
  */
 
 import {
+  auth,
   db,
   doc,
   getDoc,
@@ -14,6 +15,13 @@ import {
   getDocs,
   deleteDoc
 } from '../firebase.js';
+import {
+  MAX_AI_CHAT_CHARS,
+  sanitizeAIChatInput,
+  checkClientAiRateLimit,
+  validateReceiptScanOutput,
+  scopeClientFinancialPayload
+} from '../utils/aiSecurity.js';
 
 export const AI_WELCOME_MESSAGE = {
   role: 'assistant',
@@ -250,22 +258,30 @@ export async function sendMessageToAI({
   userData = {},
   getIdToken
 }) {
-  if (!message || !message.trim()) {
+  const cleanMessage = sanitizeAIChatInput(message, MAX_AI_CHAT_CHARS);
+  if (!cleanMessage) {
     throw new Error('Please enter a question or prompt.');
   }
 
+  const authUid = auth?.currentUser?.uid || null;
+  const rateCheck = checkClientAiRateLimit('chat', authUid || userData?.user?.id || 'anon');
+  if (!rateCheck.allowed) {
+    throw new Error(rateCheck.error);
+  }
+
+  const scopedUserData = scopeClientFinancialPayload(userData, authUid);
+  const safeHistory = Array.isArray(history)
+    ? history.slice(-10).map((m) => ({
+        role: m?.role === 'user' ? 'user' : 'assistant',
+        content: sanitizeAIChatInput(String(m?.content || ''), MAX_AI_CHAT_CHARS)
+      })).filter((m) => m.content)
+    : [];
+
   const bodyPayload = {
-    message: message.trim(),
+    message: cleanMessage,
     conversationId,
-    history: history.slice(-10),
-    userData: {
-      profile: userData.user || {},
-      accounts: userData.accounts || [],
-      transactions: userData.transactions || [],
-      budgets: userData.budgets || [],
-      savingsGoals: userData.savingsGoals || [],
-      categories: userData.categories || []
-    }
+    history: safeHistory,
+    userData: scopedUserData
   };
 
   const data = await postToAiEndpoint('chat', bodyPayload, getIdToken, userData);
@@ -273,8 +289,9 @@ export async function sendMessageToAI({
     reply: data.reply,
     conversationId: data.conversationId || conversationId,
     proposedAction: data.proposedAction || null,
+    proposedActions: Array.isArray(data.proposedActions) ? data.proposedActions : [],
     timestamp: data.timestamp || new Date().toISOString(),
-    provider: data.provider || 'gemini'
+    provider: data.provider || 'groq'
   };
 }
 
@@ -351,8 +368,31 @@ export async function fetchSavingsPlan({
  * Resolves to { merchant, total, date, category } (fields may be empty/null).
  */
 export async function scanReceiptImage({ image, categories = [], today, getIdToken, userData = {} }) {
-  const data = await postToAiEndpoint('receipt', { image, categories, today }, getIdToken, userData);
-  return data.receipt;
+  const authUid = auth?.currentUser?.uid || null;
+  const rateCheck = checkClientAiRateLimit('receipt', authUid || userData?.user?.id || 'anon');
+  if (!rateCheck.allowed) {
+    throw new Error(rateCheck.error);
+  }
+
+  const safeCategories = Array.isArray(categories)
+    ? categories.map((c) => sanitizeAIChatInput(String(c || ''), 60)).filter(Boolean).slice(0, 50)
+    : [];
+
+  const data = await postToAiEndpoint('receipt', { image, categories: safeCategories, today }, getIdToken, userData);
+  const validated = validateReceiptScanOutput(data?.receipt, safeCategories);
+  if (!validated) {
+    throw new Error("That doesn't look like a valid receipt. Please try again.");
+  }
+  return validated;
+}
+
+/**
+ * Parse redacted bank/e-wallet statement text chunk into structured transactions.
+ * Raw PDF/CSV files are NEVER sent — only client-extracted, PII-redacted text.
+ */
+export async function parseBankStatementChunk({ text, today, getIdToken, userData = {} }) {
+  const data = await postToAiEndpoint('statement', { text, today }, getIdToken, userData);
+  return Array.isArray(data?.transactions) ? data.transactions : [];
 }
 
 /**

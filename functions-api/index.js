@@ -28,6 +28,7 @@ import {
   handleActionHistoryRequest
 } from './src/ai/chatFunction.js';
 import { handleReceiptScanRequest } from './src/ai/receiptScan.js';
+import { handleStatementParseRequest } from './src/ai/statementParser.js';
 
 const groqApiKey = defineSecret('GROQ_API_KEY');
 
@@ -66,6 +67,7 @@ app.post('/api/ai/action/execute', (req, res) => handleExecuteActionRequest(req,
 app.post('/api/ai/action/cancel', (req, res) => handleCancelActionRequest(req, res));
 app.get('/api/ai/action/history', (req, res) => handleActionHistoryRequest(req, res));
 app.post('/api/ai/receipt', (req, res) => handleReceiptScanRequest(req, res));
+app.post('/api/ai/statement', (req, res) => handleStatementParseRequest(req, res));
 
 app.use((req, res) => {
   res.status(404).json({ error: 'API route not found' });
