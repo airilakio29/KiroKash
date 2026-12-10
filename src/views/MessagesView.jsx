@@ -38,6 +38,7 @@ import { useVisualViewport, useIosBodyScrollLock } from '../hooks/useVisualViewp
 import { DEMO_P2P_BANNER_TEXT } from '../services/demoWalletService';
 import UserAvatar from '../components/UserAvatar';
 import { getAvatarSvg } from '../components/Avatars';
+import NewChatModal from '../components/messages/NewChatModal';
 import {
     MESSAGES_SECTION_NAME,
     MESSAGE_TYPES,
@@ -45,7 +46,10 @@ import {
     MESSAGES_PAGE_SIZE
 } from '../config/appConstants';
 import {
-    ensureDirectConversation,
+    startDirectConversationOrRequest,
+    createGroupChatConversation,
+    acceptMessageRequest,
+    deleteMessageRequest,
     getUserConversations,
     subscribeToConversationMessages,
     sendMessage,
@@ -72,13 +76,33 @@ const CAMPUS_QUICK_LOCATIONS = [
 
 function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline = false) {
     const avatarId = profile?.avatarId || profile?.avatar || 'cat';
+    const groupEmoji =
+        profile?.groupIcon ||
+        (typeof avatarId === 'string' && avatarId.startsWith('emoji:') ? avatarId.slice(6) : '');
     const isCustomOrPreset =
         typeof avatarId === 'string' &&
         (avatarId.startsWith('preset-') || avatarId.startsWith('data:') || avatarId.startsWith('http'));
 
     return (
         <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-            {isCustomOrPreset ? (
+            {groupEmoji ? (
+                <div
+                    style={{
+                        width: size,
+                        height: size,
+                        borderRadius: '50%',
+                        background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(167, 139, 250, 0.16))',
+                        border: '1.5px solid rgba(167, 139, 250, 0.45)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: Math.round(size * 0.48),
+                        lineHeight: 1
+                    }}
+                >
+                    {groupEmoji}
+                </div>
+            ) : isCustomOrPreset ? (
                 <UserAvatar avatar={avatarId} name={profile?.displayName || 'Student'} size={size} />
             ) : (
                 <div
@@ -97,7 +121,7 @@ function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline = fals
                     {getAvatarSvg(avatarId)}
                 </div>
             )}
-            {showOnlineDot && (
+            {showOnlineDot && !profile?.isGroup && (
                 <span
                     title={isOnline ? 'Online' : 'Offline'}
                     style={{
@@ -159,6 +183,8 @@ export default function MessagesView() {
     const {
         publicProfile,
         friendsList = [],
+        blockedUserIds = [],
+        searchPublicProfiles,
         conversations: contextConversations = [],
         activeConversationId,
         setActiveConversationId,
@@ -219,6 +245,7 @@ export default function MessagesView() {
     }, []);
 
     const [searchQuery, setSearchQuery] = useState('');
+    const [inboxView, setInboxView] = useState('messages'); // 'messages' | 'requests'
     const [conversations, setConversations] = useState([]);
     const [pageLimit, setPageLimit] = useState(MESSAGES_PAGE_SIZE);
     const [messagePageState, setMessagePageState] = useState({
@@ -453,17 +480,37 @@ export default function MessagesView() {
         refreshConversationList();
     }, [refreshConversationList, contextConversations]);
 
-    // Auto-select first conversation on desktop if none selected
-    useEffect(() => {
-        if (!isMobileView && !activeConversationId && conversations.length > 0) {
-            setActiveConversationId(conversations[0].id);
-        }
-    }, [isMobileView, activeConversationId, conversations, setActiveConversationId]);
+    // Separate main inbox threads from incoming Message Requests (non-friends)
+    const mainConversations = useMemo(
+        () => conversations.filter((c) => !c.isIncomingRequest),
+        [conversations]
+    );
+
+    const requestConversations = useMemo(
+        () => conversations.filter((c) => c.isIncomingRequest && !c.isBlocked),
+        [conversations]
+    );
+
+    const visibleSidebarConversations = inboxView === 'requests' ? requestConversations : mainConversations;
 
     const selectedConversation = useMemo(() => {
         if (!activeConversationId) return null;
         return conversations.find((c) => c.id === activeConversationId) || null;
     }, [conversations, activeConversationId]);
+
+    // Keep inboxView synced if an incoming request conversation is selected directly
+    useEffect(() => {
+        if (selectedConversation?.isIncomingRequest) {
+            setInboxView('requests');
+        }
+    }, [selectedConversation?.id, selectedConversation?.isIncomingRequest]);
+
+    // Auto-select first main conversation on desktop if none selected
+    useEffect(() => {
+        if (!isMobileView && !activeConversationId && inboxView === 'messages' && mainConversations.length > 0) {
+            setActiveConversationId(mainConversations[0].id);
+        }
+    }, [isMobileView, activeConversationId, inboxView, mainConversations, setActiveConversationId]);
 
     // Subscribe to messages for the active conversation
     useEffect(() => {
@@ -471,6 +518,9 @@ export default function MessagesView() {
             setMessagePageState({ messages: [], totalCount: 0, hasMore: false, oldestTimestamp: null });
             return undefined;
         }
+        const isIncomingReq = Boolean(
+            conversations.find((c) => c.id === activeConversationId)?.isIncomingRequest
+        );
         setIsLoadingMessages(true);
         let unsub = null;
         try {
@@ -480,11 +530,14 @@ export default function MessagesView() {
                 (pageData) => {
                     setMessagePageState(pageData);
                     setIsLoadingMessages(false);
-                    try {
-                        markConversationRead(activeConversationId, userId);
-                        refreshConversationList();
-                    } catch {
-                        // ignore read mark error
+                    // Never send read receipts for unaccepted incoming message requests
+                    if (!isIncomingReq) {
+                        try {
+                            markConversationRead(activeConversationId, userId);
+                            refreshConversationList();
+                        } catch {
+                            // ignore read mark error
+                        }
                     }
                 },
                 { pageSize: pageLimit }
@@ -497,7 +550,7 @@ export default function MessagesView() {
         return () => {
             if (typeof unsub === 'function') unsub();
         };
-    }, [userId, activeConversationId, pageLimit, refreshConversationList, showToast]);
+    }, [userId, activeConversationId, pageLimit, refreshConversationList, showToast, conversations]);
 
     // Poll typing indicator expiry every 1.2s for active conversation so expired indicators disappear smoothly
     useEffect(() => {
@@ -523,13 +576,14 @@ export default function MessagesView() {
         scrollMessagesToBottom(true);
     }, [messagePageState.messages.length, activeConversationId, scrollMessagesToBottom]);
 
-    const handleSelectConversation = (convId) => {
+    const handleSelectConversation = (convId, { skipRead = false } = {}) => {
         setPageLimit(MESSAGES_PAGE_SIZE);
         setReplyingTo(null);
         setActiveReactionPickerMsgId(null);
         setHeaderMenuOpen(false);
         setActiveConversationId(convId);
-        if (userId && convId) {
+        const target = conversations.find((c) => c.id === convId);
+        if (userId && convId && !skipRead && !target?.isIncomingRequest) {
             try {
                 markConversationRead(convId, userId);
                 refreshConversationList();
@@ -539,15 +593,83 @@ export default function MessagesView() {
         }
     };
 
-    const handleStartChatWithFriend = (friendId) => {
-        if (!userId || !friendId) return;
+    const handleStartDirectChat = (targetUser) => {
+        const targetId = typeof targetUser === 'string' ? targetUser : targetUser?.id;
+        if (!userId || !targetId) return;
         try {
-            const conv = ensureDirectConversation(userId, friendId);
+            const conv = startDirectConversationOrRequest(userId, targetId);
             setNewChatModalOpen(false);
+            setInboxView('messages');
             refreshConversationList();
             handleSelectConversation(conv.id);
+            if (conv.status === 'pending_request') {
+                const handle = targetUser?.handle || targetUser?.username || 'user';
+                showToast(`Message request started with @${handle}.`);
+            }
         } catch (err) {
             showToast(err.message || 'Could not start conversation.', 'error');
+        }
+    };
+
+    const handleCreateGroupChat = ({ memberIds = [], name = '', icon = '' } = {}) => {
+        if (!userId) return;
+        try {
+            const conv = createGroupChatConversation({
+                creatorId: userId,
+                memberIds,
+                name,
+                icon
+            });
+            setNewChatModalOpen(false);
+            setInboxView('messages');
+            refreshConversationList();
+            handleSelectConversation(conv.id);
+            showToast(`Group "${conv.name || conv.title}" created!`);
+        } catch (err) {
+            showToast(err.message || 'Could not create group chat.', 'error');
+        }
+    };
+
+    const handleAcceptMessageRequest = () => {
+        if (!userId || !selectedConversation?.id) return;
+        try {
+            acceptMessageRequest(selectedConversation.id, userId);
+            setInboxView('messages');
+            refreshConversationList();
+            showToast('Message request accepted! You can now chat freely.');
+        } catch (err) {
+            showToast(err.message || 'Could not accept message request.', 'error');
+        }
+    };
+
+    const handleDeleteMessageRequest = () => {
+        if (!userId || !selectedConversation?.id) return;
+        try {
+            deleteMessageRequest(selectedConversation.id, userId);
+            setActiveConversationId(null);
+            refreshConversationList();
+            showToast('Message request deleted.');
+        } catch (err) {
+            showToast(err.message || 'Could not delete message request.', 'error');
+        }
+    };
+
+    const handleBlockMessageRequest = async () => {
+        if (!userId || !selectedConversation?.id || !selectedConversation?.otherParticipantId) return;
+        try {
+            const handle =
+                selectedConversation.friendProfile?.handle ||
+                selectedConversation.friendProfile?.username ||
+                'user';
+            deleteMessageRequest(selectedConversation.id, userId);
+            if (block) {
+                await block(selectedConversation.otherParticipantId);
+            }
+            setActiveConversationId(null);
+            refreshConversationList();
+            showToast(`Blocked @${handle} and deleted request.`);
+        } catch (err) {
+            showToast(err.message || 'Could not block user.', 'error');
         }
     };
 
@@ -1091,21 +1213,122 @@ export default function MessagesView() {
                             </div>
                         </div>
 
-                        {/* Subtle Section Sub-label */}
-                        <div
-                            style={{
-                                padding: '2px 18px 8px',
-                                fontSize: '0.82rem',
-                                fontWeight: 700,
-                                color: 'var(--text-main, #FAFAFA)'
-                            }}
-                        >
-                            {MESSAGES_SECTION_NAME}
-                        </div>
+                        {/* Instagram-Style Header Row: Messages (Left) | Requests (Right) OR ← Message Requests */}
+                        {inboxView === 'requests' ? (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    padding: '2px 14px 10px'
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setInboxView('messages');
+                                        if (selectedConversation?.isIncomingRequest) {
+                                            setActiveConversationId(null);
+                                        }
+                                    }}
+                                    aria-label="Back to Messages"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 6,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: 'var(--text-main, #FAFAFA)',
+                                        fontSize: '0.86rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        padding: '4px 4px'
+                                    }}
+                                >
+                                    <ArrowLeft size={16} />
+                                    <span>Message Requests</span>
+                                </button>
+                                {requestConversations.length > 0 && (
+                                    <span
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 999,
+                                            background: 'rgba(124, 58, 237, 0.22)',
+                                            color: '#C4B5FD',
+                                            fontSize: '0.7rem',
+                                            fontWeight: 800
+                                        }}
+                                    >
+                                        {requestConversations.length}
+                                    </span>
+                                )}
+                            </div>
+                        ) : (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    padding: '2px 18px 8px',
+                                    gap: 8
+                                }}
+                            >
+                                <span
+                                    style={{
+                                        fontSize: '0.84rem',
+                                        fontWeight: 700,
+                                        color: 'var(--text-main, #FAFAFA)'
+                                    }}
+                                >
+                                    {MESSAGES_SECTION_NAME}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setInboxView('requests');
+                                        if (selectedConversation && !selectedConversation.isIncomingRequest) {
+                                            setActiveConversationId(null);
+                                        }
+                                    }}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 5,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color:
+                                            requestConversations.length > 0
+                                                ? '#A78BFA'
+                                                : '#71717A',
+                                        fontSize: '0.8rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        padding: '2px 0'
+                                    }}
+                                >
+                                    <span>Requests</span>
+                                    {requestConversations.length > 0 && (
+                                        <span
+                                            style={{
+                                                padding: '1px 6px',
+                                                borderRadius: 999,
+                                                background: 'rgba(124, 58, 237, 0.22)',
+                                                border: '1px solid rgba(167, 139, 250, 0.35)',
+                                                color: '#DDD6FE',
+                                                fontSize: '0.68rem',
+                                                fontWeight: 800
+                                            }}
+                                        >
+                                            {requestConversations.length}
+                                        </span>
+                                    )}
+                                </button>
+                            </div>
+                        )}
 
                         {/* Conversations Scroll List (Flat IG Rows) */}
                         <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 12px' }}>
-                            {conversations.length === 0 ? (
+                            {visibleSidebarConversations.length === 0 ? (
                                 <div
                                     style={{
                                         padding: '42px 20px',
@@ -1118,43 +1341,60 @@ export default function MessagesView() {
                                         style={{ color: 'var(--accent-primary)', marginBottom: 10, opacity: 0.8 }}
                                     />
                                     <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                                        No conversations yet
+                                        {inboxView === 'requests'
+                                            ? 'No message requests'
+                                            : 'No conversations yet'}
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewChatModalOpen(true)}
-                                        style={{
-                                            marginTop: 12,
-                                            padding: '0 16px',
-                                            minHeight: 40,
-                                            borderRadius: 999,
-                                            border: 'none',
-                                            background: '#7C3AED',
-                                            color: '#fff',
-                                            fontWeight: 700,
-                                            fontSize: '0.82rem',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        Start a Conversation
-                                    </button>
+                                    {inboxView === 'requests' ? (
+                                        <p style={{ fontSize: '0.78rem', color: '#71717A', marginTop: 6 }}>
+                                            Messages from campus peers you aren&apos;t friends with yet will appear here.
+                                        </p>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewChatModalOpen(true)}
+                                            style={{
+                                                marginTop: 12,
+                                                padding: '0 16px',
+                                                minHeight: 40,
+                                                borderRadius: 999,
+                                                border: 'none',
+                                                background: '#7C3AED',
+                                                color: '#fff',
+                                                fontWeight: 700,
+                                                fontSize: '0.82rem',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Start a Conversation
+                                        </button>
+                                    )}
                                 </div>
                             ) : (
-                                conversations.map((conv) => {
+                                visibleSidebarConversations.map((conv) => {
                                     const isSelected = conv.id === activeConversationId;
                                     const friend = conv.friendProfile || {};
                                     const isOnline = conv.presence?.state === 'online';
                                     const unread = Number(conv.unreadCount || 0);
                                     const lastPreview = conv.isTyping
                                         ? 'Typing...'
-                                        : conv.lastMessage?.previewText || 'Say hello 👋';
+                                        : conv.lastMessage?.previewText ||
+                                          (conv.isOutgoingRequest
+                                              ? 'Request pending...'
+                                              : conv.type === 'group'
+                                              ? `${conv.participants?.length || 2} members`
+                                              : 'Say hello 👋');
                                     const shortTime = formatConversationTimestamp(conv.lastMessageAt || conv.updatedAt);
 
                                     return (
                                         <button
                                             key={conv.id}
                                             type="button"
-                                            onClick={() => handleSelectConversation(conv.id)}
+                                            onClick={() =>
+                                                handleSelectConversation(conv.id, {
+                                                    skipRead: conv.isIncomingRequest
+                                                })
+                                            }
                                             style={{
                                                 width: '100%',
                                                 display: 'flex',
@@ -1176,16 +1416,39 @@ export default function MessagesView() {
                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                 <div
                                                     style={{
-                                                        fontWeight: unread > 0 ? 700 : 600,
-                                                        fontSize: '0.9rem',
-                                                        color: 'var(--text-main, #FAFAFA)',
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        whiteSpace: 'nowrap',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: 6,
                                                         marginBottom: 2
                                                     }}
                                                 >
-                                                    {friend.displayName || 'Student'}
+                                                    <span
+                                                        style={{
+                                                            fontWeight: unread > 0 || conv.isIncomingRequest ? 700 : 600,
+                                                            fontSize: '0.9rem',
+                                                            color: 'var(--text-main, #FAFAFA)',
+                                                            overflow: 'hidden',
+                                                            textOverflow: 'ellipsis',
+                                                            whiteSpace: 'nowrap'
+                                                        }}
+                                                    >
+                                                        {friend.displayName || 'Student'}
+                                                    </span>
+                                                    {conv.isOutgoingRequest && (
+                                                        <span
+                                                            style={{
+                                                                padding: '1px 6px',
+                                                                borderRadius: 999,
+                                                                background: 'rgba(124, 58, 237, 0.16)',
+                                                                color: '#C4B5FD',
+                                                                fontSize: '0.64rem',
+                                                                fontWeight: 700,
+                                                                flexShrink: 0
+                                                            }}
+                                                        >
+                                                            Requested
+                                                        </span>
+                                                    )}
                                                 </div>
 
                                                 <div
@@ -1220,9 +1483,13 @@ export default function MessagesView() {
                                                     )}
                                                 </div>
                                             </div>
-                                            {unread > 0 && (
+                                            {(unread > 0 || conv.isIncomingRequest) && (
                                                 <span
-                                                    aria-label={`${unread} unread messages`}
+                                                    aria-label={
+                                                        conv.isIncomingRequest
+                                                            ? 'Pending message request'
+                                                            : `${unread} unread messages`
+                                                    }
                                                     style={{
                                                         width: 8,
                                                         height: 8,
@@ -1545,6 +1812,80 @@ export default function MessagesView() {
                                         boxSizing: 'border-box'
                                     }}
                                 >
+                                    {/* Incoming Message Request: Sender Profile Summary Card */}
+                                    {selectedConversation.isIncomingRequest && (
+                                        <div
+                                            style={{
+                                                margin: '8px auto 12px',
+                                                padding: '18px 20px',
+                                                maxWidth: 360,
+                                                width: '100%',
+                                                borderRadius: 18,
+                                                background: 'rgba(255, 255, 255, 0.03)',
+                                                border: '1px solid rgba(255, 255, 255, 0.09)',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                alignItems: 'center',
+                                                textAlign: 'center',
+                                                gap: 6
+                                            }}
+                                        >
+                                            {renderAvatar(selectedConversation.friendProfile, 60, false, false)}
+                                            <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#FAFAFA', marginTop: 4 }}>
+                                                {selectedConversation.friendProfile?.displayName || 'KampusKash Student'}
+                                            </div>
+                                            <div style={{ fontSize: '0.78rem', color: '#A78BFA', fontWeight: 600 }}>
+                                                @{selectedConversation.friendProfile?.handle || selectedConversation.friendProfile?.username || 'student'}
+                                            </div>
+                                            {selectedConversation.friendProfile?.university && (
+                                                <div style={{ fontSize: '0.76rem', color: '#A1A1AA' }}>
+                                                    {selectedConversation.friendProfile.university}
+                                                </div>
+                                            )}
+                                            <div
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 6,
+                                                    marginTop: 4
+                                                }}
+                                            >
+                                                <span
+                                                    style={{
+                                                        padding: '3px 9px',
+                                                        borderRadius: 999,
+                                                        background: 'rgba(255, 255, 255, 0.06)',
+                                                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                        color: '#A1A1AA',
+                                                        fontSize: '0.68rem',
+                                                        fontWeight: 700
+                                                    }}
+                                                >
+                                                    Message Request · Not friends yet
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSelectedPublicProfileId &&
+                                                        setSelectedPublicProfileId(selectedConversation.otherParticipantId)
+                                                    }
+                                                    style={{
+                                                        padding: '3px 9px',
+                                                        borderRadius: 999,
+                                                        border: '1px solid rgba(124, 58, 237, 0.4)',
+                                                        background: 'rgba(124, 58, 237, 0.14)',
+                                                        color: '#DDD6FE',
+                                                        fontSize: '0.68rem',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer'
+                                                    }}
+                                                >
+                                                    View Profile
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Pagination: Load Older Messages */}
                                     {messagePageState.hasMore && (
                                         <div style={{ textAlign: 'center', marginBottom: 8 }}>
@@ -2252,7 +2593,7 @@ export default function MessagesView() {
                                     </div>
                                 )}
 
-                                {/* Composer Input Bar (or Blocked Banner) */}
+                                {/* Composer Input Bar (or Blocked Banner / Incoming Request Action Bar) */}
                                 {selectedConversation.isBlocked ? (
                                     <div
                                         style={{
@@ -2285,6 +2626,105 @@ export default function MessagesView() {
                                             Unblock
                                         </button>
                                     </div>
+                                ) : selectedConversation.isIncomingRequest ? (
+                                    <div
+                                        style={{
+                                            padding: isMobileLockedChat
+                                                ? '14px 14px max(16px, env(safe-area-inset-bottom, 0px))'
+                                                : '16px 20px 18px',
+                                            background: '#09090B',
+                                            borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            gap: 12,
+                                            flexShrink: 0
+                                        }}
+                                    >
+                                        <p
+                                            style={{
+                                                margin: 0,
+                                                fontSize: '0.8rem',
+                                                color: '#A1A1AA',
+                                                textAlign: 'center',
+                                                maxWidth: 460,
+                                                lineHeight: 1.45
+                                            }}
+                                        >
+                                            Accept message request from{' '}
+                                            <strong style={{ color: '#FAFAFA' }}>
+                                                {selectedConversation.friendProfile?.displayName || 'this user'}
+                                            </strong>{' '}
+                                            (@{selectedConversation.friendProfile?.handle || selectedConversation.friendProfile?.username || 'student'})?
+                                            They won&apos;t know you&apos;ve seen it until you accept.
+                                        </p>
+
+                                        <div
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                gap: 10,
+                                                width: '100%',
+                                                maxWidth: 420
+                                            }}
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={handleBlockMessageRequest}
+                                                style={{
+                                                    flex: 1,
+                                                    padding: '10px 14px',
+                                                    borderRadius: 11,
+                                                    border: '1px solid rgba(239, 68, 68, 0.2)',
+                                                    background: 'transparent',
+                                                    color: '#F87171',
+                                                    fontSize: '0.84rem',
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                Block
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleDeleteMessageRequest}
+                                                style={{
+                                                    flex: 1,
+                                                    padding: '10px 14px',
+                                                    borderRadius: 11,
+                                                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                                                    background: 'rgba(255, 255, 255, 0.06)',
+                                                    color: '#E4E4E7',
+                                                    fontSize: '0.84rem',
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                Delete
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleAcceptMessageRequest}
+                                                style={{
+                                                    flex: 1.2,
+                                                    padding: '10px 16px',
+                                                    borderRadius: 11,
+                                                    border: 'none',
+                                                    background: '#7C3AED',
+                                                    color: '#FFFFFF',
+                                                    fontSize: '0.84rem',
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                    boxShadow: '0 4px 16px rgba(124, 58, 237, 0.35)'
+                                                }}
+                                            >
+                                                Accept
+                                            </button>
+                                        </div>
+                                    </div>
                                 ) : (
                                     <div
                                         style={{
@@ -2299,101 +2739,115 @@ export default function MessagesView() {
                                                 : 0
                                         }}
                                     >
-                                        {/* Phase 3: Chat Wallet Action Controls Bar (smoothly collapses when mobile keyboard opens — no teleport) */}
-                                        <div
-                                            className={`chat-collapsible-slot ${isMobileLockedChat && isKeyboardOpen ? 'is-collapsed' : ''}`}
-                                            aria-hidden={isMobileLockedChat && isKeyboardOpen}
-                                        >
-                                        <div className="chat-collapsible-inner">
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 6,
-                                                padding: '8px 14px 2px',
-                                                overflowX: 'auto'
-                                            }}
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenChatPaymentAction('send')}
+                                        {/* Anti-Spam Notice for Outgoing Pending Message Requests */}
+                                        {selectedConversation.isOutgoingRequest ? (
+                                            <div
                                                 style={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: 5,
-                                                    padding: '5px 10px',
-                                                    borderRadius: 999,
-                                                    border: '1px solid var(--accent-primary)',
-                                                    background: 'var(--accent-glow)',
-                                                    color: 'var(--accent-primary)',
+                                                    padding: '8px 16px 2px',
                                                     fontSize: '0.74rem',
-                                                    fontWeight: 800,
-                                                    cursor: 'pointer',
-                                                    whiteSpace: 'nowrap'
+                                                    color: '#A1A1AA',
+                                                    textAlign: 'center'
                                                 }}
                                             >
-                                                <Wallet size={13} />
-                                                <span>Send Money</span>
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenChatPaymentAction('request')}
+                                                Waiting for @{selectedConversation.friendProfile?.handle || selectedConversation.friendProfile?.username || 'user'} to accept your request · Splits &amp; location unlock once accepted.
+                                            </div>
+                                        ) : (
+                                            /* Phase 3: Chat Wallet Action Controls Bar (smoothly collapses when mobile keyboard opens — no teleport) */
+                                            <div
+                                                className={`chat-collapsible-slot ${isMobileLockedChat && isKeyboardOpen ? 'is-collapsed' : ''}`}
+                                                aria-hidden={isMobileLockedChat && isKeyboardOpen}
+                                            >
+                                            <div className="chat-collapsible-inner">
+                                            <div
                                                 style={{
-                                                    display: 'inline-flex',
+                                                    display: 'flex',
                                                     alignItems: 'center',
-                                                    gap: 5,
-                                                    padding: '5px 10px',
-                                                    borderRadius: 999,
-                                                    border: '1px solid var(--border-primary)',
-                                                    background: 'var(--bg-secondary)',
-                                                    color: 'var(--text-primary)',
-                                                    fontSize: '0.74rem',
-                                                    fontWeight: 700,
-                                                    cursor: 'pointer',
-                                                    whiteSpace: 'nowrap'
+                                                    gap: 6,
+                                                    padding: '8px 14px 2px',
+                                                    overflowX: 'auto'
                                                 }}
                                             >
-                                                <HandCoins size={13} />
-                                                <span>Request Money</span>
-                                            </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenChatPaymentAction('send')}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: 5,
+                                                        padding: '5px 10px',
+                                                        borderRadius: 999,
+                                                        border: '1px solid var(--accent-primary)',
+                                                        background: 'var(--accent-glow)',
+                                                        color: 'var(--accent-primary)',
+                                                        fontSize: '0.74rem',
+                                                        fontWeight: 800,
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap'
+                                                    }}
+                                                >
+                                                    <Wallet size={13} />
+                                                    <span>Send Money</span>
+                                                </button>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenChatPaymentAction('split')}
-                                                style={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: 5,
-                                                    padding: '5px 10px',
-                                                    borderRadius: 999,
-                                                    border: '1px solid var(--border-primary)',
-                                                    background: 'var(--bg-secondary)',
-                                                    color: 'var(--text-primary)',
-                                                    fontSize: '0.74rem',
-                                                    fontWeight: 700,
-                                                    cursor: 'pointer',
-                                                    whiteSpace: 'nowrap'
-                                                }}
-                                            >
-                                                <Split size={13} />
-                                                <span>Split Bill</span>
-                                            </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenChatPaymentAction('request')}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: 5,
+                                                        padding: '5px 10px',
+                                                        borderRadius: 999,
+                                                        border: '1px solid var(--border-primary)',
+                                                        background: 'var(--bg-secondary)',
+                                                        color: 'var(--text-primary)',
+                                                        fontSize: '0.74rem',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap'
+                                                    }}
+                                                >
+                                                    <HandCoins size={13} />
+                                                    <span>Request Money</span>
+                                                </button>
 
-                                            <span
-                                                style={{
-                                                    marginLeft: 'auto',
-                                                    fontSize: '0.7rem',
-                                                    fontWeight: 700,
-                                                    color: 'var(--text-muted)',
-                                                    whiteSpace: 'nowrap'
-                                                }}
-                                            >
-                                                Demo Wallet: RM {Number(demoP2PWallet?.balance ?? 100).toFixed(2)}
-                                            </span>
-                                        </div>
-                                        </div>
-                                        </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenChatPaymentAction('split')}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: 5,
+                                                        padding: '5px 10px',
+                                                        borderRadius: 999,
+                                                        border: '1px solid var(--border-primary)',
+                                                        background: 'var(--bg-secondary)',
+                                                        color: 'var(--text-primary)',
+                                                        fontSize: '0.74rem',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap'
+                                                    }}
+                                                >
+                                                    <Split size={13} />
+                                                    <span>Split Bill</span>
+                                                </button>
+
+                                                <span
+                                                    style={{
+                                                        marginLeft: 'auto',
+                                                        fontSize: '0.7rem',
+                                                        fontWeight: 700,
+                                                        color: 'var(--text-muted)',
+                                                        whiteSpace: 'nowrap'
+                                                    }}
+                                                >
+                                                    Demo Wallet: RM {Number(demoP2PWallet?.balance ?? 100).toFixed(2)}
+                                                </span>
+                                            </div>
+                                            </div>
+                                            </div>
+                                        )}
 
                                         <form
                                             onSubmit={handleSendTextMessage}
@@ -2429,7 +2883,11 @@ export default function MessagesView() {
                                                     onFocus={() => {
                                                         requestAnimationFrame(() => scrollMessagesToBottom(true));
                                                     }}
-                                                    placeholder="Message..."
+                                                    placeholder={
+                                                        selectedConversation.isOutgoingRequest
+                                                            ? 'Send a text message request...'
+                                                            : 'Message...'
+                                                    }
                                                     maxLength={2000}
                                                     style={{
                                                         flex: 1,
@@ -2445,51 +2903,54 @@ export default function MessagesView() {
                                                     }}
                                                 />
 
-                                                {/* Inline Photo Upload Button */}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => fileInputRef.current?.click()}
-                                                    title="Share photo"
-                                                    aria-label="Share photo"
-                                                    style={{
-                                                        width: 34,
-                                                        height: 34,
-                                                        borderRadius: '50%',
-                                                        border: 'none',
-                                                        background: 'transparent',
-                                                        color: '#A1A1AA',
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        cursor: 'pointer',
-                                                        flexShrink: 0
-                                                    }}
-                                                >
-                                                    <ImageIcon size={18} />
-                                                </button>
+                                                {/* Inline Photo & Location Buttons (disabled while request is pending) */}
+                                                {!selectedConversation.isOutgoingRequest && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => fileInputRef.current?.click()}
+                                                            title="Share photo"
+                                                            aria-label="Share photo"
+                                                            style={{
+                                                                width: 34,
+                                                                height: 34,
+                                                                borderRadius: '50%',
+                                                                border: 'none',
+                                                                background: 'transparent',
+                                                                color: '#A1A1AA',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                cursor: 'pointer',
+                                                                flexShrink: 0
+                                                            }}
+                                                        >
+                                                            <ImageIcon size={18} />
+                                                        </button>
 
-                                                {/* Inline Location Share Button */}
-                                                <button
-                                                    type="button"
-                                                    onClick={handleOpenLocationModal}
-                                                    title="Share location"
-                                                    aria-label="Share location"
-                                                    style={{
-                                                        width: 34,
-                                                        height: 34,
-                                                        borderRadius: '50%',
-                                                        border: 'none',
-                                                        background: 'transparent',
-                                                        color: '#A1A1AA',
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        cursor: 'pointer',
-                                                        flexShrink: 0
-                                                    }}
-                                                >
-                                                    <MapPin size={18} />
-                                                </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleOpenLocationModal}
+                                                            title="Share location"
+                                                            aria-label="Share location"
+                                                            style={{
+                                                                width: 34,
+                                                                height: 34,
+                                                                borderRadius: '50%',
+                                                                border: 'none',
+                                                                background: 'transparent',
+                                                                color: '#A1A1AA',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                cursor: 'pointer',
+                                                                flexShrink: 0
+                                                            }}
+                                                        >
+                                                            <MapPin size={18} />
+                                                        </button>
+                                                    </>
+                                                )}
 
                                                 {/* Send Button */}
                                                 <button
@@ -2888,112 +3349,17 @@ export default function MessagesView() {
                 </div>
             )}
 
-            {/* MODAL 4: NEW CHAT FRIEND SELECTOR */}
-            {newChatModalOpen && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        background: 'rgba(0,0,0,0.65)',
-                        zIndex: 1200,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: 16
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '100%',
-                            maxWidth: 420,
-                            borderRadius: 20,
-                            background: 'var(--bg-card)',
-                            border: '1px solid var(--border-primary)',
-                            padding: 20,
-                            boxShadow: 'var(--shadow-lg)'
-                        }}
-                    >
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                marginBottom: 12
-                            }}
-                        >
-                            <h3 style={{ margin: 0, fontSize: '1.02rem', color: 'var(--text-primary)' }}>
-                                Start Conversation with a Friend
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => setNewChatModalOpen(false)}
-                                style={{
-                                    border: 'none',
-                                    background: 'transparent',
-                                    color: 'var(--text-muted)',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                <X size={18} />
-                            </button>
-                        </div>
-
-                        {friendsList.length === 0 ? (
-                            <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                                You do not have any mutual friends yet. Add friends in KampusKash Connect to start chatting!
-                            </div>
-                        ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 320, overflowY: 'auto' }}>
-                                {friendsList.map((friend) => (
-                                    <button
-                                        key={friend.id}
-                                        type="button"
-                                        onClick={() => handleStartChatWithFriend(friend.id)}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: 10,
-                                            padding: '10px 12px',
-                                            borderRadius: 12,
-                                            border: '1px solid var(--border-primary)',
-                                            background: 'var(--bg-secondary)',
-                                            color: 'var(--text-primary)',
-                                            cursor: 'pointer',
-                                            textAlign: 'left'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                            {renderAvatar(friend, 38)}
-                                            <div>
-                                                <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
-                                                    {friend.displayName}
-                                                </div>
-                                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                                    @{friend.username || friend.handle}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <span
-                                            style={{
-                                                fontSize: '0.76rem',
-                                                fontWeight: 700,
-                                                color: 'var(--accent-primary)',
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: 4
-                                            }}
-                                        >
-                                            <UserCheck size={14} />
-                                            <span>Message</span>
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
+            {/* MODAL 4: UNIFIED NEW MESSAGE & CREATE GROUP MODAL */}
+            <NewChatModal
+                isOpen={newChatModalOpen}
+                onClose={() => setNewChatModalOpen(false)}
+                currentUserId={userId}
+                friendsList={friendsList}
+                blockedUserIds={blockedUserIds}
+                searchPublicProfiles={searchPublicProfiles}
+                onStartDirectChat={handleStartDirectChat}
+                onCreateGroup={handleCreateGroupChat}
+            />
 
             {/* MODAL 5: PRIVACY & NOTIFICATION PREFERENCES */}
             {settingsModalOpen && (
