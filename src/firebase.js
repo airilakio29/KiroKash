@@ -35,7 +35,9 @@ import {
   startAfter,
   runTransaction,
   increment,
-  writeBatch
+  writeBatch,
+  Timestamp,
+  arrayUnion
 } from 'firebase/firestore';
 import {
   getStorage,
@@ -147,6 +149,8 @@ export {
   runTransaction,
   increment,
   writeBatch,
+  Timestamp,
+  arrayUnion,
   storageRef,
   uploadBytes,
   getDownloadURL,

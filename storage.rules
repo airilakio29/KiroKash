@@ -25,6 +25,24 @@ service firebase.storage {
       allow delete: if false;
     }
 
+    // User profile cover banners: owner uploads, any signed-in student can view
+    match /users/{userId}/banners/{fileName} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidChatImageUpload();
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 24-hour status photos: owner uploads, any signed-in student can view
+    match /statuses/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidChatImageUpload();
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
     // Deny all other storage paths by default
     match /{allPaths=**} {
       allow read, write: if false;

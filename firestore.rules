@@ -61,6 +61,10 @@ service cloud.firestore {
         && optionalStringWithin(request.resource.data, 'university', 120)
         && optionalStringWithin(request.resource.data, 'course', 120)
         && optionalStringWithin(request.resource.data, 'photoURL', 2048)
+        && optionalStringWithin(request.resource.data, 'bannerUrl', 2048)
+        && optionalStringWithin(request.resource.data, 'bannerPreset', 40)
+        && optionalStringWithin(request.resource.data, 'accentColor', 20)
+        && optionalStringWithin(request.resource.data, 'moodNote', 80)
         && (
           !('qrCodeId' in request.resource.data) ||
           request.resource.data.qrCodeId == null ||
@@ -749,6 +753,30 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+    }
+
+    // =========================================================================
+    // 16. 24-Hour Student Statuses (WhatsApp / IG Style)
+    // =========================================================================
+    match /statuses/{statusId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type in ['image', 'text']
+        && request.resource.data.privacy in ['friends', 'everyone']
+        && optionalStringWithin(request.resource.data, 'caption', 220)
+        && optionalStringWithin(request.resource.data, 'textContent', 400)
+        && optionalStringWithin(request.resource.data, 'filter', 40)
+        && optionalStringWithin(request.resource.data, 'fontStyle', 30);
+
+      // Owner can update/edit; any signed-in viewer can append their view record only
+      allow update: if isSignedIn() && (
+        resource.data.uid == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewers', 'viewerIds', 'updatedAt'])
+      );
+
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
   }
 }
