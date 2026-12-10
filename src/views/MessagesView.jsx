@@ -28,7 +28,9 @@ import {
     HandCoins,
     Split,
     ShieldCheck,
-    CheckCircle2
+    CheckCircle2,
+    SquarePen,
+    Info
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
@@ -38,7 +40,6 @@ import UserAvatar from '../components/UserAvatar';
 import { getAvatarSvg } from '../components/Avatars';
 import {
     MESSAGES_SECTION_NAME,
-    MESSAGES_SECTION_SUBTITLE,
     MESSAGE_TYPES,
     MESSAGE_REACTIONS,
     MESSAGES_PAGE_SIZE
@@ -863,13 +864,32 @@ export default function MessagesView() {
         ? getUserPresenceForViewer(selectedConversation.otherParticipantId, userId)
         : null;
 
+    const currentHandleLabel =
+        publicProfile?.handle ||
+        publicProfile?.username ||
+        user?.handle ||
+        user?.username ||
+        MESSAGES_SECTION_NAME;
+
     return (
         <div
-            style={{
-                maxWidth: 1200,
-                margin: '0 auto',
-                paddingBottom: isMobileView ? 'calc(16px + env(safe-area-inset-bottom, 0px))' : 24
-            }}
+            className="ig-messages-root"
+            style={
+                isMobileView
+                    ? {
+                          maxWidth: '100%',
+                          margin: '0 auto',
+                          paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))'
+                      }
+                    : {
+                          width: '100%',
+                          height: '100%',
+                          minHeight: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          background: 'var(--bg-app, #09090B)'
+                      }
+            }
         >
             {/* Toast Alert */}
             {toastMessage && (
@@ -896,96 +916,7 @@ export default function MessagesView() {
                 </div>
             )}
 
-            {/* Top Header Banner (hidden on mobile when inside an open full-screen conversation) */}
-            {(!isMobileView || !selectedConversation) && (
-                <div
-                    style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        marginBottom: 16,
-                        padding: '16px 20px',
-                        borderRadius: 18,
-                        background: 'var(--bg-card)',
-                        border: '1px solid var(--border-primary)',
-                        boxShadow: 'var(--shadow-card)'
-                    }}
-                >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <div
-                            style={{
-                                width: 44,
-                                height: 44,
-                                borderRadius: 12,
-                                background: 'var(--gradient-primary)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#fff',
-                                boxShadow: 'var(--shadow-glow)'
-                            }}
-                        >
-                            <MessageSquare size={22} />
-                        </div>
-                        <div>
-                            <h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                                {MESSAGES_SECTION_NAME}
-                            </h1>
-                            <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                                {MESSAGES_SECTION_SUBTITLE}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <button
-                            type="button"
-                            onClick={() => setSettingsModalOpen(true)}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '9px 13px',
-                                borderRadius: 11,
-                                border: '1px solid var(--border-primary)',
-                                background: 'var(--bg-secondary)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.82rem',
-                                fontWeight: 600,
-                                cursor: 'pointer'
-                            }}
-                        >
-                            <Bell size={15} />
-                            <span>Privacy & Alerts</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setNewChatModalOpen(true)}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '9px 14px',
-                                borderRadius: 11,
-                                border: 'none',
-                                background: 'var(--gradient-primary)',
-                                color: '#ffffff',
-                                fontSize: '0.82rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                boxShadow: 'var(--shadow-glow)'
-                            }}
-                        >
-                            <Plus size={16} />
-                            <span>New Chat</span>
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Main Messenger Split Container (WhatsApp-style locked full-screen when chat is open on mobile) */}
+            {/* Main Messenger Split Container (Full-Height Edge-to-Edge IG DM Split on Desktop; Locked Full-Screen on Mobile) */}
             <div
                 ref={chatContainerRef}
                 style={
@@ -1005,60 +936,138 @@ export default function MessagesView() {
                               display: 'flex',
                               flexDirection: 'column',
                               overflow: 'hidden',
-                              background: 'var(--bg-primary)',
+                              background: 'var(--bg-app, #09090B)',
                               borderRadius: 0,
                               border: 'none',
                               boxShadow: 'none'
                           }
+                        : isMobileView
+                        ? {
+                              display: 'flex',
+                              minHeight: 'calc(100dvh - 150px)',
+                              borderRadius: 16,
+                              overflow: 'hidden',
+                              background: 'var(--bg-app, #09090B)',
+                              border: '1px solid rgba(255, 255, 255, 0.08)'
+                          }
                         : {
                               display: 'flex',
-                              height: 'calc(100dvh - 210px)',
-                              minHeight: isMobileView ? 420 : 560,
-                              maxHeight: 820,
-                              borderRadius: 20,
+                              flex: 1,
+                              height: '100%',
+                              minHeight: 0,
+                              borderRadius: 0,
                               overflow: 'hidden',
-                              background: 'var(--bg-card)',
-                              border: '1px solid var(--border-primary)',
-                              boxShadow: 'var(--shadow-card)'
+                              background: 'var(--bg-app, #09090B)',
+                              border: 'none',
+                              boxShadow: 'none'
                           }
                 }
             >
-                {/* LEFT PANE: CONVERSATION LIST */}
+                {/* LEFT PANE: CONVERSATION LIST (Instagram DM-Inspired) */}
                 {showConversationListPane && (
                     <div
                         style={{
-                            width: isMobileView ? '100%' : 340,
+                            width: isMobileView ? '100%' : 344,
                             flexShrink: 0,
-                            borderRight: isMobileView ? 'none' : '1px solid var(--border-primary)',
+                            borderRight: isMobileView ? 'none' : '1px solid rgba(255, 255, 255, 0.1)',
                             display: 'flex',
                             flexDirection: 'column',
-                            background: 'var(--bg-card)'
+                            background: 'var(--bg-app, #09090B)'
                         }}
                     >
-                        {/* Search Conversations Bar */}
-                        <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-primary)' }}>
+                        {/* Compact Top Row: @username + Privacy & New Chat icon-only buttons */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '16px 18px 10px',
+                                gap: 10
+                            }}
+                        >
+                            <div
+                                style={{
+                                    fontFamily: "'Plus Jakarta Sans', var(--font-sans)",
+                                    fontWeight: 800,
+                                    fontSize: '1.08rem',
+                                    letterSpacing: '-0.02em',
+                                    color: 'var(--text-main, #FAFAFA)',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis'
+                                }}
+                            >
+                                {currentHandleLabel}
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setSettingsModalOpen(true)}
+                                    title="Privacy & Alerts"
+                                    aria-label="Privacy & Alerts"
+                                    style={{
+                                        width: 36,
+                                        height: 36,
+                                        borderRadius: '50%',
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: 'var(--text-main, #E4E4E7)',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    <Bell size={18} strokeWidth={1.9} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setNewChatModalOpen(true)}
+                                    title="New Chat"
+                                    aria-label="New Chat"
+                                    style={{
+                                        width: 36,
+                                        height: 36,
+                                        borderRadius: '50%',
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: 'var(--text-main, #FAFAFA)',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    <SquarePen size={19} strokeWidth={1.9} />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Pill-Shaped Search Bar */}
+                        <div style={{ padding: '4px 16px 12px' }}>
                             <div
                                 style={{
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: 8,
-                                    padding: '9px 12px',
-                                    borderRadius: 12,
-                                    background: 'var(--bg-input)',
-                                    border: '1px solid var(--border-primary)'
+                                    padding: '9px 14px',
+                                    borderRadius: 999,
+                                    background: 'rgba(255, 255, 255, 0.05)',
+                                    border: '1px solid rgba(255, 255, 255, 0.07)'
                                 }}
                             >
-                                <Search size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                                <Search size={15} style={{ color: '#71717A', flexShrink: 0 }} />
                                 <input
                                     type="text"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Search conversations or @username..."
+                                    placeholder="Search"
                                     aria-label="Search conversations"
                                     style={{
                                         border: 'none',
                                         background: 'transparent',
-                                        color: 'var(--text-primary)',
+                                        color: 'var(--text-main, #FAFAFA)',
                                         fontSize: '0.86rem',
                                         width: '100%',
                                         outline: 'none'
@@ -1071,7 +1080,7 @@ export default function MessagesView() {
                                         style={{
                                             border: 'none',
                                             background: 'transparent',
-                                            color: 'var(--text-muted)',
+                                            color: '#71717A',
                                             cursor: 'pointer',
                                             padding: 2
                                         }}
@@ -1082,8 +1091,20 @@ export default function MessagesView() {
                             </div>
                         </div>
 
-                        {/* Conversations Scroll List */}
-                        <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
+                        {/* Subtle Section Sub-label */}
+                        <div
+                            style={{
+                                padding: '2px 18px 8px',
+                                fontSize: '0.82rem',
+                                fontWeight: 700,
+                                color: 'var(--text-main, #FAFAFA)'
+                            }}
+                        >
+                            {MESSAGES_SECTION_NAME}
+                        </div>
+
+                        {/* Conversations Scroll List (Flat IG Rows) */}
+                        <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 12px' }}>
                             {conversations.length === 0 ? (
                                 <div
                                     style={{
@@ -1105,10 +1126,10 @@ export default function MessagesView() {
                                         style={{
                                             marginTop: 12,
                                             padding: '0 16px',
-                                            minHeight: 44,
-                                            borderRadius: 10,
+                                            minHeight: 40,
+                                            borderRadius: 999,
                                             border: 'none',
-                                            background: 'var(--accent-primary)',
+                                            background: '#7C3AED',
                                             color: '#fff',
                                             fontWeight: 700,
                                             fontSize: '0.82rem',
@@ -1127,6 +1148,7 @@ export default function MessagesView() {
                                     const lastPreview = conv.isTyping
                                         ? 'Typing...'
                                         : conv.lastMessage?.previewText || 'Say hello 👋';
+                                    const shortTime = formatConversationTimestamp(conv.lastMessageAt || conv.updatedAt);
 
                                     return (
                                         <button
@@ -1138,113 +1160,79 @@ export default function MessagesView() {
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 gap: 12,
-                                                padding: '11px 12px',
-                                                marginBottom: 4,
-                                                borderRadius: 14,
-                                                border: isSelected
-                                                    ? '1px solid var(--accent-primary)'
-                                                    : '1px solid transparent',
+                                                padding: '10px 12px',
+                                                marginBottom: 2,
+                                                borderRadius: 12,
+                                                border: 'none',
                                                 background: isSelected
-                                                    ? 'var(--accent-glow)'
-                                                    : unread > 0
-                                                    ? 'var(--bg-secondary)'
+                                                    ? 'rgba(255, 255, 255, 0.06)'
                                                     : 'transparent',
                                                 cursor: 'pointer',
                                                 textAlign: 'left',
-                                                transition: 'all 0.15s ease'
+                                                transition: 'background-color 150ms ease'
                                             }}
                                         >
-                                            {renderAvatar(friend, 46, true, isOnline)}
+                                            {renderAvatar(friend, 48, true, isOnline)}
                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                 <div
                                                     style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'space-between',
-                                                        gap: 6
-                                                    }}
-                                                >
-                                                    <span
-                                                        style={{
-                                                            fontWeight: unread > 0 ? 800 : 700,
-                                                            fontSize: '0.9rem',
-                                                            color: 'var(--text-primary)',
-                                                            overflow: 'hidden',
-                                                            textOverflow: 'ellipsis',
-                                                            whiteSpace: 'nowrap'
-                                                        }}
-                                                    >
-                                                        {friend.displayName || 'Student'}
-                                                    </span>
-                                                    <span
-                                                        style={{
-                                                            fontSize: '0.72rem',
-                                                            color: unread > 0 ? 'var(--accent-primary)' : 'var(--text-muted)',
-                                                            fontWeight: unread > 0 ? 700 : 500,
-                                                            flexShrink: 0
-                                                        }}
-                                                    >
-                                                        {formatConversationTimestamp(conv.lastMessageAt || conv.updatedAt)}
-                                                    </span>
-                                                </div>
-
-                                                <div
-                                                    style={{
-                                                        fontSize: '0.75rem',
-                                                        color: 'var(--text-muted)',
+                                                        fontWeight: unread > 0 ? 700 : 600,
+                                                        fontSize: '0.9rem',
+                                                        color: 'var(--text-main, #FAFAFA)',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap',
                                                         marginBottom: 2
                                                     }}
                                                 >
-                                                    @{friend.username || friend.handle || 'student'}
+                                                    {friend.displayName || 'Student'}
                                                 </div>
 
                                                 <div
                                                     style={{
                                                         display: 'flex',
                                                         alignItems: 'center',
-                                                        justifyContent: 'space-between',
-                                                        gap: 8
+                                                        gap: 5,
+                                                        fontSize: '0.8rem',
+                                                        color: conv.isTyping
+                                                            ? '#A78BFA'
+                                                            : unread > 0
+                                                            ? '#FAFAFA'
+                                                            : '#71717A',
+                                                        fontWeight: unread > 0 || conv.isTyping ? 600 : 400
                                                     }}
                                                 >
                                                     <span
                                                         style={{
-                                                            fontSize: '0.8rem',
-                                                            color: conv.isTyping
-                                                                ? 'var(--accent-primary)'
-                                                                : unread > 0
-                                                                ? 'var(--text-primary)'
-                                                                : 'var(--text-secondary)',
-                                                            fontWeight: unread > 0 || conv.isTyping ? 700 : 400,
-                                                            fontStyle: conv.isTyping ? 'italic' : 'normal',
                                                             overflow: 'hidden',
                                                             textOverflow: 'ellipsis',
-                                                            whiteSpace: 'nowrap'
+                                                            whiteSpace: 'nowrap',
+                                                            fontStyle: conv.isTyping ? 'italic' : 'normal',
+                                                            minWidth: 0
                                                         }}
                                                     >
                                                         {lastPreview}
                                                     </span>
-                                                    {unread > 0 && (
-                                                        <span
-                                                            style={{
-                                                                minWidth: 20,
-                                                                height: 20,
-                                                                padding: '0 6px',
-                                                                borderRadius: 999,
-                                                                background: 'var(--accent-primary)',
-                                                                color: '#ffffff',
-                                                                fontSize: '0.72rem',
-                                                                fontWeight: 800,
-                                                                display: 'inline-flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                flexShrink: 0
-                                                            }}
-                                                        >
-                                                            {unread}
+                                                    {shortTime && (
+                                                        <span style={{ color: '#71717A', flexShrink: 0, fontWeight: 400 }}>
+                                                            · {shortTime}
                                                         </span>
                                                     )}
                                                 </div>
                                             </div>
+                                            {unread > 0 && (
+                                                <span
+                                                    aria-label={`${unread} unread messages`}
+                                                    style={{
+                                                        width: 8,
+                                                        height: 8,
+                                                        borderRadius: '50%',
+                                                        background: '#7C3AED',
+                                                        boxShadow: '0 0 8px rgba(124, 58, 237, 0.7)',
+                                                        flexShrink: 0
+                                                    }}
+                                                />
+                                            )}
                                         </button>
                                     );
                                 })
@@ -1261,7 +1249,7 @@ export default function MessagesView() {
                             minHeight: 0,
                             display: 'flex',
                             flexDirection: 'column',
-                            background: 'var(--bg-primary)',
+                            background: 'var(--bg-app, #09090B)',
                             minWidth: 0,
                             width: '100%',
                             overflow: 'hidden'
@@ -1320,22 +1308,22 @@ export default function MessagesView() {
                             </div>
                         ) : (
                             <>
-                                {/* Conversation Top Bar */}
+                                {/* Conversation Top Bar (Slim 64px IG DM Header) */}
                                 <div
                                     style={{
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between',
                                         gap: 10,
+                                        minHeight: 64,
                                         padding: isMobileLockedChat
                                             ? 'max(10px, env(safe-area-inset-top, 0px)) 12px 10px'
-                                            : '12px 16px',
-                                        background: 'var(--bg-card)',
-                                        borderBottom: '1px solid var(--border-primary)',
+                                            : '0 20px',
+                                        background: 'var(--bg-app, #09090B)',
+                                        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
                                         flexShrink: 0,
                                         width: '100%',
-                                        boxSizing: 'border-box',
-                                        touchAction: 'none'
+                                        boxSizing: 'border-box'
                                     }}
                                 >
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -1422,46 +1410,51 @@ export default function MessagesView() {
                                         </div>
                                     </div>
 
-                                    {/* Header Actions Menu */}
-                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    {/* Header Actions Menu (Icon-Only Profile/Info + More) */}
+                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 4 }}>
                                         <button
                                             type="button"
                                             onClick={() =>
                                                 setSelectedPublicProfileId &&
                                                 setSelectedPublicProfileId(selectedConversation.otherParticipantId)
                                             }
-                                            style={{
-                                                padding: '7px 12px',
-                                                borderRadius: 10,
-                                                border: '1px solid var(--border-primary)',
-                                                background: 'var(--bg-secondary)',
-                                                color: 'var(--text-primary)',
-                                                fontSize: '0.78rem',
-                                                fontWeight: 600,
-                                                cursor: 'pointer'
-                                            }}
-                                        >
-                                            Profile
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setHeaderMenuOpen((v) => !v)}
-                                            aria-label="Conversation options"
+                                            title="View profile & info"
+                                            aria-label="View profile"
                                             style={{
                                                 width: 36,
                                                 height: 36,
-                                                borderRadius: 10,
-                                                border: '1px solid var(--border-primary)',
-                                                background: 'var(--bg-secondary)',
-                                                color: 'var(--text-primary)',
-                                                display: 'flex',
+                                                borderRadius: '50%',
+                                                border: 'none',
+                                                background: 'transparent',
+                                                color: 'var(--text-main, #E4E4E7)',
+                                                display: 'inline-flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
                                                 cursor: 'pointer'
                                             }}
                                         >
-                                            <MoreVertical size={17} />
+                                            <Info size={19} strokeWidth={1.9} />
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setHeaderMenuOpen((v) => !v)}
+                                            title="Conversation options"
+                                            aria-label="Conversation options"
+                                            style={{
+                                                width: 36,
+                                                height: 36,
+                                                borderRadius: '50%',
+                                                border: 'none',
+                                                background: 'transparent',
+                                                color: 'var(--text-main, #E4E4E7)',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <MoreVertical size={19} strokeWidth={1.9} />
                                         </button>
 
                                         {headerMenuOpen && (
@@ -1634,25 +1627,25 @@ export default function MessagesView() {
                                                     )}
                                                     <div
                                                         style={{
-                                                            maxWidth: isMobileView ? '84%' : '68%',
+                                                            maxWidth: isMobileView ? '84%' : '64%',
                                                             borderRadius: isMine
-                                                                ? '18px 18px 4px 18px'
-                                                                : '18px 18px 18px 4px',
-                                                            padding: '10px 14px',
+                                                                ? '20px 20px 6px 20px'
+                                                                : '20px 20px 20px 6px',
+                                                            padding: '10px 15px',
                                                             background: msg.deleted
-                                                                ? 'var(--bg-secondary)'
+                                                                ? 'rgba(255, 255, 255, 0.04)'
                                                                 : isMine
-                                                                ? 'var(--gradient-primary)'
-                                                                : 'var(--bg-card)',
+                                                                ? 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)'
+                                                                : '#18181B',
                                                             color: msg.deleted
-                                                                ? 'var(--text-muted)'
+                                                                ? '#71717A'
                                                                 : isMine
-                                                                ? 'var(--text-on-primary)'
-                                                                : 'var(--text-primary)',
+                                                                ? '#FFFFFF'
+                                                                : '#F4F4F5',
                                                             border: isMine
                                                                 ? 'none'
-                                                                : '1px solid var(--border-primary)',
-                                                            boxShadow: 'var(--shadow-sm)',
+                                                                : '1px solid rgba(255, 255, 255, 0.07)',
+                                                            boxShadow: 'none',
                                                             position: 'relative'
                                                         }}
                                                     >
@@ -2405,114 +2398,124 @@ export default function MessagesView() {
                                         <form
                                             onSubmit={handleSendTextMessage}
                                             style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 8,
-                                                padding: isMobileLockedChat ? '8px 10px' : '8px 14px 12px'
+                                                padding: isMobileLockedChat ? '8px 10px' : '10px 18px 16px'
                                             }}
                                         >
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp,image/gif"
-                                            onChange={handleFileSelect}
-                                            style={{ display: 'none' }}
-                                        />
+                                            <input
+                                                ref={fileInputRef}
+                                                type="file"
+                                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                                onChange={handleFileSelect}
+                                                style={{ display: 'none' }}
+                                            />
 
-                                        {/* Image Upload Button */}
-                                        <button
-                                            type="button"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            title="Share photo"
-                                            aria-label="Share photo"
-                                            style={{
-                                                width: 40,
-                                                height: 40,
-                                                borderRadius: 12,
-                                                border: '1px solid var(--border-primary)',
-                                                background: 'var(--bg-secondary)',
-                                                color: 'var(--text-primary)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                cursor: 'pointer',
-                                                flexShrink: 0
-                                            }}
-                                        >
-                                            <ImageIcon size={18} />
-                                        </button>
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: 6,
+                                                    padding: '4px 6px 4px 10px',
+                                                    borderRadius: 999,
+                                                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                                                    background: 'rgba(255, 255, 255, 0.04)'
+                                                }}
+                                            >
+                                                {/* Text Input */}
+                                                <input
+                                                    ref={composerInputRef}
+                                                    type="text"
+                                                    value={composerText}
+                                                    onChange={handleComposerChange}
+                                                    onFocus={() => {
+                                                        requestAnimationFrame(() => scrollMessagesToBottom(true));
+                                                    }}
+                                                    placeholder="Message..."
+                                                    maxLength={2000}
+                                                    style={{
+                                                        flex: 1,
+                                                        minHeight: 38,
+                                                        padding: '6px 8px',
+                                                        borderRadius: 999,
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: 'var(--text-main, #FAFAFA)',
+                                                        fontSize: '16px',
+                                                        outline: 'none',
+                                                        minWidth: 0
+                                                    }}
+                                                />
 
-                                        {/* Voluntary Location Share Button */}
-                                        <button
-                                            type="button"
-                                            onClick={handleOpenLocationModal}
-                                            title="Share location"
-                                            aria-label="Share location"
-                                            style={{
-                                                width: 40,
-                                                height: 40,
-                                                borderRadius: 12,
-                                                border: '1px solid var(--border-primary)',
-                                                background: 'var(--bg-secondary)',
-                                                color: 'var(--text-primary)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                cursor: 'pointer',
-                                                flexShrink: 0
-                                            }}
-                                        >
-                                            <MapPin size={18} />
-                                        </button>
+                                                {/* Inline Photo Upload Button */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => fileInputRef.current?.click()}
+                                                    title="Share photo"
+                                                    aria-label="Share photo"
+                                                    style={{
+                                                        width: 34,
+                                                        height: 34,
+                                                        borderRadius: '50%',
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: '#A1A1AA',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        cursor: 'pointer',
+                                                        flexShrink: 0
+                                                    }}
+                                                >
+                                                    <ImageIcon size={18} />
+                                                </button>
 
-                                        {/* Text Input */}
-                                        <input
-                                            ref={composerInputRef}
-                                            type="text"
-                                            value={composerText}
-                                            onChange={handleComposerChange}
-                                            onFocus={() => {
-                                                requestAnimationFrame(() => scrollMessagesToBottom(true));
-                                            }}
-                                            placeholder={`Message ${selectedConversation.friendProfile?.displayName || 'friend'}...`}
-                                            maxLength={2000}
-                                            style={{
-                                                flex: 1,
-                                                minHeight: 44,
-                                                padding: '10px 16px',
-                                                borderRadius: 22,
-                                                border: '1px solid var(--border-primary)',
-                                                background: 'var(--bg-input)',
-                                                color: 'var(--text-primary)',
-                                                fontSize: '16px',
-                                                outline: 'none',
-                                                minWidth: 0
-                                            }}
-                                        />
+                                                {/* Inline Location Share Button */}
+                                                <button
+                                                    type="button"
+                                                    onClick={handleOpenLocationModal}
+                                                    title="Share location"
+                                                    aria-label="Share location"
+                                                    style={{
+                                                        width: 34,
+                                                        height: 34,
+                                                        borderRadius: '50%',
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: '#A1A1AA',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        cursor: 'pointer',
+                                                        flexShrink: 0
+                                                    }}
+                                                >
+                                                    <MapPin size={18} />
+                                                </button>
 
-                                        {/* Send Button */}
-                                        <button
-                                            type="submit"
-                                            disabled={!composerText.trim()}
-                                            aria-label="Send message"
-                                            style={{
-                                                width: 44,
-                                                height: 44,
-                                                borderRadius: '50%',
-                                                border: 'none',
-                                                background: composerText.trim()
-                                                    ? 'var(--gradient-primary)'
-                                                    : 'var(--bg-secondary)',
-                                                color: composerText.trim() ? '#ffffff' : 'var(--text-muted)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                cursor: composerText.trim() ? 'pointer' : 'not-allowed',
-                                                flexShrink: 0
-                                            }}
-                                        >
-                                            <Send size={18} />
-                                        </button>
+                                                {/* Send Button */}
+                                                <button
+                                                    type="submit"
+                                                    disabled={!composerText.trim()}
+                                                    aria-label="Send message"
+                                                    style={{
+                                                        width: 36,
+                                                        height: 36,
+                                                        borderRadius: '50%',
+                                                        border: 'none',
+                                                        background: composerText.trim()
+                                                            ? '#7C3AED'
+                                                            : 'rgba(255, 255, 255, 0.06)',
+                                                        color: composerText.trim() ? '#ffffff' : '#71717A',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        cursor: composerText.trim() ? 'pointer' : 'not-allowed',
+                                                        flexShrink: 0,
+                                                        transition: 'background-color 150ms ease, color 150ms ease'
+                                                    }}
+                                                >
+                                                    <Send size={16} />
+                                                </button>
+                                            </div>
                                         </form>
                                     </div>
                                 )}
