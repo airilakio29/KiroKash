@@ -694,6 +694,10 @@ textarea,
 /* Form Controls */
 .form-group {
   margin-bottom: 1.25rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .form-label {
@@ -705,7 +709,11 @@ textarea,
 }
 
 .form-control {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.75rem 1rem;
   font-family: var(--font-sans);
   font-size: 0.92rem;
@@ -715,6 +723,24 @@ textarea,
   border-radius: var(--radius-md);
   outline: none;
   transition: transform 150ms var(--ease-snappy), opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+input[type="date"].form-control,
+input[type="time"].form-control,
+input[type="datetime-local"].form-control {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+}
+
+input[type="date"].form-control::-webkit-date-and-time-value {
+  text-align: left;
+  min-width: 0;
 }
 
   .form-control:focus {
@@ -756,7 +782,8 @@ textarea,
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
+  width: 100%;
+  max-width: 100vw;
   height: 100vh;
   height: 100dvh;
   background: rgba(10, 5, 15, 0.65);
@@ -765,22 +792,29 @@ textarea,
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 1200;
   padding: 1rem;
   padding-top: max(1rem, env(safe-area-inset-top, 0px));
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
   padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  box-sizing: border-box;
   animation: fadeIn 0.2s ease-out;
 }
 
 .modal-content {
   background: var(--bg-card);
   width: 100%;
-  max-width: 500px;
+  max-width: min(500px, 100%);
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-modal);
@@ -788,6 +822,12 @@ textarea,
   position: relative;
   box-sizing: border-box;
   animation: modalScaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-content *,
+.modal-content *::before,
+.modal-content *::after {
+  box-sizing: border-box;
 }
 
 @keyframes modalScaleIn {
@@ -4039,14 +4079,22 @@ button.pressable:active:not(:disabled),
     align-items: flex-end !important;
     justify-content: center;
     padding: 0 !important;
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
   }
 
   .kk-overlay-panel.kk-overlay-panel--sheet {
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: 100vw !important;
     max-height: min(92dvh, calc(100dvh - max(12px, env(safe-area-inset-top, 0px)))) !important;
     border-radius: 22px 22px 0 0 !important;
     margin: 0 !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    box-sizing: border-box;
     transform: translate3d(0, 100%, 0);
     opacity: 0.98;
     transition:
@@ -4055,7 +4103,7 @@ button.pressable:active:not(:disabled),
   }
 
   .modal-content.kk-overlay-panel--sheet {
-    padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 1rem)) !important;
+    padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1.25rem)) !important;
   }
 
   .kk-overlay-panel.kk-overlay-panel--sheet[data-state="open"] {
