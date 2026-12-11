@@ -12,6 +12,7 @@ export const SUPPORTED_ACTION_TYPES = new Set([
   'CREATE_SAVINGS_GOAL',
   'UPDATE_SAVINGS_GOAL',
   'CREATE_TRANSACTION',
+  'CREATE_TRANSACTIONS_BATCH',
   'SEARCH_TRANSACTIONS',
   'GENERATE_FINANCIAL_REPORT'
 ]);
@@ -27,6 +28,7 @@ const KNOWN_PAYLOAD_KEYS = [
   'account',
   'date',
   'note',
+  'transactions',
   'monthlyLimit',
   'period',
   'targetAmount',
@@ -40,11 +42,20 @@ const KNOWN_PAYLOAD_KEYS = [
 export function isActionObject(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
   const rawType = String(obj.type || obj.actionType || '').trim().toUpperCase();
-  return SUPPORTED_ACTION_TYPES.has(rawType);
+  if (SUPPORTED_ACTION_TYPES.has(rawType)) return true;
+  if (Array.isArray(obj.transactions) && obj.transactions.length > 0 && obj.transactions.every((t) => t && typeof t === 'object' && t.amount !== undefined)) {
+    return true;
+  }
+  return false;
 }
 
 export function normalizeActionObject(obj) {
-  const actionType = String(obj.type || obj.actionType || '').trim().toUpperCase();
+  const rawType = String(obj.type || obj.actionType || '').trim().toUpperCase();
+  const hasTopLevelTxArray = Array.isArray(obj.transactions) && obj.transactions.length > 0;
+  const hasNestedTxArray = Array.isArray(obj.payload?.transactions) && obj.payload.transactions.length > 0;
+  const actionType = (!rawType && hasTopLevelTxArray) || ((rawType === 'CREATE_TRANSACTION' || rawType === 'CREATE_TRANSACTIONS_BATCH') && (hasTopLevelTxArray || hasNestedTxArray))
+    ? 'CREATE_TRANSACTIONS_BATCH'
+    : rawType;
   const basePayload =
     obj.payload && typeof obj.payload === 'object' && !Array.isArray(obj.payload)
       ? { ...obj.payload }
@@ -265,10 +276,14 @@ export function extractAndStripActionBlocks(rawText) {
 export function toClientConfirmationAction(rawAction, index = 0, seed = 'msg') {
   const norm = normalizeActionObject(rawAction);
   const p = norm.payload || {};
-  const amount = p.amount ?? p.monthlyLimit ?? p.targetAmount ?? null;
-  const category = p.categoryName || p.category || null;
-  const account = p.accountName || p.account || null;
-  const date = p.date || p.targetDate || null;
+  const isBatch = norm.type === 'CREATE_TRANSACTIONS_BATCH' && Array.isArray(p.transactions);
+  const batchTotal = isBatch
+    ? p.transactions.reduce((sum, tx) => sum + (Number(tx?.amount) || 0), 0)
+    : null;
+  const amount = isBatch ? batchTotal : (p.amount ?? p.monthlyLimit ?? p.targetAmount ?? null);
+  const category = isBatch ? null : (p.categoryName || p.category || null);
+  const account = isBatch ? null : (p.accountName || p.account || null);
+  const date = p.date || p.targetDate || (isBatch ? p.transactions[0]?.date : null) || null;
   const id = rawAction.actionId || rawAction.id || `client-act-${seed}-${index}`;
 
   return {
@@ -278,12 +293,15 @@ export function toClientConfirmationAction(rawAction, index = 0, seed = 'msg') {
     actionType: norm.type,
     payload: p,
     details: p,
-    summary: norm.summary || `Proposed ${norm.type.replace(/_/g, ' ').toLowerCase()}`,
+    summary: norm.summary || (isBatch
+      ? `Record ${p.transactions.length} transaction${p.transactions.length === 1 ? '' : 's'} (RM${Number(batchTotal || 0).toFixed(2)})`
+      : `Proposed ${norm.type.replace(/_/g, ' ').toLowerCase()}`),
     amount: amount !== null && amount !== undefined ? Number(amount) : undefined,
     category,
     account,
     date,
     status: rawAction.status || 'pending',
+    executed: Boolean(rawAction.executed || rawAction.status === 'approved'),
     requiresConfirmation: true,
     isClientFallback: !rawAction.actionId && !rawAction.id
   };

@@ -17,6 +17,7 @@ export const SUPPORTED_ACTION_TYPES = new Set([
   'CREATE_SAVINGS_GOAL',
   'UPDATE_SAVINGS_GOAL',
   'CREATE_TRANSACTION',
+  'CREATE_TRANSACTIONS_BATCH',
   'SEARCH_TRANSACTIONS',
   'GENERATE_FINANCIAL_REPORT'
 ]);
@@ -33,6 +34,7 @@ const KNOWN_PAYLOAD_KEYS = [
   'account',
   'date',
   'note',
+  'transactions',
   'monthlyLimit',
   'period',
   'targetAmount',
@@ -46,11 +48,20 @@ const KNOWN_PAYLOAD_KEYS = [
 export function isActionObject(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
   const rawType = String(obj.type || obj.actionType || '').trim().toUpperCase();
-  return SUPPORTED_ACTION_TYPES.has(rawType);
+  if (SUPPORTED_ACTION_TYPES.has(rawType)) return true;
+  if (Array.isArray(obj.transactions) && obj.transactions.length > 0 && obj.transactions.every((t) => t && typeof t === 'object' && t.amount !== undefined)) {
+    return true;
+  }
+  return false;
 }
 
 export function normalizeActionObject(obj) {
-  const actionType = String(obj.type || obj.actionType || '').trim().toUpperCase();
+  const rawType = String(obj.type || obj.actionType || '').trim().toUpperCase();
+  const hasTopLevelTxArray = Array.isArray(obj.transactions) && obj.transactions.length > 0;
+  const hasNestedTxArray = Array.isArray(obj.payload?.transactions) && obj.payload.transactions.length > 0;
+  const actionType = (!rawType && hasTopLevelTxArray) || ((rawType === 'CREATE_TRANSACTION' || rawType === 'CREATE_TRANSACTIONS_BATCH') && (hasTopLevelTxArray || hasNestedTxArray))
+    ? 'CREATE_TRANSACTIONS_BATCH'
+    : rawType;
   const basePayload =
     obj.payload && typeof obj.payload === 'object' && !Array.isArray(obj.payload)
       ? { ...obj.payload }

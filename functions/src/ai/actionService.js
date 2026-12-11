@@ -21,75 +21,177 @@ export const ACTION_TYPES = {
   CREATE_SAVINGS_GOAL: 'CREATE_SAVINGS_GOAL',
   UPDATE_SAVINGS_GOAL: 'UPDATE_SAVINGS_GOAL',
   CREATE_TRANSACTION: 'CREATE_TRANSACTION',
+  CREATE_TRANSACTIONS_BATCH: 'CREATE_TRANSACTIONS_BATCH',
   SEARCH_TRANSACTIONS: 'SEARCH_TRANSACTIONS',
   GENERATE_FINANCIAL_REPORT: 'GENERATE_FINANCIAL_REPORT'
 };
 
+const DEFAULT_FALLBACK_CATEGORIES = [
+  { id: 'cat-6', name: 'Food & Dining', type: 'expense' },
+  { id: 'cat-8', name: 'Transport & Commute', type: 'expense' },
+  { id: 'cat-7', name: 'Books & Supplies', type: 'expense' },
+  { id: 'cat-5', name: 'Hostel & Rent', type: 'expense' },
+  { id: 'cat-4', name: 'Tuition & Fees', type: 'expense' },
+  { id: 'cat-9', name: 'Entertainment & Leisure', type: 'expense' },
+  { id: 'cat-other', name: 'Other', type: 'expense' },
+  { id: 'cat-1', name: 'Allowance', type: 'income' },
+  { id: 'cat-2', name: 'Scholarship / Loan', type: 'income' },
+  { id: 'cat-3', name: 'Part-time Job', type: 'income' }
+];
+
 /**
- * Fuzzy category resolver
+ * Finds the safest fallback category for a given transaction type.
+ * For expenses: ALWAYS prefers "Other" / "General & Others", NEVER an income category like "Allowance".
  */
-export function resolveCategory(categoryNameOrId, categories = []) {
-  if (!categoryNameOrId) return null;
-  const cats = (categories && categories.length > 0) ? categories : [
-    { id: 'cat-1', name: 'Food & Dining', type: 'expense' },
-    { id: 'cat-2', name: 'Transport & Commute', type: 'expense' },
-    { id: 'cat-3', name: 'Books & Supplies', type: 'expense' },
-    { id: 'cat-4', name: 'Hostel & Rent', type: 'expense' },
-    { id: 'cat-5', name: 'Entertainment & Leisure', type: 'expense' },
-    { id: 'cat-6', name: 'General & Others', type: 'expense' },
-    { id: 'cat-7', name: 'Allowance', type: 'income' },
-    { id: 'cat-8', name: 'Scholarship / Loan', type: 'income' }
-  ];
+export function getFallbackCategory(categories = [], txType = 'expense') {
+  const cats = Array.isArray(categories) && categories.length > 0 ? categories : DEFAULT_FALLBACK_CATEGORIES;
+  const normalizedType = txType === 'income' ? 'income' : 'expense';
+  const scoped = cats.filter((c) => !c.type || c.type === normalizedType);
+  const pool = scoped.length > 0 ? scoped : DEFAULT_FALLBACK_CATEGORIES.filter((c) => c.type === normalizedType);
+
+  if (normalizedType === 'expense') {
+    const otherCat = pool.find((c) => /^(?:other|others|general\s*&?\s*others?|misc(?:ellaneous)?)$/i.test(String(c.name || '').trim()))
+      || pool.find((c) => /\bother\b|\bgeneral\b|\bmisc\b/i.test(String(c.name || '')));
+    if (otherCat) return otherCat;
+    return { id: 'cat-other', name: 'Other', type: 'expense' };
+  }
+
+  return pool.find((c) => /allowance/i.test(String(c.name || ''))) || pool[0] || { id: 'cat-1', name: 'Allowance', type: 'income' };
+}
+
+/**
+ * Strict, type-aware category resolver.
+ * Never returns an income category (e.g. "Allowance") for an expense; unknown expenses default to "Other".
+ */
+export function resolveCategory(categoryNameOrId, categories = [], txType = null) {
+  const cats = (Array.isArray(categories) && categories.length > 0) ? categories : DEFAULT_FALLBACK_CATEGORIES;
+  const scoped = txType
+    ? cats.filter((c) => !c.type || c.type === (txType === 'income' ? 'income' : 'expense'))
+    : cats;
+  const pool = scoped.length > 0 ? scoped : cats;
+
+  if (!categoryNameOrId) {
+    return txType ? getFallbackCategory(cats, txType) : null;
+  }
+
   const str = String(categoryNameOrId).toLowerCase().trim();
 
-  // Direct ID match
-  const byId = cats.find(c => c.id && c.id.toLowerCase() === str);
+  // 1. Direct ID match (within type-scoped pool)
+  const byId = pool.find(c => c.id && c.id.toLowerCase() === str);
   if (byId) return byId;
 
-  // Direct Name match
-  const byName = cats.find(c => c.name && c.name.toLowerCase() === str);
+  // 2. Direct Name match (within type-scoped pool)
+  const byName = pool.find(c => c.name && c.name.toLowerCase() === str);
   if (byName) return byName;
 
-  // Substring or keyword match
-  if (/food|dining|makan|lunch|dinner|breakfast|cafe|coffee|groceries/i.test(str)) {
-    return cats.find(c => /food|dining/i.test(c.name)) || cats[0];
-  }
-  if (/allowance|pocket|money|parents|gaji|salary|income/i.test(str)) {
-    return cats.find(c => /allowance/i.test(c.name)) || cats.find(c => c.type === 'income') || cats[0];
-  }
-  if (/scholarship|ptptn|loan|mara|jpa/i.test(str)) {
-    return cats.find(c => /scholarship|loan/i.test(c.name)) || cats[0];
-  }
-  if (/rent|hostel|room|housing/i.test(str)) {
-    return cats.find(c => /hostel|rent/i.test(c.name)) || cats[0];
-  }
-  if (/transport|commute|bus|grab|mrt|lrt|tng|petrol|fuel/i.test(str)) {
-    return cats.find(c => /transport|commute/i.test(c.name)) || cats[0];
-  }
-  if (/book|stationary|supplies|print|notes/i.test(str)) {
-    return cats.find(c => /book|supplies/i.test(c.name)) || cats[0];
-  }
-  if (/entertainment|game|movie|outing|mamak|leisure/i.test(str)) {
-    return cats.find(c => /entertainment|leisure/i.test(c.name)) || cats[0];
+  // 3. Keyword / domain mapping within type-scoped pool
+  if (txType !== 'income') {
+    if (/food|dining|makan|lunch|dinner|breakfast|supper|cafe|coffee|kopi|teh|ayam|gepuk|nasi|mee|mamak|burger|pizza|grocer|snack|drink|boba/i.test(str)) {
+      const m = pool.find(c => /food|dining/i.test(c.name));
+      if (m) return m;
+    }
+    if (/rent|hostel|room|housing|bilik|sewa/i.test(str)) {
+      const m = pool.find(c => /hostel|rent/i.test(c.name));
+      if (m) return m;
+    }
+    if (/tuition|fee|yuran/i.test(str)) {
+      const m = pool.find(c => /tuition|fee/i.test(c.name));
+      if (m) return m;
+    }
+    if (/transport|commute|bus|grab|mrt|lrt|ktm|tng|toll|petrol|fuel|parking|ride/i.test(str)) {
+      const m = pool.find(c => /transport|commute/i.test(c.name));
+      if (m) return m;
+    }
+    if (/book|stationer|stationary|supplies|print|notes|photostat/i.test(str)) {
+      const m = pool.find(c => /book|supplies/i.test(c.name));
+      if (m) return m;
+    }
+    if (/entertainment|game|movie|cinema|outing|leisure|netflix|spotify|concert/i.test(str)) {
+      const m = pool.find(c => /entertainment|leisure/i.test(c.name));
+      if (m) return m;
+    }
+    if (/shop|shopping|shopee|lazada|clothes|shirt|shoes|personal|vape|pod|flavour|flavor|gadget|accessories/i.test(str)) {
+      const m = pool.find(c => /shop|personal/i.test(c.name))
+        || pool.find(c => /\bother\b|\bgeneral\b/i.test(c.name));
+      if (m) return m;
+    }
+    if (/transfer|duitnow/i.test(str)) {
+      const m = pool.find(c => /transfer/i.test(c.name));
+      if (m) return m;
+    }
+    if (/saving|tabung/i.test(str)) {
+      const m = pool.find(c => /saving/i.test(c.name));
+      if (m) return m;
+    }
   }
 
-  return cats.find(c => c.name && c.name.toLowerCase().includes(str)) || cats[0] || null;
+  if (txType !== 'expense') {
+    if (/allowance|pocket|money|parents|duit/i.test(str)) {
+      const m = pool.find(c => /allowance/i.test(c.name)) || pool.find(c => c.type === 'income');
+      if (m) return m;
+    }
+    if (/scholarship|ptptn|loan|mara|jpa|bursary/i.test(str)) {
+      const m = pool.find(c => /scholarship|loan/i.test(c.name));
+      if (m) return m;
+    }
+    if (/part-?time|job|salary|gaji|freelance|work|tutor/i.test(str)) {
+      const m = pool.find(c => /part-?time|job|salary/i.test(c.name));
+      if (m) return m;
+    }
+  }
+
+  // 4. Safe substring match inside type-scoped pool
+  const partial = pool.find(c => c.name && (c.name.toLowerCase().includes(str) || str.includes(c.name.toLowerCase())));
+  if (partial) return partial;
+
+  // 5. Never silently fall back to "Allowance" for an expense — use "Other" / type-appropriate fallback
+  return getFallbackCategory(cats, txType || 'expense');
+}
+
+/**
+ * Picks the user's last-used account (from most recent transaction) or falls back to their primary account.
+ */
+export function resolveDefaultAccount(accounts = [], transactions = []) {
+  const list = Array.isArray(accounts) ? accounts.filter((a) => a && a.accountId) : [];
+  if (list.length === 0) return null;
+
+  if (Array.isArray(transactions) && transactions.length > 0) {
+    const sorted = transactions
+      .slice()
+      .sort((a, b) => new Date(b?.createdAt || b?.date || 0) - new Date(a?.createdAt || a?.date || 0));
+    for (const tx of sorted) {
+      if (!tx?.accountId) continue;
+      const found = list.find((a) => a.accountId === tx.accountId);
+      if (found) return found;
+    }
+  }
+
+  return list[0];
 }
 
 /**
  * Fuzzy account resolver
  */
-export function resolveAccount(accountNameOrId, accounts = []) {
-  if (!accountNameOrId) return accounts[0] || null;
+export function resolveAccount(accountNameOrId, accounts = [], fallbackAccount = null) {
+  const list = Array.isArray(accounts) ? accounts : [];
+  const defaultAcc = fallbackAccount || list[0] || null;
+  if (!accountNameOrId) return defaultAcc;
   const str = String(accountNameOrId).toLowerCase().trim();
 
-  const byId = accounts.find(a => a.accountId.toLowerCase() === str);
+  const byId = list.find(a => a.accountId && a.accountId.toLowerCase() === str);
   if (byId) return byId;
 
-  const byName = accounts.find(a => a.accountName.toLowerCase().includes(str));
+  const byExactName = list.find(a => a.accountName && a.accountName.toLowerCase() === str);
+  if (byExactName) return byExactName;
+
+  const byName = list.find(a =>
+    (a.accountName && a.accountName.toLowerCase().includes(str)) ||
+    (a.accountName && str.includes(a.accountName.toLowerCase())) ||
+    (a.institution && a.institution.toLowerCase().includes(str))
+  );
   if (byName) return byName;
 
-  return accounts[0] || null;
+  return defaultAcc;
 }
 
 /**
@@ -539,6 +641,41 @@ export function validateActionProposal(arg1, arg2, arg3) {
       return { valid: true, actionType: type, payload, amount, category, account, date, summary: payload.summary || `Record ${payload.type || 'expense'}: RM${amt.toFixed(2)} for "${payload.title}"` };
     }
 
+    case ACTION_TYPES.CREATE_TRANSACTIONS_BATCH: {
+      const list = Array.isArray(payload.transactions) ? payload.transactions : [];
+      if (list.length === 0) {
+        return { valid: false, error: 'Batch proposal must contain at least one transaction.' };
+      }
+      let totalAmount = 0;
+      for (const tx of list) {
+        const amt = Number(tx?.amount);
+        if (isNaN(amt) || amt <= 0 || !isFinite(amt)) {
+          return { valid: false, error: 'Every transaction in the batch must have a positive amount greater than RM 0.' };
+        }
+        if (!tx?.title || !String(tx.title).trim()) {
+          return { valid: false, error: 'Every transaction in the batch must have a non-empty title.' };
+        }
+        if (!tx?.categoryId) {
+          return { valid: false, error: `Transaction "${tx.title}" is missing a valid category.` };
+        }
+        if (tx.date && (!/^\d{4}-\d{2}-\d{2}$/.test(tx.date) || isNaN(new Date(tx.date).getTime()))) {
+          return { valid: false, error: `Invalid date format on "${tx.title}". Please use YYYY-MM-DD.` };
+        }
+        totalAmount += amt;
+      }
+      const roundedTotal = Math.round(totalAmount * 100) / 100;
+      return {
+        valid: true,
+        actionType: type,
+        payload,
+        amount: roundedTotal,
+        category: list.length === 1 ? (list[0].categoryName || null) : `${list.length} items`,
+        account: list[0]?.accountName || null,
+        date: list[0]?.date || date,
+        summary: payload.summary || `Record ${list.length} transaction${list.length === 1 ? '' : 's'} totaling RM${roundedTotal.toFixed(2)}`
+      };
+    }
+
     case ACTION_TYPES.SEARCH_TRANSACTIONS:
     case ACTION_TYPES.GENERATE_FINANCIAL_REPORT:
       return { valid: true, actionType: type, payload, amount, category, account, date, summary: payload.summary || 'Financial Action' };
@@ -626,7 +763,7 @@ export const registerPendingAction = createPendingAction;
  * Execute an approved action after authentication and ownership verification
  */
 export function executeAction(arg1, arg2, arg3) {
-  let actionId, userId, userData;
+  let actionId, userId, userData, overrideTransactions = null;
   if (typeof arg1 === 'string') {
     actionId = arg1;
     userId = arg2;
@@ -635,6 +772,9 @@ export function executeAction(arg1, arg2, arg3) {
     actionId = arg1.actionId || arg1.id;
     userId = arg1.userId;
     userData = arg1.userData || {};
+    if (Array.isArray(arg1.overrideTransactions) && arg1.overrideTransactions.length > 0) {
+      overrideTransactions = arg1.overrideTransactions;
+    }
   }
 
   if (!actionId || typeof actionId !== 'string') {
@@ -748,17 +888,21 @@ export function executeAction(arg1, arg2, arg3) {
       }
 
       case ACTION_TYPES.CREATE_TRANSACTION: {
+        const override = overrideTransactions?.[0] || null;
+        const txType = (override?.type || action.payload.type) === 'income' ? 'income' : 'expense';
+        const txAmt = Number(override?.amount ?? action.payload.amount);
         const newTx = {
           id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          type: action.payload.type,
-          amount: Number(action.payload.amount),
-          title: action.payload.title,
-          categoryId: action.payload.categoryId,
-          accountId: action.payload.accountId || null,
-          date: action.payload.date || executedAt.split('T')[0],
+          type: txType,
+          amount: Math.round(txAmt * 100) / 100,
+          title: String(override?.title || action.payload.title || 'Transaction').trim().slice(0, 100),
+          categoryId: override?.categoryId || action.payload.categoryId,
+          accountId: override?.accountId !== undefined ? (override.accountId || null) : (action.payload.accountId || null),
+          date: override?.date || action.payload.date || executedAt.split('T')[0],
           source: 'ai_assistant',
           isRecurring: false,
-          note: 'Created via Kash',
+          note: override?.note || action.payload.note || 'Created via Kash',
+          executed: true,
           createdAt: executedAt,
           updatedAt: executedAt
         };
@@ -782,6 +926,65 @@ export function executeAction(arg1, arg2, arg3) {
         break;
       }
 
+      case ACTION_TYPES.CREATE_TRANSACTIONS_BATCH: {
+        const sourceList = overrideTransactions || (Array.isArray(action.payload?.transactions) ? action.payload.transactions : []);
+        const createdBatch = [];
+        const accountDeltas = new Map();
+
+        sourceList.forEach((rawTx, idx) => {
+          const amt = Number(rawTx?.amount);
+          if (!Number.isFinite(amt) || amt <= 0) return;
+          const txType = rawTx?.type === 'income' ? 'income' : 'expense';
+          const roundedAmt = Math.round(amt * 100) / 100;
+          const accId = rawTx?.accountId || null;
+          const created = {
+            id: `tx-ai-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            type: txType,
+            amount: roundedAmt,
+            title: String(rawTx?.title || 'Transaction').trim().slice(0, 100),
+            categoryId: rawTx?.categoryId || 'cat-other',
+            accountId: accId,
+            date: rawTx?.date || executedAt.split('T')[0],
+            source: 'ai_assistant',
+            isRecurring: false,
+            note: rawTx?.note || 'Created via Kash',
+            executed: true,
+            createdAt: executedAt,
+            updatedAt: executedAt
+          };
+          createdBatch.push(created);
+          if (accId) {
+            const delta = txType === 'income' ? roundedAmt : -roundedAmt;
+            accountDeltas.set(accId, (accountDeltas.get(accId) || 0) + delta);
+          }
+        });
+
+        const currentTxs = Array.isArray(userData.transactions) ? [...userData.transactions] : [];
+        updatedUserData.transactions = [...createdBatch, ...currentTxs];
+
+        if (accountDeltas.size > 0 && Array.isArray(userData.accounts)) {
+          updatedUserData.accounts = userData.accounts.map((acc) => {
+            const delta = accountDeltas.get(acc.accountId);
+            if (!delta) return acc;
+            return {
+              ...acc,
+              balance: Number((Number(acc.balance || 0) + delta).toFixed(2)),
+              updatedAt: executedAt
+            };
+          });
+        }
+
+        if (action.payload) {
+          action.payload.transactions = createdBatch;
+        }
+        resultRecord = {
+          id: `batch-${Date.now()}`,
+          count: createdBatch.length,
+          transactions: createdBatch
+        };
+        break;
+      }
+
       case ACTION_TYPES.GENERATE_FINANCIAL_REPORT: {
         resultRecord = { month: action.payload.month, ready: true };
         break;
@@ -792,6 +995,7 @@ export function executeAction(arg1, arg2, arg3) {
     }
 
     action.status = 'approved';
+    action.executed = true;
     action.executedAt = executedAt;
     action.resultRecordId = resultRecord?.id || resultRecord?.month || null;
     if (action.details) {
