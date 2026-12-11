@@ -271,10 +271,57 @@ export async function sendMessageToAI({
 
   const scopedUserData = scopeClientFinancialPayload(userData, authUid);
   const safeHistory = Array.isArray(history)
-    ? history.slice(-10).map((m) => ({
-        role: m?.role === 'user' ? 'user' : 'assistant',
-        content: sanitizeAIChatInput(String(m?.content || ''), MAX_AI_CHAT_CHARS)
-      })).filter((m) => m.content)
+    ? history.slice(-10).map((m) => {
+        const entry = {
+          role: m?.role === 'user' ? 'user' : 'assistant',
+          content: sanitizeAIChatInput(String(m?.content || ''), MAX_AI_CHAT_CHARS)
+        };
+
+        // Sync executed action & transaction state back into chat context so Kash never re-proposes saved items
+        const rawActionList = Array.isArray(m?.proposedActions) && m.proposedActions.length > 0
+          ? m.proposedActions
+          : (m?.proposedAction ? [m.proposedAction] : []);
+
+        const executedActions = rawActionList
+          .filter((act) => act && (act.executed === true || act.status === 'approved'))
+          .map((act) => {
+            const actPayload = act.payload || act.details || {};
+            const actType = act.actionType || act.type || '';
+            let txs = null;
+            if (Array.isArray(actPayload.transactions) && actPayload.transactions.length > 0) {
+              txs = actPayload.transactions.map((tx) => ({
+                title: sanitizeAIChatInput(String(tx?.title || ''), 80),
+                amount: Number(tx?.amount) || 0,
+                type: tx?.type === 'income' ? 'income' : 'expense',
+                categoryName: sanitizeAIChatInput(String(tx?.categoryName || tx?.category || ''), 50),
+                accountName: sanitizeAIChatInput(String(tx?.accountName || tx?.account || ''), 50),
+                date: sanitizeAIChatInput(String(tx?.date || ''), 16),
+                executed: true
+              }));
+            } else if (actType === 'CREATE_TRANSACTION') {
+              txs = [{
+                title: sanitizeAIChatInput(String(actPayload.title || act.summary || ''), 80),
+                amount: Number(actPayload.amount ?? act.amount ?? 0),
+                type: actPayload.type === 'income' ? 'income' : 'expense',
+                categoryName: sanitizeAIChatInput(String(actPayload.categoryName || act.category || ''), 50),
+                accountName: sanitizeAIChatInput(String(actPayload.accountName || act.account || ''), 50),
+                date: sanitizeAIChatInput(String(actPayload.date || act.date || ''), 16),
+                executed: true
+              }];
+            }
+            return {
+              type: actType,
+              executed: true,
+              summary: sanitizeAIChatInput(String(act.summary || ''), 140),
+              ...(txs ? { transactions: txs } : {})
+            };
+          });
+
+        if (executedActions.length > 0) {
+          entry.executedActions = executedActions;
+        }
+        return entry;
+      }).filter((m) => m.content || (m.executedActions && m.executedActions.length > 0))
     : [];
 
   const bodyPayload = {
@@ -402,11 +449,15 @@ export async function executeAIAction(arg1, arg2, arg3) {
   let actionId;
   let getIdToken;
   let userData = {};
+  let overrideTransactions = null;
 
   if (typeof arg1 === 'object' && arg1 !== null && !arg2) {
     actionId = arg1.actionId || arg1.id;
     getIdToken = arg1.getIdToken;
     userData = arg1.userData || {};
+    if (Array.isArray(arg1.overrideTransactions) && arg1.overrideTransactions.length > 0) {
+      overrideTransactions = arg1.overrideTransactions;
+    }
   } else {
     actionId = typeof arg1 === 'object' && arg1 !== null ? (arg1.actionId || arg1.id) : arg1;
     getIdToken = arg2;
@@ -419,6 +470,7 @@ export async function executeAIAction(arg1, arg2, arg3) {
 
   const bodyPayload = {
     actionId,
+    ...(overrideTransactions ? { overrideTransactions } : {}),
     userData: {
       profile: userData.user || userData.profile || {},
       accounts: userData.accounts || [],

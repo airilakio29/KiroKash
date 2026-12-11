@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Menu,
   ArrowLeft,
@@ -77,6 +77,26 @@ export default function ChatWindow({
 
   const messageListRef = useRef(null);
   const messagesEndRef = useRef(null);
+
+  // Determine the user's last-used account (or primary first account) as smart default for transaction proposals
+  const financeAccounts = financeData?.accounts;
+  const financeTransactions = financeData?.transactions;
+  const defaultAccountId = useMemo(() => {
+    const accs = Array.isArray(financeAccounts) ? financeAccounts : [];
+    if (accs.length === 0) return '';
+    const txs = Array.isArray(financeTransactions) ? financeTransactions : [];
+    if (txs.length > 0) {
+      const sorted = txs
+        .slice()
+        .sort((a, b) => new Date(b?.createdAt || b?.date || 0) - new Date(a?.createdAt || a?.date || 0));
+      for (const tx of sorted) {
+        if (tx?.accountId && accs.some((a) => a.accountId === tx.accountId)) {
+          return tx.accountId;
+        }
+      }
+    }
+    return accs[0]?.accountId || '';
+  }, [financeAccounts, financeTransactions]);
 
   // Smoothly scroll the message stream container to bottom without fighting viewport scroll
   const scrollToBottom = (smooth = true) => {
@@ -307,19 +327,35 @@ export default function ChatWindow({
     }
   };
 
-  // Helper to update a single action card's status across proposedActions & proposedAction
-  const updateActionStatusInMessages = (prevMessages, targetActionId, nextStatus, fallbackAction) =>
+  // Helper to update a single action card's status (and executed state / finalized transactions)
+  const updateActionStatusInMessages = (prevMessages, targetActionId, nextStatus, fallbackAction, extraPatch = null) =>
     prevMessages.map(msg => {
       let changed = false;
       let nextProposedActions = msg.proposedActions;
       let nextProposedAction = msg.proposedAction;
+
+      const applyPatch = (act) => {
+        const nextAct = {
+          ...act,
+          status: nextStatus,
+          ...(nextStatus === 'approved' ? { executed: true, executedAt: new Date().toISOString() } : {})
+        };
+        if (extraPatch && typeof extraPatch === 'object') {
+          Object.assign(nextAct, extraPatch);
+          if (extraPatch.transactions) {
+            nextAct.payload = { ...(act.payload || {}), transactions: extraPatch.transactions };
+            nextAct.details = { ...(act.details || {}), transactions: extraPatch.transactions };
+          }
+        }
+        return nextAct;
+      };
 
       if (Array.isArray(msg.proposedActions) && msg.proposedActions.length > 0) {
         nextProposedActions = msg.proposedActions.map(act => {
           const aid = act?.actionId || act?.id;
           if (aid === targetActionId) {
             changed = true;
-            return { ...act, status: nextStatus };
+            return applyPatch(act);
           }
           return act;
         });
@@ -328,7 +364,7 @@ export default function ChatWindow({
       const msgActionId = msg.proposedAction?.actionId || msg.proposedAction?.id;
       if (msgActionId === targetActionId) {
         changed = true;
-        nextProposedAction = { ...msg.proposedAction, status: nextStatus };
+        nextProposedAction = applyPatch(msg.proposedAction);
       }
 
       if (!changed && fallbackAction?.isClientFallback && (msg.role === 'assistant' || msg.role === 'model') && !msg.proposedActions && !msg.proposedAction) {
@@ -338,7 +374,7 @@ export default function ChatWindow({
           const hydrated = legacyExtracted.map((a, idx) => toClientConfirmationAction(a, idx, seed));
           if (hydrated.some(h => (h.actionId || h.id) === targetActionId)) {
             const updatedList = hydrated.map(h =>
-              (h.actionId || h.id) === targetActionId ? { ...h, status: nextStatus } : h
+              (h.actionId || h.id) === targetActionId ? applyPatch(h) : h
             );
             return {
               ...msg,
@@ -359,35 +395,45 @@ export default function ChatWindow({
     });
 
   const resolveCategoryIdLocal = (details, txType = 'expense') => {
-    if (details.categoryId) return details.categoryId;
     const allCats = Array.isArray(financeData?.categories) ? financeData.categories : [];
-    const nameQuery = String(details.categoryName || details.category || '').trim().toLowerCase();
     const scoped = allCats.filter(c => !c.type || c.type === txType);
+    if (details.categoryId) {
+      const validById = scoped.find(c => c.id === details.categoryId);
+      if (validById) return validById.id;
+    }
+    const nameQuery = String(details.categoryName || details.category || '').trim().toLowerCase();
     if (nameQuery) {
-      const exact = scoped.find(c => String(c.name || '').toLowerCase() === nameQuery)
-        || allCats.find(c => String(c.name || '').toLowerCase() === nameQuery);
+      const exact = scoped.find(c => String(c.name || '').toLowerCase() === nameQuery);
       if (exact) return exact.id;
-      const partial = scoped.find(c => String(c.name || '').toLowerCase().includes(nameQuery) || nameQuery.includes(String(c.name || '').toLowerCase()))
-        || allCats.find(c => String(c.name || '').toLowerCase().includes(nameQuery));
+      const partial = scoped.find(c => String(c.name || '').toLowerCase().includes(nameQuery) || nameQuery.includes(String(c.name || '').toLowerCase()));
       if (partial) return partial.id;
     }
-    return scoped[0]?.id || allCats[0]?.id || (txType === 'income' ? 'cat-1' : 'cat-6');
+    if (txType === 'expense') {
+      const otherCat = scoped.find(c => /^(?:other|others|general\s*&?\s*others?)$/i.test(String(c.name || '').trim()))
+        || scoped.find(c => /\bother\b|\bgeneral\b/i.test(String(c.name || '')));
+      return otherCat?.id || scoped[0]?.id || 'cat-other';
+    }
+    return scoped.find(c => /allowance/i.test(String(c.name || '')))?.id || scoped[0]?.id || 'cat-1';
   };
 
   const resolveAccountIdLocal = (details) => {
-    if (details.accountId) return details.accountId;
-    const nameQuery = String(details.accountName || details.account || '').trim().toLowerCase();
-    if (!nameQuery) return null;
     const allAccs = Array.isArray(financeData?.accounts) ? financeData.accounts : [];
-    const match = allAccs.find(a =>
-      String(a.accountName || '').toLowerCase().includes(nameQuery) ||
-      String(a.institution || '').toLowerCase().includes(nameQuery)
-    );
-    return match?.accountId || null;
+    if (details.accountId && allAccs.some(a => a.accountId === details.accountId)) {
+      return details.accountId;
+    }
+    const nameQuery = String(details.accountName || details.account || '').trim().toLowerCase();
+    if (nameQuery) {
+      const match = allAccs.find(a =>
+        String(a.accountName || '').toLowerCase().includes(nameQuery) ||
+        String(a.institution || '').toLowerCase().includes(nameQuery)
+      );
+      if (match) return match.accountId;
+    }
+    return defaultAccountId || allAccs[0]?.accountId || null;
   };
 
   // Confirm and Execute an AI Action Proposal (writes to Firestore via FinanceContext ONLY when clicked)
-  const handleConfirmAction = async (action) => {
+  const handleConfirmAction = async (action, editedTransactions = null) => {
     if (!action) return;
     const targetActionId = action.actionId || action.id;
     if (!targetActionId) {
@@ -396,6 +442,49 @@ export default function ChatWindow({
     }
 
     const resolvedActionType = action.actionType || action.type;
+    const details = action.details || action.payload || {};
+    const isTxAction = resolvedActionType === 'CREATE_TRANSACTIONS_BATCH' || resolvedActionType === 'CREATE_TRANSACTION';
+
+    // Prepare finalized transaction list (preserving any inline edits made by the user on the card)
+    let preparedTxRows = null;
+    if (isTxAction) {
+      const rawRows = Array.isArray(editedTransactions) && editedTransactions.length > 0
+        ? editedTransactions
+        : Array.isArray(details.transactions) && details.transactions.length > 0
+          ? details.transactions
+          : [details];
+
+      const allCats = Array.isArray(financeData?.categories) ? financeData.categories : [];
+      const allAccs = Array.isArray(financeData?.accounts) ? financeData.accounts : [];
+
+      preparedTxRows = rawRows
+        .map((row) => {
+          const txType = row?.type === 'income' ? 'income' : 'expense';
+          const amt = Number(row?.amount ?? (rawRows.length === 1 ? action.amount : 0));
+          const catId = resolveCategoryIdLocal(row, txType);
+          const catObj = allCats.find((c) => c.id === catId);
+          const accId = resolveAccountIdLocal(row);
+          const accObj = allAccs.find((a) => a.accountId === accId);
+          return {
+            title: String(row?.title || (rawRows.length === 1 ? action.summary : '') || (txType === 'income' ? 'Income' : 'Expense')).trim(),
+            amount: Number.isFinite(amt) ? Math.round(amt * 100) / 100 : 0,
+            type: txType,
+            categoryId: catId,
+            categoryName: catObj?.name || row?.categoryName || row?.category || (txType === 'income' ? 'Allowance' : 'Other'),
+            accountId: accId,
+            accountName: accObj?.accountName || row?.accountName || null,
+            date: row?.date || action.date || getLocalDateString(),
+            note: row?.note || 'Created via Kash',
+            executed: true
+          };
+        })
+        .filter((row) => Number.isFinite(row.amount) && row.amount > 0 && row.title);
+
+      if (preparedTxRows.length === 0) {
+        throw new Error('Please keep at least one valid transaction with a positive amount.');
+      }
+    }
+
     const isServerRegistered = !action.isClientFallback && String(targetActionId).startsWith('act-');
 
     if (isServerRegistered) {
@@ -405,6 +494,7 @@ export default function ChatWindow({
 
       const res = await executeAIAction({
         actionId: targetActionId,
+        overrideTransactions: preparedTxRows || undefined,
         getIdToken: getIdTokenFn,
         userData: {
           user,
@@ -421,9 +511,7 @@ export default function ChatWindow({
       }
     }
 
-    setMessages(prev => updateActionStatusInMessages(prev, targetActionId, 'approved', action));
-
-    const details = action.details || action.payload || {};
+    // Persist to Firestore via FinanceContext (atomic writeBatch for transactions)
     try {
       switch (resolvedActionType) {
         case 'CREATE_BUDGET':
@@ -457,22 +545,26 @@ export default function ChatWindow({
             financeData.updateSavingsGoal(details.goalId, details);
           }
           break;
+        case 'CREATE_TRANSACTIONS_BATCH':
         case 'CREATE_TRANSACTION':
-          if (financeData?.addTransaction) {
-            const txType = details.type === 'income' ? 'income' : 'expense';
-            const catId = resolveCategoryIdLocal(details, txType);
-            const accId = resolveAccountIdLocal(details);
-            const amt = Number(details.amount ?? action.amount ?? 0);
-            if (Number.isFinite(amt) && amt > 0) {
-              financeData.addTransaction({
-                title: details.title || action.summary || (txType === 'income' ? 'Income' : 'Expense'),
-                amount: amt,
-                type: txType,
-                categoryId: catId,
-                accountId: accId,
-                date: details.date || action.date || getLocalDateString(),
-                note: details.note || 'Created via Kash'
+          if (preparedTxRows && preparedTxRows.length > 0) {
+            if (typeof financeData?.addTransactionsBatch === 'function') {
+              await financeData.addTransactionsBatch(preparedTxRows, {
+                source: 'ai_assistant',
+                defaultNote: 'Created via Kash'
               });
+            } else if (financeData?.addTransaction) {
+              for (const row of preparedTxRows) {
+                financeData.addTransaction({
+                  title: row.title,
+                  amount: row.amount,
+                  type: row.type,
+                  categoryId: row.categoryId,
+                  accountId: row.accountId,
+                  date: row.date,
+                  note: row.note || 'Created via Kash'
+                });
+              }
             }
           }
           break;
@@ -486,7 +578,16 @@ export default function ChatWindow({
       }
     } catch (syncErr) {
       console.warn('[FinanceContext Sync Warning]', syncErr);
+      throw new Error(syncErr?.message || 'Failed to save changes to your account. Please try again.');
     }
+
+    const extraPatch = preparedTxRows
+      ? {
+          executed: true,
+          transactions: preparedTxRows,
+          amount: Math.round(preparedTxRows.reduce((s, r) => s + r.amount, 0) * 100) / 100
+        }
+      : { executed: true };
 
     let confirmText = 'Action executed and saved successfully.';
     if (resolvedActionType === 'CREATE_BUDGET') {
@@ -497,8 +598,15 @@ export default function ChatWindow({
       confirmText = `Your savings goal "${details.title || 'Savings Goal'}" has been created successfully.`;
     } else if (resolvedActionType === 'UPDATE_SAVINGS_GOAL') {
       confirmText = `Your savings goal "${details.title || 'Savings Goal'}" has been updated successfully.`;
-    } else if (resolvedActionType === 'CREATE_TRANSACTION') {
-      confirmText = `${details.type === 'income' ? 'Income' : 'Expense'} transaction of RM${Number(action.amount ?? details.amount ?? 0).toFixed(2)} for "${details.title || 'Transaction'}" has been recorded successfully.`;
+    } else if (isTxAction && preparedTxRows) {
+      const totalSaved = preparedTxRows.reduce((sum, r) => sum + r.amount, 0);
+      if (preparedTxRows.length === 1) {
+        const single = preparedTxRows[0];
+        confirmText = `Saved **${single.title}** (RM${single.amount.toFixed(2)} · ${single.categoryName}${single.accountName ? ` · ${single.accountName}` : ''}).`;
+      } else {
+        const listStr = preparedTxRows.map((r) => `**${r.title}** (RM${r.amount.toFixed(2)})`).join(', ');
+        confirmText = `Saved **${preparedTxRows.length} transactions** totaling **RM${totalSaved.toFixed(2)}**: ${listStr}.`;
+      }
     } else if (resolvedActionType === 'GENERATE_FINANCIAL_REPORT') {
       confirmText = 'Your financial summary report has been generated successfully and exported.';
     }
@@ -510,12 +618,13 @@ export default function ChatWindow({
     };
 
     setMessages(prev => {
-      const updated = [...prev, followUpMsg];
+      const withApprovedStatus = updateActionStatusInMessages(prev, targetActionId, 'approved', action, extraPatch);
+      const updated = [...withApprovedStatus, followUpMsg];
       if (userId) {
         saveConversation(userId, {
           conversationId,
           title: conversations.find(c => c.conversationId === conversationId)?.title || 'Conversation',
-          createdAt: messages[0]?.timestamp || new Date().toISOString(),
+          createdAt: prev[0]?.timestamp || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           messages: updated
         }).catch(() => {});
@@ -937,6 +1046,9 @@ export default function ChatWindow({
                 key={index}
                 message={msg}
                 userAvatar={user?.avatar}
+                accounts={financeData?.accounts || []}
+                categories={financeData?.categories || []}
+                defaultAccountId={defaultAccountId}
                 onConfirmAction={handleConfirmAction}
                 onCancelAction={handleCancelAction}
               />

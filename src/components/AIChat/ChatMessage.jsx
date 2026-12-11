@@ -462,6 +462,9 @@ function renderInlineFormatting(text) {
 export default function ChatMessage({
   message,
   userAvatar,
+  accounts = [],
+  categories = [],
+  defaultAccountId = '',
   onConfirmAction,
   onCancelAction
 }) {
@@ -667,6 +670,9 @@ export default function ChatMessage({
               <ActionConfirmationCard
                 key={act.actionId || act.id || `act-card-${idx}`}
                 action={act}
+                accounts={accounts}
+                categories={categories}
+                defaultAccountId={defaultAccountId}
                 onConfirm={onConfirmAction}
                 onCancel={onCancelAction}
               />
