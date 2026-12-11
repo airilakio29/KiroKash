@@ -4,15 +4,16 @@
  * and calls the AI provider.
  */
 
-import { SYSTEM_PROMPT, PROMPT_INJECTION_REFUSAL } from './systemPrompt.js';
+import { PROMPT_INJECTION_REFUSAL, buildSystemPrompt } from './systemPrompt.js';
 import {
   buildFinancialSummary,
   formatContextForPrompt,
   sanitizeUserInput,
   detectPromptInjectionAttempt
 } from './financialContextService.js';
-import { executeAIChat } from './groqProvider.js';
+import { executeAIChat, buildGroqTools } from './groqProvider.js';
 import { extractAndStripActionBlocks, deduplicateActions } from './actionParser.js';
+import { resolveDefaultAccount } from './actionService.js';
 import { verifyFirebaseAuthToken } from '../auth/verifyToken.js';
 
 // In-memory rate limiter: `${bucket}:${uid}` -> [timestamps]
@@ -247,13 +248,47 @@ export async function handleAIChatRequest(req, res, options = {}) {
 
     const summary = buildFinancialSummary(userData);
     const financialContextText = formatContextForPrompt(summary);
+    const defaultAccount = resolveDefaultAccount(userData.accounts || [], userData.transactions || []);
+    const todayIso = new Date().toISOString().split('T')[0];
 
-    // Format conversation history
+    const dynamicSystemPrompt = buildSystemPrompt({
+      accounts: userData.accounts || [],
+      categories: userData.categories || [],
+      defaultAccount,
+      today: todayIso
+    });
+    const dynamicTools = buildGroqTools({
+      accounts: userData.accounts || [],
+      categories: userData.categories || []
+    });
+
+    // Format conversation history (preserving executed: true transaction state so Kash never re-proposes saved items)
     const formattedHistory = Array.isArray(history)
-      ? history.slice(-10).map(m => ({
-          role: m.role === 'user' ? 'user' : 'model',
-          content: sanitizeUserInput(m.content, 1000)
-        }))
+      ? history.slice(-10).map(m => {
+          const entry = {
+            role: m.role === 'user' ? 'user' : 'model',
+            content: sanitizeUserInput(m.content, 1000)
+          };
+          if (Array.isArray(m.executedActions) && m.executedActions.length > 0) {
+            entry.executedActions = m.executedActions.slice(0, 10).map((act) => ({
+              type: sanitizeUserInput(String(act?.type || ''), 40),
+              executed: Boolean(act?.executed),
+              summary: sanitizeUserInput(String(act?.summary || ''), 140),
+              transactions: Array.isArray(act?.transactions)
+                ? act.transactions.slice(0, 15).map((tx) => ({
+                    title: sanitizeUserInput(String(tx?.title || ''), 80),
+                    amount: Number(tx?.amount) || 0,
+                    type: tx?.type === 'income' ? 'income' : 'expense',
+                    categoryName: sanitizeUserInput(String(tx?.categoryName || tx?.category || ''), 50),
+                    accountName: sanitizeUserInput(String(tx?.accountName || tx?.account || ''), 50),
+                    date: sanitizeUserInput(String(tx?.date || ''), 16),
+                    executed: tx?.executed !== false
+                  }))
+                : undefined
+            }));
+          }
+          return entry;
+        })
       : [];
 
     // Append latest user message
@@ -266,13 +301,14 @@ export async function handleAIChatRequest(req, res, options = {}) {
     const apiKey = process.env.GROQ_API_KEY || options.apiKey || process.env.GEMINI_API_KEY;
     const aiExecutor = options.executeAIChat || executeAIChat;
     const aiResult = await aiExecutor({
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt: dynamicSystemPrompt,
       financialContext: financialContextText,
       summary,
       userData,
       messages: formattedHistory,
       apiKey,
-      model: process.env.GROQ_MODEL || options.model || 'openai/gpt-oss-120b'
+      model: process.env.GROQ_MODEL || options.model || 'openai/gpt-oss-120b',
+      tools: dynamicTools
     });
 
     // 6. Defensively strip any residual action JSON blocks and register ALL proposed actions
@@ -291,48 +327,99 @@ export async function handleAIChatRequest(req, res, options = {}) {
         validateActionProposal,
         createPendingAction,
         resolveCategory,
-        resolveAccount
+        resolveAccount,
+        getFallbackCategory
       } = await import('./actionService.js');
+
+      const allCats = Array.isArray(userData.categories) ? userData.categories : [];
+      const allAccounts = Array.isArray(userData.accounts) ? userData.accounts : [];
+
+      // Normalize a single transaction item against user's REAL categories and accounts
+      const normalizeTransactionItem = (rawItem) => {
+        const txType = rawItem?.type === 'income' ? 'income' : 'expense';
+        const rawCatHint = rawItem?.categoryId || rawItem?.categoryName || rawItem?.category || '';
+        const resolvedCat = resolveCategory(rawCatHint, allCats, txType) || getFallbackCategory(allCats, txType);
+        const resolvedAcc = resolveAccount(rawItem?.accountId || rawItem?.accountName || rawItem?.account || '', allAccounts, defaultAccount);
+        const rawAmt = Number(rawItem?.amount);
+        const dateStr = rawItem?.date && /^\d{4}-\d{2}-\d{2}$/.test(String(rawItem.date)) ? String(rawItem.date) : todayIso;
+        return {
+          title: sanitizeUserInput(String(rawItem?.title || (txType === 'income' ? 'Income' : 'Expense')), 100) || (txType === 'income' ? 'Income' : 'Expense'),
+          amount: Number.isFinite(rawAmt) ? Math.round(rawAmt * 100) / 100 : 0,
+          type: txType,
+          categoryId: resolvedCat.id,
+          categoryName: resolvedCat.name,
+          category: resolvedCat.name,
+          accountId: resolvedAcc?.accountId || null,
+          accountName: resolvedAcc?.accountName || null,
+          date: dateStr,
+          note: sanitizeUserInput(String(rawItem?.note || ''), 160) || undefined
+        };
+      };
+
+      // Group transaction proposals cleanly: if 2+ transactions or an explicit batch, merge into ONE CREATE_TRANSACTIONS_BATCH card
+      const txItemsCollected = [];
+      const nonTxProposals = [];
+      let explicitBatchRequested = false;
 
       for (const rawProposal of rawProposals) {
         const actionType = rawProposal.type || rawProposal.actionType;
+        const payload = rawProposal.payload || rawProposal.details || rawProposal;
+        if (actionType === 'CREATE_TRANSACTIONS_BATCH' || Array.isArray(payload?.transactions)) {
+          explicitBatchRequested = true;
+          const list = Array.isArray(payload?.transactions) ? payload.transactions : [];
+          for (const item of list) {
+            txItemsCollected.push(normalizeTransactionItem(item));
+          }
+        } else if (actionType === 'CREATE_TRANSACTION') {
+          txItemsCollected.push(normalizeTransactionItem(payload));
+        } else {
+          nonTxProposals.push(rawProposal);
+        }
+      }
+
+      const normalizedProposals = [];
+      if (txItemsCollected.length > 0) {
+        if (explicitBatchRequested || txItemsCollected.length > 1) {
+          const totalAmt = txItemsCollected.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+          normalizedProposals.push({
+            type: 'CREATE_TRANSACTIONS_BATCH',
+            payload: {
+              transactions: txItemsCollected
+            },
+            summary: txItemsCollected.length === 1
+              ? `Record ${txItemsCollected[0].type}: RM${txItemsCollected[0].amount.toFixed(2)} for "${txItemsCollected[0].title}"`
+              : `Record ${txItemsCollected.length} transactions totaling RM${totalAmt.toFixed(2)}`
+          });
+        } else {
+          const single = txItemsCollected[0];
+          normalizedProposals.push({
+            type: 'CREATE_TRANSACTION',
+            payload: single,
+            summary: `Record ${single.type}: RM${single.amount.toFixed(2)} for "${single.title}"`
+          });
+        }
+      }
+      normalizedProposals.push(...nonTxProposals);
+
+      for (const rawProposal of normalizedProposals) {
+        const actionType = rawProposal.type || rawProposal.actionType;
         const actionPayload = { ...(rawProposal.payload || rawProposal.details || rawProposal) };
 
-        // Resolve categoryId if missing but categoryName/category is provided
-        if (!actionPayload.categoryId && (actionPayload.categoryName || actionPayload.category)) {
-          const allCats = Array.isArray(userData.categories) ? userData.categories : [];
-          const txType = actionType === 'CREATE_TRANSACTION' ? (actionPayload.type === 'income' ? 'income' : 'expense') : 'expense';
-          const scopedCats = allCats.filter(c => !c.type || c.type === txType);
-          const resolvedCat =
-            resolveCategory(actionPayload.categoryName || actionPayload.category, scopedCats.length > 0 ? scopedCats : allCats) ||
-            resolveCategory(actionPayload.categoryName || actionPayload.category, allCats);
-          if (resolvedCat) {
-            actionPayload.categoryId = resolvedCat.id;
-            actionPayload.categoryName = resolvedCat.name;
-          } else if (scopedCats.length > 0) {
-            actionPayload.categoryId = scopedCats[0].id;
-            actionPayload.categoryName = actionPayload.categoryName || scopedCats[0].name;
-          } else if (allCats.length > 0) {
-            actionPayload.categoryId = allCats[0].id;
-            actionPayload.categoryName = actionPayload.categoryName || allCats[0].name;
-          } else {
-            actionPayload.categoryId = txType === 'income' ? 'cat-1' : 'cat-6';
-            actionPayload.categoryName = actionPayload.categoryName || (txType === 'income' ? 'Allowance' : 'Food & Dining');
-          }
+        // Resolve categoryId strictly for budgets (always expense)
+        if ((actionType === 'CREATE_BUDGET' || actionType === 'UPDATE_BUDGET') && !actionPayload.categoryId) {
+          const resolvedCat = resolveCategory(actionPayload.categoryName || actionPayload.category, allCats, 'expense')
+            || getFallbackCategory(allCats, 'expense');
+          actionPayload.categoryId = resolvedCat.id;
+          actionPayload.categoryName = resolvedCat.name;
         }
 
-        // Resolve accountId if missing but accountName/account is provided
-        if (!actionPayload.accountId && (actionPayload.accountName || actionPayload.account)) {
-          const resolvedAcc = resolveAccount(actionPayload.accountName || actionPayload.account, userData.accounts || []);
+        // Resolve accountId if missing for any non-batch action carrying an account hint
+        if (actionType !== 'CREATE_TRANSACTIONS_BATCH' && !actionPayload.accountId && (actionPayload.accountName || actionPayload.account)) {
+          const resolvedAcc = resolveAccount(actionPayload.accountName || actionPayload.account, allAccounts, defaultAccount);
           if (resolvedAcc) {
             actionPayload.accountId = resolvedAcc.accountId;
             actionPayload.accountName = resolvedAcc.accountName;
           }
-        }
-
-        // Default transaction date to today if missing
-        if (actionType === 'CREATE_TRANSACTION' && !actionPayload.date) {
-          actionPayload.date = new Date().toISOString().split('T')[0];
         }
 
         const val = validateActionProposal({
@@ -529,7 +616,7 @@ export async function handleExecuteActionRequest(req, res, options = {}) {
       return res.status(401).json({ error: `Unauthorized: ${authErr.message}` });
     }
 
-    const { actionId, id, userData = {} } = req.body || {};
+    const { actionId, id, userData = {}, overrideTransactions = null } = req.body || {};
     const targetActionId = actionId || id;
     if (!targetActionId) {
       return res.status(400).json({ error: 'Missing required actionId parameter.' });
@@ -539,7 +626,8 @@ export async function handleExecuteActionRequest(req, res, options = {}) {
     const result = executeAction({
       actionId: targetActionId,
       userId: authUser.uid,
-      userData
+      userData,
+      overrideTransactions
     });
 
     if (!result.success) {
