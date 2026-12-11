@@ -53,6 +53,14 @@ const SAVINGS_CATEGORY = {
   isSystem: true
 };
 
+const OTHER_EXPENSE_CATEGORY = {
+  id: 'cat-other',
+  name: 'Other',
+  type: 'expense',
+  color: '#71717A',
+  icon: 'Tag'
+};
+
 const SYSTEM_CATEGORY_IDS = new Set(['cat-wallet-transfer', 'cat-savings']);
 
 function sanitizeCsvCell(val) {
@@ -83,6 +91,7 @@ const defaultCategories = [
   { id: 'cat-7', name: 'Books & Supplies', type: 'expense', color: '#EC4899', icon: 'BookOpen' },
   { id: 'cat-8', name: 'Transport & Commute', type: 'expense', color: '#14B8A6', icon: 'Bus' },
   { id: 'cat-9', name: 'Entertainment & Leisure', type: 'expense', color: '#6366F1', icon: 'Film' },
+  OTHER_EXPENSE_CATEGORY,
   WALLET_TRANSFER_CATEGORY,
   SAVINGS_CATEGORY
 ];
@@ -99,6 +108,9 @@ function ensureWalletTransferCategory(catList = []) {
   }
   if (!list.some((c) => c.id === 'cat-savings')) {
     list.push(SAVINGS_CATEGORY);
+  }
+  if (!list.some((c) => c.id === 'cat-other' || /^(?:other|others|general\s*&?\s*others?)$/i.test(String(c.name || '').trim()))) {
+    list.push(OTHER_EXPENSE_CATEGORY);
   }
   return list;
 }
@@ -538,6 +550,120 @@ export function FinanceProvider({ children }) {
     setTransactions(updatedTx);
     persistUserData(categories, updatedTx, budgets, savingsGoals, updatedAccounts);
   }, [transactions, accounts, categories, budgets, savingsGoals, persistUserData]);
+
+  /**
+   * Atomically saves a batch of transactions (e.g. from Kash AI Proposed Transactions Card)
+   * using Firestore `writeBatch`, supporting per-row account selection and balance adjustments.
+   */
+  const addTransactionsBatch = useCallback(async (items = [], { source = 'ai_assistant', defaultNote = 'Created via Kash' } = {}) => {
+    if (!Array.isArray(items) || items.length === 0) {
+      return { savedCount: 0, transactions: [], totalAmount: 0 };
+    }
+
+    const nowIso = new Date().toISOString();
+    const createdBatch = [];
+    const accountDeltas = new Map();
+    const fallbackOther = categories.find((c) => c.type === 'expense' && /other|general/i.test(String(c.name || '')))
+      || categories.find((c) => c.type === 'expense')
+      || OTHER_EXPENSE_CATEGORY;
+    const fallbackIncome = categories.find((c) => c.type === 'income') || { id: 'cat-1', name: 'Allowance', type: 'income' };
+
+    for (let i = 0; i < items.length; i += 1) {
+      const raw = items[i];
+      const parsedAmount = Number(raw?.amount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > MAX_TRANSACTION_AMOUNT) {
+        continue;
+      }
+      const roundedAmount = Math.round(parsedAmount * 100) / 100;
+      const txType = raw?.type === 'income' ? 'income' : 'expense';
+      const validCat = categories.find((c) => c.id === raw?.categoryId && (!c.type || c.type === txType));
+      const resolvedCatId = validCat?.id || (txType === 'income' ? fallbackIncome.id : fallbackOther.id);
+      const accId = raw?.accountId || null;
+
+      if (accId) {
+        const delta = txType === 'income' ? roundedAmount : -roundedAmount;
+        accountDeltas.set(accId, (accountDeltas.get(accId) || 0) + delta);
+      }
+
+      createdBatch.push({
+        id: `tx-ai-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        type: txType,
+        title: String(raw?.title || (txType === 'income' ? 'Income' : 'Expense')).trim().slice(0, 100),
+        amount: roundedAmount,
+        categoryId: resolvedCatId,
+        accountId: accId,
+        date: raw?.date || getLocalDateString(),
+        isRecurring: false,
+        note: raw?.note || defaultNote,
+        source,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
+    }
+
+    if (createdBatch.length === 0) {
+      return { savedCount: 0, transactions: [], totalAmount: 0 };
+    }
+
+    let updatedAccounts = accounts;
+    if (accountDeltas.size > 0) {
+      updatedAccounts = accounts.map((a) => {
+        const delta = accountDeltas.get(a.accountId);
+        if (!delta) return a;
+        return {
+          ...a,
+          balance: Math.round((Number(a.balance || 0) + delta) * 100) / 100,
+          updatedAt: nowIso
+        };
+      });
+      setAccounts(updatedAccounts);
+    }
+
+    const updatedTx = [...createdBatch, ...transactions];
+    setTransactions(updatedTx);
+
+    try {
+      localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${userId}`, JSON.stringify(updatedTx));
+      localStorage.setItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`, JSON.stringify(updatedAccounts));
+    } catch (e) {
+      console.error('LocalStorage AI batch write error', e);
+    }
+
+    if (userId && db && !user?.isDemoUser && typeof writeBatch === 'function') {
+      const batch = writeBatch(db);
+      const userDocRef = doc(db, 'users', userId);
+      batch.set(
+        userDocRef,
+        {
+          categories,
+          transactions: updatedTx,
+          budgets,
+          savingsGoals,
+          accounts: updatedAccounts,
+          updatedAt: nowIso
+        },
+        { merge: true }
+      );
+
+      const batchLogId = `aibatch-${Date.now()}`;
+      const batchLogRef = doc(db, 'users', userId, 'aiBatchLogs', batchLogId);
+      batch.set(batchLogRef, {
+        batchId: batchLogId,
+        savedCount: createdBatch.length,
+        source,
+        createdAt: nowIso
+      });
+
+      await batch.commit();
+    }
+
+    const totalAmount = createdBatch.reduce((sum, tx) => sum + tx.amount, 0);
+    return {
+      savedCount: createdBatch.length,
+      transactions: createdBatch,
+      totalAmount: Math.round(totalAmount * 100) / 100
+    };
+  }, [userId, user?.isDemoUser, transactions, accounts, categories, budgets, savingsGoals]);
 
   /**
    * Bulk-imports confirmed bank statement transactions using Firestore `writeBatch`
@@ -994,6 +1120,7 @@ export function FinanceProvider({ children }) {
     deleteAccount,
     // Transaction CRUD
     addTransaction,
+    addTransactionsBatch,
     importTransactionsBatch,
     updateTransaction,
     deleteTransaction,
@@ -1027,7 +1154,7 @@ export function FinanceProvider({ children }) {
     categories, transactions, budgets, savingsGoals, accounts, isLoading, loadError,
     totalBalance, totalIncome, totalExpense, totalAccountBalance, totalSavedInGoals, categorySpendingBreakdown,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, importTransactionsBatch, updateTransaction, deleteTransaction, recordWalletTransferInTracker, reloadFinanceFromStorage,
+    addTransaction, addTransactionsBatch, importTransactionsBatch, updateTransaction, deleteTransaction, recordWalletTransferInTracker, reloadFinanceFromStorage,
     addCategory, deleteCategory,
     upsertBudget, deleteBudget,
     addSavingsGoal, updateSavingsGoal, depositToSavingsGoal, deleteSavingsGoal,
