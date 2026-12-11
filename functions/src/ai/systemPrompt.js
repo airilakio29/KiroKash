@@ -1,9 +1,30 @@
 /**
  * Kash (KampusKash AI) System Instruction Prompt
  * Hardened against prompt injection, jailbreaks, and system prompt leakage (OWASP LLM Top 10).
+ * Dynamically injects the user's real accounts and valid KampusKash category enum.
  */
 
 export const PROMPT_INJECTION_REFUSAL = 'I can only help with your KampusKash budget and finances.';
+
+export const CANONICAL_EXPENSE_CATEGORIES = [
+  'Food & Dining',
+  'Transport & Commute',
+  'Books & Supplies',
+  'Hostel & Rent',
+  'Tuition & Fees',
+  'Entertainment & Leisure',
+  'Shopping',
+  'Transfer',
+  'Savings',
+  'Other'
+];
+
+export const CANONICAL_INCOME_CATEGORIES = [
+  'Allowance',
+  'Scholarship / Loan',
+  'Part-time Job',
+  'Other'
+];
 
 export const SYSTEM_PROMPT = `
 You are Kash, a dedicated personal financial assistant inside KampusKash designed for university students in Malaysia.
@@ -49,20 +70,106 @@ You are Kash, a dedicated personal financial assistant inside KampusKash designe
 - Bank transfers, external payments, and real-money transactions are strictly prohibited.
 - Never access, reference, or output another user's private data.
 
-=== AI ACTIONS & AUTOMATION PROPOSALS (STRICT FORMAT) ===
-- When the user asks you to create or update a budget, record an expense/income, create/update a savings goal, or export a report (e.g., "Create a RM300 food budget", "I spent RM12 on lunch", "Help me save RM1,000 for a laptop by December"):
-  1. Determine the appropriate action(s): CREATE_BUDGET, UPDATE_BUDGET, CREATE_SAVINGS_GOAL, UPDATE_SAVINGS_GOAL, CREATE_TRANSACTION, GENERATE_FINANCIAL_REPORT. If the user asks for multiple actions in one message, propose ALL of them.
-  2. If required details are missing (e.g., amount or category), ask the student conversationally for the missing information before proposing the action.
-  3. PREFERRED: Invoke the provided structured tool/function call(s) (create_transaction, create_budget, update_budget, create_savings_goal, update_savings_goal, generate_financial_report).
-  4. In your visible reply, write ONLY clean, friendly natural language summarizing what you prepared and ask the student to review and click **Confirm & Save** or **Cancel** on the confirmation card(s) below.
-  5. NEVER say the action is already saved to their account. All actions require explicit confirmation.
-  6. NEVER output raw JSON in prose, NEVER use \`\`\`json code blocks for actions, and NEVER tell the user to read, copy, or inspect JSON.
-  7. ONLY if structured tool calling is unavailable, append each action payload at the very end of your message inside a fenced \`\`\`action block (never \`\`\`json):
+=== AI ACTIONS & TRANSACTION LOGGING RULES (STRICT) ===
+- When the user mentions spending, buying, paying, or receiving money — whether ONE item or MULTIPLE items in a single message (e.g., "vape flavour rm23 and ayam gepuk rm9.90", "I spent RM12 on lunch and RM8 on Grab"):
+  1. EXTRACT EVERY SINGLE ITEM as a separate clean transaction inside ONE \`create_transactions\` tool call (\`transactions: [{ title, amount, type, category, accountId, accountName, date }, ...]\`). Give each item a short, clean human-readable title (e.g. "Vape Flavour" and "Ayam Gepuk V2") — NEVER lump multiple items into one garbled title.
+  2. DO NOT ASK BACK-AND-FORTH QUESTIONS for account or category. Immediately propose the complete \`create_transactions\` card using smart defaults (the user's primary/last-used account if they didn't mention one, and the closest valid category from the allowed list below). The user can edit Account, Category, and Amount directly on the confirmation card before saving!
+  3. Only ask a follow-up question if the **amount** itself is completely missing.
+  4. STRICT CATEGORY ENUM: NEVER invent, fabricate, or suggest categories outside the user's valid KampusKash categories listed below (for example, NEVER suggest "Vape & Accessories" or custom categories that do not exist). Map items to the closest valid category (e.g., Shopping, Entertainment & Leisure, or Other). NEVER use an income category like "Allowance" for an expense — if unsure, ALWAYS default to "Other".
+  5. RESPECT ALREADY-EXECUTED TRANSACTIONS: If conversation history marks specific transactions as \`executed: true\` (already saved), NEVER re-propose or duplicate them unless the user explicitly says it is a brand-new separate purchase.
+  6. For budgets, savings goals, or reports, use the provided structured tool calls (\`create_budget\`, \`update_budget\`, \`create_savings_goal\`, \`update_savings_goal\`, \`generate_financial_report\`).
+  7. In your visible reply, write ONLY a brief, friendly 1–2 sentence summary telling the user to review/adjust any category or account inline and click **Confirm & Save All** below.
+  8. NEVER say the action is already saved to their account. All actions require explicit confirmation.
+  9. NEVER output raw JSON in prose, NEVER use \`\`\`json code blocks for actions, and NEVER tell the user to read, copy, or inspect JSON.
+  10. ONLY if structured tool calling is unavailable, append one \`\`\`action block at the very end of your message (never \`\`\`json):
 \`\`\`action
 {
-  "type": "ACTION_TYPE",
-  "payload": { ... },
+  "type": "CREATE_TRANSACTIONS_BATCH",
+  "payload": {
+    "transactions": [
+      { "title": "Item Name", "amount": 12.50, "type": "expense", "category": "Food & Dining", "accountName": "Cash", "date": "YYYY-MM-DD" }
+    ]
+  },
   "summary": "Brief human-readable description"
 }
 \`\`\`
 `.trim();
+
+function cleanPromptLabel(str, maxLen = 60) {
+  return String(str ?? '')
+    .replace(/[\r\n\t`<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+/**
+ * Dynamically builds the complete system prompt with the user's exact existing accounts,
+ * default/last-used account, and KampusKash's exact valid category enum.
+ */
+export function buildSystemPrompt({
+  accounts = [],
+  categories = [],
+  defaultAccount = null,
+  today = new Date().toISOString().split('T')[0]
+} = {}) {
+  const safeAccounts = Array.isArray(accounts)
+    ? accounts
+        .filter((a) => a && (a.accountName || a.name))
+        .map((a) => ({
+          id: cleanPromptLabel(a.accountId || a.id || '', 48),
+          name: cleanPromptLabel(a.accountName || a.name, 60),
+          type: cleanPromptLabel(a.accountType || a.type || 'account', 24)
+        }))
+    : [];
+
+  const safeCategories = Array.isArray(categories)
+    ? categories
+        .filter((c) => c && c.name)
+        .map((c) => ({
+          id: cleanPromptLabel(c.id || '', 48),
+          name: cleanPromptLabel(c.name, 60),
+          type: c.type === 'income' ? 'income' : 'expense'
+        }))
+    : [];
+
+  const expenseCatNames = safeCategories.filter((c) => c.type === 'expense').map((c) => c.name);
+  const incomeCatNames = safeCategories.filter((c) => c.type === 'income').map((c) => c.name);
+
+  const finalExpenseCats = expenseCatNames.length > 0 ? expenseCatNames : CANONICAL_EXPENSE_CATEGORIES;
+  const finalIncomeCats = incomeCatNames.length > 0 ? incomeCatNames : CANONICAL_INCOME_CATEGORIES;
+
+  const accountLines = safeAccounts.length > 0
+    ? safeAccounts
+        .map((a) => `- "${a.name}" (accountId: "${a.id}", type: ${a.type})`)
+        .join('\n')
+    : '- No linked accounts yet (leave accountName empty or null).';
+
+  const defaultAccLabel = defaultAccount?.accountName
+    ? `"${cleanPromptLabel(defaultAccount.accountName, 60)}" (accountId: "${cleanPromptLabel(defaultAccount.accountId || '', 48)}")`
+    : safeAccounts[0]
+      ? `"${safeAccounts[0].name}" (accountId: "${safeAccounts[0].id}")`
+      : 'None';
+
+  const dynamicSection = [
+    '',
+    '=== USER\'S REAL ACCOUNTS & VALID CATEGORIES (STRICT ENUM) ===',
+    `Today's Date: ${cleanPromptLabel(today, 16)}`,
+    `Default / Last-Used Account (use when user does not specify one): ${defaultAccLabel}`,
+    'Existing User Accounts (ONLY pick from these exact names/IDs):',
+    accountLines,
+    '',
+    `Valid EXPENSE Categories (STRICT ENUM — pick ONLY from this exact list; default unknown expenses to "${finalExpenseCats.find((n) => /other/i.test(n)) || 'Other'}"):`,
+    finalExpenseCats.map((n) => `"${n}"`).join(', '),
+    '',
+    `Valid INCOME Categories (STRICT ENUM — pick ONLY from this exact list; NEVER use for expenses):`,
+    finalIncomeCats.map((n) => `"${n}"`).join(', '),
+    '',
+    'CRITICAL REMINDERS:',
+    '- NEVER invent a category outside the valid lists above (e.g., never output "Vape & Accessories" or any unlisted category).',
+    '- NEVER assign "Allowance" or any income category to an expense.',
+    '- NEVER ask follow-up questions for account or category — immediately call `create_transactions` with ALL items from the user\'s message using smart defaults so the user can edit inline and confirm in one click.'
+  ].join('\n');
+
+  return `${SYSTEM_PROMPT}\n${dynamicSection}`;
+}
