@@ -5,6 +5,7 @@ import { useFinance } from '../context/FinanceContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { useToast } from '../context/ToastContext';
 import {
+  DEMO_WALLET,
   PAY_SECTION_NAME,
   PAY_SECTION_SUBTITLE,
   DEMO_WALLET_BADGE_TEXT,
@@ -421,6 +422,7 @@ export default function PayView({ subroute = null, onNavigateSubroute, onNavigat
   }, [handleDecodedQrCode]);
 
   useEffect(() => {
+    if (!DEMO_WALLET) return undefined;
     if (activeSubroute === 'scan' && flowStep === 'none' && !scannedUserResolution) {
       startCamera();
     } else {
@@ -910,6 +912,14 @@ export default function PayView({ subroute = null, onNavigateSubroute, onNavigat
   const outgoingRequests = useMemo(() => {
     return (walletRequests || []).filter((r) => r.requesterId === user?.id && r.status === 'pending');
   }, [walletRequests, user?.id]);
+
+  useEffect(() => {
+    if (!DEMO_WALLET && typeof onNavigateTab === 'function') {
+      onNavigateTab('dashboard');
+    }
+  }, [onNavigateTab]);
+
+  if (!DEMO_WALLET) return null;
 
   return (
     <div className={`pay-view-container view-fade-in ${brightnessBoost ? 'brightness-boost-mode' : ''}`}>

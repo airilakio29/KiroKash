@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import ConfirmModal from '../components/ConfirmModal';
 import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
-import { PITCH_MODE_ENABLED } from '../config/appConstants';
+import { DEMO_WALLET, PITCH_MODE_ENABLED } from '../config/appConstants';
 import {
   PlusCircle,
   Trash2,
@@ -478,32 +478,39 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
                 Financial Privacy Guarantee
               </strong>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0.2rem 0 0' }}>
-                Your financial data — including <strong>balances, budgets, tracker transactions, savings goals, and wallet history</strong> — is
-                strictly private and <strong>never appears on your public profile</strong>. Other students can only see your public avatar,
+                Your financial data — including{' '}
+                <strong>
+                  {DEMO_WALLET
+                    ? 'balances, budgets, tracker transactions, savings goals, and wallet history'
+                    : 'balances, budgets, tracker transactions, and savings goals'}
+                </strong>{' '}
+                — is strictly private and <strong>never appears on your public profile</strong>. Other students can only see your public avatar,
                 display name, @username, bio, follower counts, and the Spot Jimat posts you share.
               </p>
             </div>
           </div>
 
-          <label style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            fontSize: '0.83rem',
-            color: 'var(--text-main)',
-            cursor: 'pointer',
-            paddingTop: '0.5rem',
-            borderTop: '1px solid var(--border-light)'
-          }}>
-            <input
-              type="checkbox"
-              checked={Boolean(wallet?.autoSyncTracker ?? true)}
-              onChange={(e) => toggleAutoSyncTracker(e.target.checked)}
-            />
-            <span>
-              <strong>Auto-sync KampusKash transfers to Finance Tracker</strong> (automatically logs completed transfers under the <em>&ldquo;Transfer&rdquo;</em> category)
-            </span>
-          </label>
+          {DEMO_WALLET && (
+            <label style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+              fontSize: '0.83rem',
+              color: 'var(--text-main)',
+              cursor: 'pointer',
+              paddingTop: '0.5rem',
+              borderTop: '1px solid var(--border-light)'
+            }}>
+              <input
+                type="checkbox"
+                checked={Boolean(wallet?.autoSyncTracker ?? true)}
+                onChange={(e) => toggleAutoSyncTracker(e.target.checked)}
+              />
+              <span>
+                <strong>Auto-sync KampusKash transfers to Finance Tracker</strong> (automatically logs completed transfers under the <em>&ldquo;Transfer&rdquo;</em> category)
+              </span>
+            </label>
+          )}
         </div>
       </div>
 

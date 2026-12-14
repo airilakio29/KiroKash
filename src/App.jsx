@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { SocialWalletProvider, useSocialWallet } from './context/SocialWalletContext';
+import { DEMO_WALLET } from './config/appConstants';
 import { missingFirebaseKeys } from './firebase';
 import { scheduleIdlePreloads } from './utils/viewPreloader';
 
@@ -65,7 +66,7 @@ function getInitialRouteInfo() {
       hash.includes('scan-user') ||
       /[?&]id=kkid_[a-z0-9]{12,32}/.test(search)
     ) {
-      return { tab: 'pay', subroute: 'scan' };
+      return DEMO_WALLET ? { tab: 'pay', subroute: 'scan' } : { tab: 'dashboard', subroute: null };
     }
     if (pathname.includes('/ai-chat') || hash === '#ai-chat' || pathname.includes('/chat')) {
       return { tab: 'ai-chat', subroute: null };
@@ -85,6 +86,9 @@ function getInitialRouteInfo() {
       hash.startsWith('#pay') ||
       hash.startsWith('#/pay')
     ) {
+      if (!DEMO_WALLET) {
+        return { tab: 'dashboard', subroute: null };
+      }
       let subroute = null;
       if (pathname.includes('/pay/scan') || hash.includes('scan')) subroute = 'scan';
       else if (pathname.includes('/pay/my-qr') || pathname.includes('/pay/myqr') || hash.includes('my-qr') || hash.includes('myqr')) subroute = 'my-qr';
@@ -146,7 +150,7 @@ function AppLayout({
 }) {
   const { user } = useAuth();
   const { activeReceiptModal, setActiveReceiptModal, activeConversationId } = useSocialWallet();
-  const isScanQrScreen = activeTab === 'pay' && paySubroute === 'scan';
+  const isScanQrScreen = DEMO_WALLET && activeTab === 'pay' && paySubroute === 'scan';
   const isMobileFullScreenChat = activeTab === 'messages' && Boolean(activeConversationId);
   const hideFloatingAiFab = activeTab === 'ai-chat' || isScanQrScreen || isMobileFullScreenChat;
   const hideMobileBottomNav = activeTab === 'ai-chat' || isMobileFullScreenChat;
@@ -195,6 +199,10 @@ function AppLayout({
   const handleTabChange = (newTab, sub = null) => {
     if (isOnboardingActive && onboardingStep === 'profile') {
       return; // Route blocked until profile setup is complete
+    }
+    if (!DEMO_WALLET && newTab === 'pay') {
+      newTab = 'dashboard';
+      sub = null;
     }
     if (newTab === 'messages') {
       setMessagesManualExpand(false);
@@ -355,6 +363,18 @@ function AppLayout({
           />
         );
       case 'pay':
+        if (!DEMO_WALLET) {
+          return (
+            <DashboardView
+              onOpenAddTransaction={handleOpenAddTransaction}
+              onOpenAddBudget={handleOpenAddBudget}
+              onOpenAddSavings={handleOpenAddSavings}
+              onOpenAddAccount={handleOpenAddAccount}
+              onOpenAIChat={() => setIsAiChatOpen(true)}
+              onNavigateTab={handleTabChange}
+            />
+          );
+        }
         return (
           <PayView
             subroute={paySubroute}
@@ -529,14 +549,16 @@ function AppLayout({
       <StatusViewerModal />
 
       {/* Global Scan / Pay & Transfer Sheet */}
-      <ScanPaySheet />
+      {DEMO_WALLET && <ScanPaySheet />}
 
       {/* Global KampusKash Demo Wallet Receipt Modal */}
-      <WalletReceiptModal
-        receipt={activeReceiptModal}
-        currentUserId={user?.id}
-        onClose={() => setActiveReceiptModal(null)}
-      />
+      {DEMO_WALLET && (
+        <WalletReceiptModal
+          receipt={activeReceiptModal}
+          currentUserId={user?.id}
+          onClose={() => setActiveReceiptModal(null)}
+        />
+      )}
 
       {/* Floating Kash Assistant Button & Popup Panel (hidden on Kash, Scan QR, and open Messages chat) */}
       {!hideFloatingAiFab && (
@@ -619,7 +641,30 @@ function AppContent() {
 
   // Synchronize on browser history popstate / back-forward navigation
   useEffect(() => {
+    const redirectDisabledPayUrl = () => {
+      if (DEMO_WALLET) return;
+      try {
+        const pathname = window.location.pathname.toLowerCase();
+        const hash = window.location.hash.toLowerCase();
+        const search = (window.location.search || '').toLowerCase();
+        const isPayUrl =
+          pathname.includes('/pay') ||
+          hash.startsWith('#pay') ||
+          hash.startsWith('#/pay') ||
+          pathname.includes('/scan-user') ||
+          hash.includes('scan-user') ||
+          /[?&]id=kkid_[a-z0-9]{12,32}/.test(search);
+        if (isPayUrl) {
+          const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+          window.history.replaceState({ tab: 'dashboard', subroute: null }, document.title, basePath || '/');
+        }
+      } catch {}
+    };
+
+    redirectDisabledPayUrl();
+
     const handlePopState = () => {
+      redirectDisabledPayUrl();
       const { tab, subroute } = getInitialRouteInfo();
       setActiveTab(tab);
       setPaySubroute(subroute);
@@ -643,6 +688,10 @@ function AppContent() {
   const handleTabChange = (newTab, sub = null) => {
     if (isOnboardingActive && onboardingStep === 'profile') {
       return; // Route blocked until profile setup is complete
+    }
+    if (!DEMO_WALLET && newTab === 'pay') {
+      newTab = 'dashboard';
+      sub = null;
     }
     setActiveTab(newTab);
     setPaySubroute(sub || null);
@@ -926,7 +975,7 @@ function AppAuthenticator() {
       try {
         if (typeof window !== 'undefined') {
           const path = window.location.pathname.toLowerCase();
-          if (path.includes('/pay') || path.includes('/community') || path.includes('/spot-jimat')) {
+          if ((DEMO_WALLET && path.includes('/pay')) || path.includes('/community') || path.includes('/spot-jimat')) {
             sessionStorage.setItem('kirokash_redirect_after_auth', window.location.pathname + window.location.search + window.location.hash);
           }
         }

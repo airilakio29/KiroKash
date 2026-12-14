@@ -16,7 +16,7 @@ export const SPOT_FEED_ROUTES = ['/spot-jimat', '/community', '/makan-murah'];
  * DEMO_WALLET controls the simulated KampusKash Wallet layer.
  * Swap this flag or replace walletService provider when connecting a real payment rail.
  */
-export const DEMO_WALLET = true;
+export const DEMO_WALLET = false;
 export const DEMO_WALLET_BADGE_TEXT = 'DEMO MODE: no real money';
 export const INITIAL_DEMO_WALLET_BALANCE = 100.00;
 export const WALLET_MAX_PER_TRANSFER = 200.00;

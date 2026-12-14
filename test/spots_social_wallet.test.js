@@ -82,7 +82,7 @@ import {
 
 test('PART 1: Spot Jimat constants, 6 categories, budget tags, and Makan Murah migration', () => {
     assert.equal(SPOT_FEED_NAME, 'Spot Jimat');
-    assert.equal(DEMO_WALLET, true);
+    assert.equal(DEMO_WALLET, false);
     assert.equal(DEMO_WALLET_BADGE_TEXT, 'DEMO MODE: no real money');
     assert.equal(SPOT_CATEGORIES.length, 6);
     assert.equal(SPOT_BUDGET_TAGS.length, 4);
@@ -214,7 +214,10 @@ test('PART 2: End-to-end two-account social flow (follow, post, like, comment, s
     assert.equal(isFollowingUser(userA.id, userB.id), false);
 });
 
-test('PART 3 & 5: End-to-end two-account Demo Wallet (Send, Request, Split, Accept, Decline, Idempotency, Tracker Sync, & Failed Transfers)', async () => {
+test(
+    'PART 3 & 5: End-to-end two-account Demo Wallet (Send, Request, Split, Accept, Decline, Idempotency, Tracker Sync, & Failed Transfers)',
+    { skip: !DEMO_WALLET && 'DEMO_WALLET is disabled for this version' },
+    async () => {
     resetRateLimits();
     resetPitchWalletState();
 

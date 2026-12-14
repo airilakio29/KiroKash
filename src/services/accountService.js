@@ -64,7 +64,7 @@ export function createKampusKashAccount(balance = INITIAL_DEMO_WALLET_BALANCE) {
  */
 export function ensureKampusKashAccount(accounts = [], migratedBalance = null) {
   const safeList = Array.isArray(accounts) ? [...accounts] : [];
-  if (!DEMO_WALLET) return safeList;
+  if (!DEMO_WALLET) return removeKampusKashAccount(safeList);
 
   const existingIdx = safeList.findIndex(
     (a) =>

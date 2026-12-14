@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
+import { DEMO_WALLET } from '../config/appConstants';
 import { useToast } from '../context/ToastContext';
 import UserAvatar from '../components/UserAvatar';
 import { getAvatarSvg } from '../components/Avatars';
@@ -995,30 +996,34 @@ export default function ConnectView({ onNavigateTab }) {
                                   <Users size={14} />
                                   <span>View Profile</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  className="kk-more-item"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenMoreMenuFriendId(null);
-                                    startSendMoneyToUser(friend, { mode: 'send' });
-                                  }}
-                                >
-                                  <Send size={14} color="var(--accent-primary)" />
-                                  <span>Send Demo RM</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="kk-more-item"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenMoreMenuFriendId(null);
-                                    startSendMoneyToUser(friend, { mode: 'split' });
-                                  }}
-                                >
-                                  <Split size={14} color="var(--accent-secondary)" />
-                                  <span>Split a Bill</span>
-                                </button>
+                                {DEMO_WALLET && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="kk-more-item"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMoreMenuFriendId(null);
+                                        startSendMoneyToUser(friend, { mode: 'send' });
+                                      }}
+                                    >
+                                      <Send size={14} color="var(--accent-primary)" />
+                                      <span>Send Demo RM</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="kk-more-item"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMoreMenuFriendId(null);
+                                        startSendMoneyToUser(friend, { mode: 'split' });
+                                      }}
+                                    >
+                                      <Split size={14} color="var(--accent-secondary)" />
+                                      <span>Split a Bill</span>
+                                    </button>
+                                  </>
+                                )}
                                 <button
                                   type="button"
                                   className="kk-more-item danger"

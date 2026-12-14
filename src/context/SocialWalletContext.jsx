@@ -108,7 +108,7 @@ import {
     markStatusViewed,
     deleteStatus
 } from '../services/statusService';
-import { MESSAGE_TYPES } from '../config/appConstants';
+import { DEMO_WALLET, MESSAGE_TYPES } from '../config/appConstants';
 import {
     ensureDemoWallet,
     topUpDemoWallet,
@@ -200,6 +200,7 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
     const [scanPayInitialTab, setScanPayInitialTab] = useState('scan'); // 'scan' | 'myqr' | 'transfer'
 
     const openScanPaySheet = useCallback((tab = 'scan', prefill = null) => {
+        if (!DEMO_WALLET) return;
         setScanPayInitialTab(tab || 'scan');
         if (prefill) {
             setPrefilledWalletAction({
@@ -283,28 +284,40 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         setNotifications(notifs);
         setUnreadCount(getUnreadNotificationCount(uid));
 
-        const w = ensureUserWallet({
-            id: uid,
-            name: prof?.displayName || targetUser.username || 'Student',
-            handle: prof?.handle || targetUser.handle,
-            isPitchDemo: targetUser.isPitchDemo
-        });
-        setWallet(w);
-        setDailyTransferred(getDailyTransferredTotal(uid));
-        setWalletHistory(getUserWalletHistory(uid, 'all'));
-        setWalletRequests(getUserWalletRequests(uid));
-        setFirstUseNoticeSeen(hasSeenWalletFirstUseNotice(uid));
+        if (DEMO_WALLET) {
+            const w = ensureUserWallet({
+                id: uid,
+                name: prof?.displayName || targetUser.username || 'Student',
+                handle: prof?.handle || targetUser.handle,
+                isPitchDemo: targetUser.isPitchDemo
+            });
+            setWallet(w);
+            setDailyTransferred(getDailyTransferredTotal(uid));
+            setWalletHistory(getUserWalletHistory(uid, 'all'));
+            setWalletRequests(getUserWalletRequests(uid));
+            setFirstUseNoticeSeen(hasSeenWalletFirstUseNotice(uid));
 
-        // Phase 3 Separate Social Demo P2P Wallet (completely independent from financial tracker)
-        const p2pWallet = ensureDemoWallet({
-            id: uid,
-            displayName: prof?.displayName || targetUser.username || 'Student',
-            handle: prof?.username || prof?.handle || targetUser.handle
-        });
-        setDemoP2PWallet(p2pWallet);
-        setDemoP2PHistory(getDemoWalletHistory(uid, { filter: 'all' }));
-        setDemoP2PRequests(getUserDemoPaymentRequests(uid));
-        setDemoP2PSplitBills(getUserDemoSplitBills(uid));
+            // Phase 3 Separate Social Demo P2P Wallet (completely independent from financial tracker)
+            const p2pWallet = ensureDemoWallet({
+                id: uid,
+                displayName: prof?.displayName || targetUser.username || 'Student',
+                handle: prof?.username || prof?.handle || targetUser.handle
+            });
+            setDemoP2PWallet(p2pWallet);
+            setDemoP2PHistory(getDemoWalletHistory(uid, { filter: 'all' }));
+            setDemoP2PRequests(getUserDemoPaymentRequests(uid));
+            setDemoP2PSplitBills(getUserDemoSplitBills(uid));
+        } else {
+            setWallet(null);
+            setDailyTransferred(0);
+            setWalletHistory([]);
+            setWalletRequests([]);
+            setFirstUseNoticeSeen(false);
+            setDemoP2PWallet(null);
+            setDemoP2PHistory([]);
+            setDemoP2PRequests([]);
+            setDemoP2PSplitBills([]);
+        }
 
         setPitchModeLoaded(isPitchModeLoaded());
         setSocialGraphVersion((v) => v + 1);
@@ -382,14 +395,16 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
             setSocialGraphVersion((v) => v + 1);
         });
 
-        const unsubWallet = subscribeToUserWallet(userId, (liveWallet) => {
-            if (liveWallet) {
-                setWallet(liveWallet);
-                if (updateAccount) {
-                    updateAccount(KAMPUSKASH_ACCOUNT_ID, { balance: liveWallet.balance });
-                }
-            }
-        });
+        const unsubWallet = DEMO_WALLET
+            ? subscribeToUserWallet(userId, (liveWallet) => {
+                  if (liveWallet) {
+                      setWallet(liveWallet);
+                      if (updateAccount) {
+                          updateAccount(KAMPUSKASH_ACCOUNT_ID, { balance: liveWallet.balance });
+                      }
+                  }
+              })
+            : null;
 
         const unsubNotifs = subscribeToUserNotifications(userId, (liveNotifs) => {
             if (Array.isArray(liveNotifs) && liveNotifs.length > 0) {
@@ -398,11 +413,13 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
             }
         });
 
-        const unsubRequests = subscribeToUserWalletRequests(userId, (liveReqs) => {
-            if (Array.isArray(liveReqs) && liveReqs.length > 0) {
-                setWalletRequests(liveReqs);
-            }
-        });
+        const unsubRequests = DEMO_WALLET
+            ? subscribeToUserWalletRequests(userId, (liveReqs) => {
+                  if (Array.isArray(liveReqs) && liveReqs.length > 0) {
+                      setWalletRequests(liveReqs);
+                  }
+              })
+            : null;
 
         const unsubFriendReqs = subscribeToUserFriendRequests(userId, ({ incoming, outgoing }) => {
             if (Array.isArray(incoming)) setIncomingFriendRequests(incoming);
@@ -734,6 +751,7 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
 
     // Friend moment shortcuts (from PublicProfileModal or anywhere -> opens dedicated Pay section!)
     const startSendMoneyToUser = useCallback((targetProfile, { mode = 'send' } = {}) => {
+        if (!DEMO_WALLET) return;
         setSelectedPublicProfileId(null);
         setPrefilledWalletAction({
             mode, // 'send' | 'request' | 'split'
@@ -971,6 +989,7 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
     }, [user, refreshSocialAndWalletState]);
 
     const openWalletReceiptById = useCallback((receiptId) => {
+        if (!DEMO_WALLET) return;
         const receipt = getWalletReceipt(receiptId);
         if (receipt) {
             setActiveReceiptModal(receipt);

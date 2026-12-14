@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocialWallet } from '../../context/SocialWalletContext';
+import { DEMO_WALLET } from '../../config/appConstants';
 import {
     DEMO_WALLET_BANNER_TEXT,
     getDemoWalletHistory
@@ -280,6 +281,8 @@ export default function DemoP2PWalletPanel({ onOpenChatWithFriend }) {
               day: 'numeric'
           })
         : 'Today';
+
+    if (!DEMO_WALLET) return null;
 
     return (
         <section

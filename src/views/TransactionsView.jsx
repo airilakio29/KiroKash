@@ -6,6 +6,7 @@ import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
+import { DEMO_WALLET } from '../config/appConstants';
 import { filterTransactions, sortTransactionsByDateDesc } from '../services/transactionService';
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
@@ -499,7 +500,7 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
                           </span>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
-                            {t.walletReceiptId && openWalletReceiptById && (
+                            {DEMO_WALLET && t.walletReceiptId && openWalletReceiptById && (
                               <button
                                 type="button"
                                 onClick={() => openWalletReceiptById(t.walletReceiptId)}

@@ -10,6 +10,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { useSocialWallet } from '../../context/SocialWalletContext';
+import { DEMO_WALLET } from '../../config/appConstants';
 import { formatRelativeTime } from '../community/ThreadCard';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
@@ -22,6 +23,18 @@ export default function NotificationBell({ onNavigateTab }) {
     setSelectedPublicProfileId,
     openWalletReceiptById
   } = useSocialWallet();
+
+  const visibleNotifications = DEMO_WALLET
+    ? notifications
+    : notifications.filter(
+        (n) =>
+          n.type !== 'wallet_received' &&
+          n.type !== 'wallet_request' &&
+          n.type !== 'wallet_request_declined'
+      );
+  const visibleUnreadCount = DEMO_WALLET
+    ? unreadCount
+    : visibleNotifications.filter((n) => !n.read).length;
 
   const [isOpen, setIsOpen] = useState(false);
   const { shouldRender: renderDropdown, state: dropdownState } = useAnimatedPresence(isOpen, 180);
@@ -61,10 +74,10 @@ export default function NotificationBell({ onNavigateTab }) {
 
   const handleNotificationClick = (notif) => {
     markNotifRead(notif.id);
-    if (notif.type === 'wallet_received' && notif.receiptId) {
+    if (DEMO_WALLET && notif.type === 'wallet_received' && notif.receiptId) {
       setIsOpen(false);
       openWalletReceiptById(notif.receiptId);
-    } else if (notif.type === 'wallet_request' || notif.type === 'wallet_request_declined') {
+    } else if (DEMO_WALLET && (notif.type === 'wallet_request' || notif.type === 'wallet_request_declined')) {
       setIsOpen(false);
       if (onNavigateTab) onNavigateTab('accounts');
     } else if (notif.type === 'friend_request' && onNavigateTab) {
@@ -85,14 +98,14 @@ export default function NotificationBell({ onNavigateTab }) {
         type="button"
         className="btn btn-secondary btn-sm notification-bell-btn"
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={`Notifications (${unreadCount} unread)`}
+        aria-label={`Notifications (${visibleUnreadCount} unread)`}
         aria-expanded={isOpen}
         title="Notifications"
       >
         <Bell size={15} />
-        {unreadCount > 0 && (
+        {visibleUnreadCount > 0 && (
           <span className="notification-unread-badge">
-            {unreadCount > 9 ? '9+' : unreadCount}
+            {visibleUnreadCount > 9 ? '9+' : visibleUnreadCount}
           </span>
         )}
       </button>
@@ -106,7 +119,7 @@ export default function NotificationBell({ onNavigateTab }) {
         >
           <div className="notification-dropdown-header">
             <strong>Notifications</strong>
-            {unreadCount > 0 && (
+            {visibleUnreadCount > 0 && (
               <button
                 type="button"
                 className="notification-mark-all-btn"
@@ -119,13 +132,17 @@ export default function NotificationBell({ onNavigateTab }) {
           </div>
 
           <div className="notification-dropdown-list">
-            {notifications.length === 0 ? (
+            {visibleNotifications.length === 0 ? (
               <div className="notification-empty-state">
                 <Bell size={28} />
-                <p>No notifications yet. Activity from follows, Spot Jimat, and Wallet transfers will appear here.</p>
+                <p>
+                  {DEMO_WALLET
+                    ? 'No notifications yet. Activity from follows, Spot Jimat, and Wallet transfers will appear here.'
+                    : 'No notifications yet. Activity from follows and Spot Jimat will appear here.'}
+                </p>
               </div>
             ) : (
-              notifications.slice(0, 20).map((notif) => (
+              visibleNotifications.slice(0, 20).map((notif) => (
                 <div
                   key={notif.id}
                   className={`notification-item ${notif.read ? 'read' : 'unread'}`}
@@ -148,7 +165,7 @@ export default function NotificationBell({ onNavigateTab }) {
                       <span className="notification-item-time">
                         {formatRelativeTime(notif.createdAt)}
                       </span>
-                      {(notif.type === 'wallet_received' || notif.type === 'wallet_request') && (
+                      {DEMO_WALLET && (notif.type === 'wallet_received' || notif.type === 'wallet_request') && (
                         <span className="notification-item-cta">
                           {notif.type === 'wallet_received' ? 'View Receipt' : 'Review in My Accounts'} <ExternalLink size={11} />
                         </span>

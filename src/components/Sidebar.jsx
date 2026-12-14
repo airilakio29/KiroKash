@@ -27,7 +27,7 @@ import KashAIIcon from './AIChat/KashAIIcon';
 import UserAvatar from './UserAvatar';
 import { triggerInstallPrompt } from './PWAInstallPrompt';
 import { isPWAInstalled } from '../registerServiceWorker';
-import { SPOT_FEED_NAME, PAY_SECTION_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME } from '../config/appConstants';
+import { SPOT_FEED_NAME, PAY_SECTION_NAME, CONNECT_SECTION_NAME, MESSAGES_SECTION_NAME, DEMO_WALLET } from '../config/appConstants';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import { getAuthLabel } from '../utils/authLabels';
 import { useAnimatedPresence, lockBodyScroll } from '../hooks/useAnimatedPresence';
@@ -107,13 +107,17 @@ export default function Sidebar({
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    {
-      id: 'pay',
-      label: PAY_SECTION_NAME,
-      icon: QrCode,
-      badge: hasVisitedPay ? null : 'New',
-      isHighlight: true
-    },
+    ...(DEMO_WALLET
+      ? [
+          {
+            id: 'pay',
+            label: PAY_SECTION_NAME,
+            icon: QrCode,
+            badge: hasVisitedPay ? null : 'New',
+            isHighlight: true
+          }
+        ]
+      : []),
     { id: 'ai-chat', label: 'Kash', icon: KashAIIcon, badge: 'AI' },
     {
       id: 'connect',

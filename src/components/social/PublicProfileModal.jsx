@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocialWallet, getStoredPitchSpots } from '../../context/SocialWalletContext';
+import { DEMO_WALLET } from '../../config/appConstants';
 import { useToast } from '../../context/ToastContext';
 import {
   resolveBannerPreset,
@@ -710,27 +711,31 @@ export default function PublicProfileModal() {
                     </>
                   )}
 
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-ghost"
-                    onClick={() => startSendMoneyToUser(profile, { mode: 'send' })}
-                    disabled={isBlocked}
-                    title="Send demo credit via KampusKash Wallet"
-                  >
-                    <Send size={14} />
-                    <span>Send Demo RM</span>
-                  </button>
+                  {DEMO_WALLET && (
+                    <>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-ghost"
+                        onClick={() => startSendMoneyToUser(profile, { mode: 'send' })}
+                        disabled={isBlocked}
+                        title="Send demo credit via KampusKash Wallet"
+                      >
+                        <Send size={14} />
+                        <span>Send Demo RM</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    className="kk-btn kk-btn-ghost"
-                    onClick={() => startSendMoneyToUser(profile, { mode: 'split' })}
-                    disabled={isBlocked}
-                    title="Request half of a bill from this friend"
-                  >
-                    <Split size={14} />
-                    <span>Split Bill</span>
-                  </button>
+                      <button
+                        type="button"
+                        className="kk-btn kk-btn-ghost"
+                        onClick={() => startSendMoneyToUser(profile, { mode: 'split' })}
+                        disabled={isBlocked}
+                        title="Request half of a bill from this friend"
+                      >
+                        <Split size={14} />
+                        <span>Split Bill</span>
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"

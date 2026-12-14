@@ -9,7 +9,7 @@ import {
   Copy,
   Check
 } from 'lucide-react';
-import { DEMO_WALLET_BADGE_TEXT } from '../../config/appConstants';
+import { DEMO_WALLET, DEMO_WALLET_BADGE_TEXT } from '../../config/appConstants';
 import { AnimatedModal } from '../AnimatedOverlay';
 import { useCachedValue } from '../../hooks/useAnimatedPresence';
 
@@ -18,7 +18,7 @@ export default function WalletReceiptModal({ receipt, currentUserId, onClose }) 
   const isOpen = Boolean(receipt);
   const displayReceipt = useCachedValue(receipt, isOpen);
 
-  if (!displayReceipt) return null;
+  if (!DEMO_WALLET || !displayReceipt) return null;
 
   const isTopUp = displayReceipt.type === 'topup';
   const isSender = !isTopUp && displayReceipt.senderId === currentUserId;

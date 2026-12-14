@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useSocialWallet } from '../../context/SocialWalletContext';
 import {
+  DEMO_WALLET,
   SAVINGS_CHALLENGE_DISCLAIMER,
   COMMUNITY_GUIDELINES,
   PROFILE_ACHIEVEMENTS
@@ -280,7 +281,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
 
   const handleCreateGroupSplitBill = (e) => {
     e.preventDefault();
-    if (!selectedGroup) return;
+    if (!DEMO_WALLET || !selectedGroup) return;
     try {
       const res = createGroupDemoSplitBill({
         authenticatedUid: userId,
@@ -303,7 +304,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
 
   const handleCreateGroupRequest = (e) => {
     e.preventDefault();
-    if (!selectedGroup) return;
+    if (!DEMO_WALLET || !selectedGroup) return;
     try {
       const res = createGroupDemoPaymentRequest({
         authenticatedUid: userId,
@@ -322,7 +323,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
   };
 
   const handleApprovePayGroupSplitShare = async (splitBillId) => {
-    if (!selectedGroup) return;
+    if (!DEMO_WALLET || !selectedGroup) return;
     try {
       const res = await payGroupDemoSplitShare({
         authenticatedUid: userId,
@@ -343,7 +344,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
   };
 
   const handleSendGroupReminder = (splitBillId) => {
-    if (!selectedGroup) return;
+    if (!DEMO_WALLET || !selectedGroup) return;
     try {
       const res = sendGroupPaymentReminder({
         authenticatedUid: userId,
@@ -591,10 +592,12 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
           >
             <div>
               <h3 style={{ margin: 0, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Users size={19} color="var(--primary)" /> Campus Friend Groups &amp; Group Bill Splits
+                <Users size={19} color="var(--primary)" /> Campus Friend Groups{DEMO_WALLET ? ' & Group Bill Splits' : ''}
               </h3>
               <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Private group chats with your KampusKash friends + simulated Demo Wallet bill splitting (no shared pool; individual wallets stay separate).
+                {DEMO_WALLET
+                  ? 'Private group chats with your KampusKash friends + simulated Demo Wallet bill splitting (no shared pool; individual wallets stay separate).'
+                  : 'Private group chats with your KampusKash friends.'}
               </p>
             </div>
             <button
@@ -732,19 +735,21 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
                     }}
                   >
                     <div>
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontSize: '0.68rem',
-                          fontWeight: 800,
-                          color: 'var(--primary)',
-                          marginBottom: 4
-                        }}
-                      >
-                        <ShieldCheck size={12} /> {DEMO_WALLET_BANNER_TEXT}
-                      </div>
+                      {DEMO_WALLET && (
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            color: 'var(--primary)',
+                            marginBottom: 4
+                          }}
+                        >
+                          <ShieldCheck size={12} /> {DEMO_WALLET_BANNER_TEXT}
+                        </div>
+                      )}
                       <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{selectedGroup.name}</h3>
                       {selectedGroup.description && (
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
@@ -754,20 +759,24 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
                     </div>
 
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => setGroupWalletModal('split')}
-                      >
-                        <Split size={13} /> Split Group Bill
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setGroupWalletModal('request')}
-                      >
-                        <HandCoins size={13} /> Request Money
-                      </button>
+                      {DEMO_WALLET && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => setGroupWalletModal('split')}
+                          >
+                            <Split size={13} /> Split Group Bill
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setGroupWalletModal('request')}
+                          >
+                            <HandCoins size={13} /> Request Money
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -844,6 +853,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
                   </div>
 
                   {/* Group Split Bills & Payment Tracking */}
+                  {DEMO_WALLET && (
                   <div>
                     <div style={{ fontSize: '0.82rem', fontWeight: 800, marginBottom: 6 }}>
                       Group Demo Split Bills ({groupSplitBills.length})
@@ -967,6 +977,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1710,7 +1721,7 @@ export default function Phase4GroupsChallengesCommunitiesPanel({
         </div>
       )}
 
-      {groupWalletModal && selectedGroup && (
+      {DEMO_WALLET && groupWalletModal && selectedGroup && (
         <div className="pay-modal-backdrop" onClick={() => setGroupWalletModal(null)}>
           <div className="pay-modal-content card" onClick={(e) => e.stopPropagation()}>
             <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--primary)', marginBottom: 6 }}>

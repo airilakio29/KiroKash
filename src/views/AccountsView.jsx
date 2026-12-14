@@ -9,6 +9,7 @@ import {
   KAMPUSKASH_ACCOUNT_TYPE
 } from '../services/accountService';
 import {
+  DEMO_WALLET,
   DEMO_WALLET_BADGE_TEXT,
   DEMO_TOPUP_SOURCES,
   WALLET_DAILY_LIMIT
@@ -80,20 +81,36 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
     [accounts]
   );
 
+  const visibleAccounts = useMemo(
+    () => (DEMO_WALLET ? accounts || [] : otherAccounts),
+    [accounts, otherAccounts]
+  );
+
+  const visibleTotalBalance = useMemo(
+    () =>
+      DEMO_WALLET
+        ? totalAccountBalance
+        : visibleAccounts.reduce((sum, a) => sum + Number(a.balance || 0), 0),
+    [totalAccountBalance, visibleAccounts]
+  );
+
   const filteredHistory = useMemo(() => {
-    if (!wallet?.userId) return [];
+    if (!DEMO_WALLET || !wallet?.userId) return [];
     return getUserWalletHistory(wallet.userId, historyFilter);
   }, [wallet?.userId, wallet?.balance, walletRequests, historyFilter, isHistoryOpen]);
 
   const pendingIncomingRequests = useMemo(
     () =>
-      (walletRequests || []).filter(
-        (r) => r.payerId === wallet?.userId && r.status === 'pending'
-      ),
+      DEMO_WALLET
+        ? (walletRequests || []).filter(
+            (r) => r.payerId === wallet?.userId && r.status === 'pending'
+          )
+        : [],
     [walletRequests, wallet?.userId]
   );
 
   const handleOpenAddMoney = (e) => {
+    if (!DEMO_WALLET) return;
     if (e) e.stopPropagation();
     setAddMoneyError('');
     setAddMoneyReceipt(null);
@@ -219,7 +236,7 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
       </div>
 
       {/* Total Balance Summary */}
-      {accounts.length > 0 && (
+      {visibleAccounts.length > 0 && (
         <div className="card" style={{ marginBottom: '1.25rem', textAlign: 'center', padding: '1.15rem' }}>
           <div
             style={{
@@ -236,18 +253,18 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
               fontFamily: 'Plus Jakarta Sans',
               fontSize: '1.9rem',
               fontWeight: 800,
-              color: totalAccountBalance >= 0 ? 'var(--text-main)' : 'var(--expense)'
+              color: visibleTotalBalance >= 0 ? 'var(--text-main)' : 'var(--expense)'
             }}
           >
-            {formatRM(totalAccountBalance)}
+            {formatRM(visibleTotalBalance)}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-            {accounts.length} account{accounts.length !== 1 ? 's' : ''}
+            {visibleAccounts.length} account{visibleAccounts.length !== 1 ? 's' : ''}
           </div>
         </div>
       )}
 
-      {accounts.length === 0 ? (
+      {visibleAccounts.length === 0 ? (
         <EmptyState
           icon={Landmark}
           title="No Accounts Linked Yet"
@@ -263,11 +280,12 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
             gap: '1.25rem'
           }}
         >
-          {accounts.map((account) => {
+          {visibleAccounts.map((account) => {
             const isKampusKash =
-              account.accountId === KAMPUSKASH_ACCOUNT_ID ||
-              account.accountType === KAMPUSKASH_ACCOUNT_TYPE ||
-              account.isKampusKash === true;
+              DEMO_WALLET &&
+              (account.accountId === KAMPUSKASH_ACCOUNT_ID ||
+                account.accountType === KAMPUSKASH_ACCOUNT_TYPE ||
+                account.isKampusKash === true);
             const typeInfo = ACCOUNT_TYPES.find((t) => t.value === account.accountType);
             const icon = ACCOUNT_TYPE_ICONS[account.accountType] || '📋';
 
@@ -544,7 +562,7 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
       {/* ============================================================
           MODAL 1: "ADD MONEY" INTO KAMPUSKASH ACCOUNT (From Own Account)
          ============================================================ */}
-      {isAddMoneyOpen && (
+      {DEMO_WALLET && isAddMoneyOpen && (
         <div
           className="community-modal-backdrop"
           onClick={() => setIsAddMoneyOpen(false)}
@@ -766,7 +784,7 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
       {/* ============================================================
           MODAL 2: KAMPUSKASH ACCOUNT HISTORY, REQUESTS & SETTINGS
          ============================================================ */}
-      {isHistoryOpen && (
+      {DEMO_WALLET && isHistoryOpen && (
         <div
           className="community-modal-backdrop"
           onClick={() => setIsHistoryOpen(false)}

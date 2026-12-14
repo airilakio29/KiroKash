@@ -40,6 +40,7 @@ import UserAvatar from '../components/UserAvatar';
 import { getAvatarSvg } from '../components/Avatars';
 import NewChatModal from '../components/messages/NewChatModal';
 import {
+    DEMO_WALLET,
     MESSAGES_SECTION_NAME,
     MESSAGE_TYPES,
     MESSAGE_REACTIONS,
@@ -309,6 +310,7 @@ export default function MessagesView() {
     const [selectedPaymentCardDetail, setSelectedPaymentCardDetail] = useState(null);
 
     const handleOpenChatPaymentAction = (mode) => {
+        if (!DEMO_WALLET) return;
         setChatPaymentError('');
         setChatAmount('');
         setChatNote('');
@@ -339,6 +341,7 @@ export default function MessagesView() {
     };
 
     const handleConfirmChatSendMoney = async () => {
+        if (!DEMO_WALLET) return;
         if (!selectedConversation?.otherParticipantId) return;
         setChatPaymentError('');
         setChatPaymentProcessing(true);
@@ -369,6 +372,7 @@ export default function MessagesView() {
 
     const handleConfirmChatRequestMoney = async (e) => {
         e.preventDefault();
+        if (!DEMO_WALLET) return;
         if (!selectedConversation?.otherParticipantId) return;
         setChatPaymentError('');
         setChatPaymentProcessing(true);
@@ -393,6 +397,7 @@ export default function MessagesView() {
 
     const handleConfirmChatSplitBill = async (e) => {
         e.preventDefault();
+        if (!DEMO_WALLET) return;
         setChatPaymentError('');
         if (chatSplitFriendIds.length === 0) {
             setChatPaymentError('Select at least one friend to split with.');
@@ -433,6 +438,7 @@ export default function MessagesView() {
     };
 
     const handleRespondPaymentCardRequest = async (requestId, action) => {
+        if (!DEMO_WALLET) return;
         try {
             const res = await respondSocialDemoRequest({
                 requestId,
@@ -453,6 +459,7 @@ export default function MessagesView() {
     };
 
     const handlePaySplitShareFromCard = async (splitBillId) => {
+        if (!DEMO_WALLET) return;
         try {
             const res = await paySocialDemoSplitBill({
                 splitBillId,
@@ -2198,7 +2205,8 @@ export default function MessagesView() {
                                                             )}
 
                                                         {/* Phase 3: Demo Payment Message Card */}
-                                                        {!msg.deleted &&
+                                                        {DEMO_WALLET &&
+                                                            !msg.deleted &&
                                                             msg.type === MESSAGE_TYPES.PAYMENT &&
                                                             msg.paymentMetadata && (() => {
                                                                 const pm = msg.paymentMetadata;
@@ -2806,9 +2814,9 @@ export default function MessagesView() {
                                                     textAlign: 'center'
                                                 }}
                                             >
-                                                Waiting for @{selectedConversation.friendProfile?.handle || selectedConversation.friendProfile?.username || 'user'} to accept your request · Splits &amp; location unlock once accepted.
+                                                Waiting for @{selectedConversation.friendProfile?.handle || selectedConversation.friendProfile?.username || 'user'} to accept your request · {DEMO_WALLET ? 'Splits & location unlock once accepted.' : 'Location unlocks once accepted.'}
                                             </div>
-                                        ) : (
+                                        ) : DEMO_WALLET ? (
                                             /* Phase 3: Chat Wallet Action Controls Bar (smoothly collapses when mobile keyboard opens — no teleport) */
                                             <div
                                                 className={`chat-collapsible-slot ${isMobileLockedChat && isKeyboardOpen ? 'is-collapsed' : ''}`}
@@ -2904,7 +2912,7 @@ export default function MessagesView() {
                                             </div>
                                             </div>
                                             </div>
-                                        )}
+                                        ) : null}
 
                                         <form
                                             onSubmit={handleSendTextMessage}
@@ -3686,7 +3694,7 @@ export default function MessagesView() {
             )}
 
             {/* MODAL 7 (PHASE 3): CHAT DEMO WALLET ACTIONS (SEND MONEY, REQUEST MONEY, SPLIT BILL) */}
-            {chatPaymentActionModal && selectedConversation && (
+            {DEMO_WALLET && chatPaymentActionModal && selectedConversation && (
                 <div
                     style={{
                         position: 'fixed',
@@ -4373,7 +4381,7 @@ export default function MessagesView() {
             )}
 
             {/* MODAL 8 (PHASE 3): DEMO TRANSACTION DETAILS MODAL FROM PAYMENT MESSAGE CARD */}
-            {selectedPaymentCardDetail && (
+            {DEMO_WALLET && selectedPaymentCardDetail && (
                 <div
                     onClick={() => setSelectedPaymentCardDetail(null)}
                     style={{
