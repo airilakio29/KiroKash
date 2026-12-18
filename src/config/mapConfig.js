@@ -1,5 +1,5 @@
 /**
- * Map & OpenStreetMap Configuration for KiroKash Explore
+ * Map & OpenStreetMap Configuration for KampusKash Explore
  * 
  * Centralized, configurable settings for Leaflet tiles, Overpass API mirrors,
  * search locations, and caching thresholds.

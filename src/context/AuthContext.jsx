@@ -25,7 +25,7 @@ import { PITCH_DEMO_USERS } from '../demo/pitchSeedData';
 
 const AuthContext = createContext();
 
-export const STORAGE_KEY_AUTH_HINT = 'kirokash_auth_hint';
+export const STORAGE_KEY_AUTH_HINT = 'kampuskash_auth_hint';
 const STORAGE_KEY_USER = 'student_tracker_user';
 const LEGACY_KEYS = [
   'student_tracker_auth_state'
@@ -126,14 +126,14 @@ export function AuthProvider({ children }) {
       // 1. Process getRedirectResult before deciding route
       try {
         const redirectResult = await getRedirectResult(auth);
-        sessionStorage.removeItem('kirokash_redirect_pending');
+        sessionStorage.removeItem('kampuskash_redirect_pending');
         if (redirectResult && redirectResult.user && isMounted) {
           localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
           const baseUser = formatFirebaseUser(redirectResult.user);
           setUser(baseUser);
         }
       } catch (err) {
-        sessionStorage.removeItem('kirokash_redirect_pending');
+        sessionStorage.removeItem('kampuskash_redirect_pending');
         console.warn('Firebase redirect auth error:', err);
         if (err.code === 'auth/account-exists-with-different-credential') {
           try {
@@ -377,9 +377,9 @@ export function AuthProvider({ children }) {
       localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
       localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(pitchUser));
       // Ensure onboarding & tutorial are marked complete for the pitch demo account
-      localStorage.setItem(`kirokash_onboarding_completed_${pitchUser.id}`, 'true');
-      localStorage.setItem(`kirokash_onboarding_step_${pitchUser.id}`, 'completed');
-      localStorage.setItem(`kirokash_tutorial_completed_${pitchUser.id}`, 'true');
+      localStorage.setItem(`kampuskash_onboarding_completed_${pitchUser.id}`, 'true');
+      localStorage.setItem(`kampuskash_onboarding_step_${pitchUser.id}`, 'completed');
+      localStorage.setItem(`kampuskash_tutorial_completed_${pitchUser.id}`, 'true');
     } catch {}
 
     setUser(pitchUser);
@@ -413,7 +413,6 @@ export function AuthProvider({ children }) {
         if (
           k.startsWith('student_tracker_') ||
           k.startsWith('kampuskash_') ||
-          k.startsWith('kirokash_') ||
           k.startsWith('kk_')
         ) {
           keysToRemove.push(k);

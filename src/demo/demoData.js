@@ -1,5 +1,5 @@
 /**
- * KiroKash Demo Mock Dataset Generator
+ * KampusKash Demo Mock Dataset Generator
  * Generates realistic Malaysian student financial data relative to today's date.
  * All amounts are in Ringgit Malaysia (RM).
  * 

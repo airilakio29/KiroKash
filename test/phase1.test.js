@@ -59,7 +59,7 @@ import {
   getOnboardingStatus
 } from '../src/services/settingsService.js';
 
-describe('KiroKash Phase 1 Foundation Test Suite', () => {
+describe('KampusKash Phase 1 Foundation Test Suite', () => {
 
   // ==================== AUTH & PROFILE TESTS ====================
   describe('Profile & Authentication Formatting', () => {
@@ -130,7 +130,7 @@ describe('KiroKash Phase 1 Foundation Test Suite', () => {
 
     it('should support sending password reset with actionCodeSettings to custom reset-password url', async () => {
       const res = await sendPasswordReset('student@campus.my', {
-        url: 'https://kirokash.vercel.app/reset-password',
+        url: 'https://kampuskash.vercel.app/reset-password',
         handleCodeInApp: true
       });
       assert.equal(typeof res.success, 'boolean');
@@ -148,7 +148,7 @@ describe('KiroKash Phase 1 Foundation Test Suite', () => {
     });
 
     it('should correctly detect root resetPassword query parameters for redirect', () => {
-      const searchUrl = 'https://kirokash.vercel.app/?mode=resetPassword&oobCode=sampleCode123';
+      const searchUrl = 'https://kampuskash.vercel.app/?mode=resetPassword&oobCode=sampleCode123';
       const parsedUrl = new URL(searchUrl);
       const mode = parsedUrl.searchParams.get('mode');
       const oobCode = parsedUrl.searchParams.get('oobCode');

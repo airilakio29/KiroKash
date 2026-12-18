@@ -18,7 +18,7 @@ import { buildThreadPayload, buildReplyPayload } from '../services/communityServ
 
 /**
  * DemoModeProvider
- * Transparent Data Layer Switch for KiroKash Tutorial.
+ * Transparent Data Layer Switch for KampusKash Tutorial.
  * 
  * When `isTourActive` is true:
  * - Mounts an in-memory mock dataset (realistic Malaysian student financial data).

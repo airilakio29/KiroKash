@@ -32,7 +32,7 @@ const STORAGE_KEYS = {
   BUDGETS: 'student_tracker_budgets',
   SAVINGS: 'student_tracker_savings',
   ACCOUNTS: 'student_tracker_accounts',
-  TUTORIAL: 'kirokash_tutorial_completed'
+  TUTORIAL: 'kampuskash_tutorial_completed'
 };
 
 const WALLET_TRANSFER_CATEGORY = {
@@ -986,7 +986,7 @@ export function FinanceProvider({ children }) {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `kirokash_transactions_${getLocalDateString()}.csv`);
+    link.setAttribute('download', `kampuskash_transactions_${getLocalDateString()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1006,7 +1006,7 @@ export function FinanceProvider({ children }) {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(dataBundle, null, 2))}`;
     const link = document.createElement('a');
     link.setAttribute('href', jsonString);
-    link.setAttribute('download', `kirokash_backup_${getLocalDateString()}.json`);
+    link.setAttribute('download', `kampuskash_backup_${getLocalDateString()}.json`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

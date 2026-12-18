@@ -4,7 +4,7 @@ import { X, Star, ArrowRight, Compass } from 'lucide-react';
 /**
  * Built-in Stylized Dark Vector Map of Ipoh
  * Rendered when user has not provided /public/ipoh-map.png or on image error.
- * Matches Kiro dark purple gemstone aesthetic with roads, Kinta River, parks, and area typography.
+ * Matches KampusKash dark purple gemstone aesthetic with roads, Kinta River, parks, and area typography.
  */
 function StylizedIpohSvgMap() {
   return (

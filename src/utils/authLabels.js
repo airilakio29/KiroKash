@@ -1,5 +1,5 @@
 /**
- * Multi-language labels & translation dictionary for KampusKash (KiroKash)
+ * Multi-language labels & translation dictionary for KampusKash
  * Supports English ('en') and Bahasa Melayu ('ms') across Auth, Spot Jimat,
  * Social Profiles, Notifications, Demo Wallet, and Pitch Mode.
  */

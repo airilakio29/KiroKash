@@ -56,8 +56,8 @@ export default function Tutorial({
 
   const [currentStepIndex, setCurrentStepIndex] = useState(() => {
     try {
-      const userSaved = localStorage.getItem(`kirokash_tutorial_step_${userId}`);
-      const fallback = localStorage.getItem('kirokash_tutorial_current_step');
+      const userSaved = localStorage.getItem(`kampuskash_tutorial_step_${userId}`);
+      const fallback = localStorage.getItem('kampuskash_tutorial_current_step');
       const saved = userSaved !== null ? userSaved : fallback;
       const parsed = parseInt(saved, 10);
       if (!isNaN(parsed) && parsed >= 0 && parsed < TOUR_STEPS.length) {
@@ -89,8 +89,8 @@ export default function Tutorial({
   // Complete tour handler
   const handleFinish = useCallback(() => {
     try {
-      localStorage.removeItem(`kirokash_tutorial_step_${userId}`);
-      localStorage.removeItem('kirokash_tutorial_current_step');
+      localStorage.removeItem(`kampuskash_tutorial_step_${userId}`);
+      localStorage.removeItem('kampuskash_tutorial_current_step');
     } catch {}
 
     if (userId && db) {
@@ -135,8 +135,8 @@ export default function Tutorial({
     }
 
     try {
-      localStorage.setItem(`kirokash_tutorial_step_${userId}`, String(index));
-      localStorage.setItem('kirokash_tutorial_current_step', String(index));
+      localStorage.setItem(`kampuskash_tutorial_step_${userId}`, String(index));
+      localStorage.setItem('kampuskash_tutorial_current_step', String(index));
     } catch {}
 
     // Persist user progress in Firestore

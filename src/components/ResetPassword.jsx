@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 /**
- * Custom Password Reset Component for KiroKash
+ * Custom Password Reset Component for KampusKash
  * Handles action links from Firebase auth action emails (oobCode parameter).
  *
  * Flow:

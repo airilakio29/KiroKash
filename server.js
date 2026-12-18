@@ -86,7 +86,7 @@ app.use('/api/ai', async (req, res, next) => {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
-    appName: 'KiroKash API',
+    appName: 'KampusKash API',
     currency: 'MYR (RM)',
     aiAssistant: 'KampusKash AI Financial Intelligence (Groq LPU)',
     aiProvider: 'groq',
@@ -274,7 +274,7 @@ app.use((req, res) => {
 // Only start listener when running as standalone Node process (not on Vercel serverless)
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
-    console.log(`[KiroKash Node Server] Running on http://localhost:${PORT}`);
+    console.log(`[KampusKash Node Server] Running on http://localhost:${PORT}`);
   });
 }
 

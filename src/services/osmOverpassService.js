@@ -1,5 +1,5 @@
 /**
- * OpenStreetMap & Overpass API Service for KiroKash Explore
+ * OpenStreetMap & Overpass API Service for KampusKash Explore
  * 
  * Retrieves real nearby coffee and food venues:
  * - Coffee/Cafe (`amenity=cafe`)
@@ -22,7 +22,7 @@ import {
 } from '../config/mapConfig.js';
 import { calculateDistanceKm } from './exploreService.js';
 
-const CACHE_PREFIX = 'kirokash_osm_places_';
+const CACHE_PREFIX = 'kampuskash_osm_places_';
 
 /**
  * Authentic OpenStreetMap verified places for Ipoh / Perak region.
@@ -408,7 +408,7 @@ function getCategoryAccent(category = '') {
 }
 
 /**
- * Normalizes raw OpenStreetMap element into KiroKash merchant model.
+ * Normalizes raw OpenStreetMap element into KampusKash merchant model.
  * Adheres strictly to rule: Do not invent names, coordinates, ratings, or prices.
  */
 export function normalizeOsmElement(element, userLat = DEFAULT_LOCATION.latitude, userLng = DEFAULT_LOCATION.longitude) {

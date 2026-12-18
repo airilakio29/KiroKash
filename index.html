@@ -57,7 +57,6 @@
               r.setAttribute('data-theme', data.isDark ? 'dark' : 'light');
               r.setAttribute('data-theme-preset', data.presetId || 'dark');
               r.setAttribute('data-theme-mode', data.isDark ? 'dark' : 'light');
-              if (data.presetId === 'kiro') r.setAttribute('data-kiro', 'true');
               var tc = data.tokens['--theme-color'];
               if (tc) {
                 var m = document.querySelector('meta[name="theme-color"]');

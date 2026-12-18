@@ -1017,55 +1017,55 @@ input[type="date"].form-control::-webkit-date-and-time-value {
 }
 
 /* ==========================================================================
-   KIRO THEME SPECIFIC STYLES & GLOWS (PURPLE & ONYX BLACK AESTHETIC)
+   MIDNIGHT (FINTECH DARK) THEME SPECIFIC STYLES & GLOWS
    ========================================================================== */
 /* Clean Midnight Dark Mode fintech styling */
-[data-theme-preset="kiro"] body,
-[data-theme-preset="kiro"] .app-container {
+[data-theme-preset="midnight"] body,
+[data-theme-preset="midnight"] .app-container {
   background: transparent;
   color: var(--text-main);
 }
 
-[data-theme-preset="kiro"] .card {
+[data-theme-preset="midnight"] .card {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
   box-shadow: var(--shadow-card);
   color: var(--text-main);
 }
 
-[data-theme-preset="kiro"] .card:hover {
+[data-theme-preset="midnight"] .card:hover {
   border-color: var(--border-focus);
   box-shadow: var(--shadow-hover);
 }
 
-[data-theme-preset="kiro"] .sidebar {
+[data-theme-preset="midnight"] .sidebar {
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-light);
 }
 
-[data-theme-preset="kiro"] .app-header {
+[data-theme-preset="midnight"] .app-header {
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-light);
 }
 
-[data-theme-preset="kiro"] .btn-primary {
+[data-theme-preset="midnight"] .btn-primary {
   background: var(--primary);
   color: var(--text-on-primary, #FFFFFF);
   border: 1px solid transparent;
   box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.2);
 }
 
-[data-theme-preset="kiro"] .btn-primary:hover {
+[data-theme-preset="midnight"] .btn-primary:hover {
   background: var(--primary-hover);
 }
 
-[data-theme-preset="kiro"] .badge-income {
+[data-theme-preset="midnight"] .badge-income {
   background: var(--income-bg);
   color: var(--income);
   border: 1px solid var(--border-light);
 }
 
-[data-theme-preset="kiro"] .badge-expense {
+[data-theme-preset="midnight"] .badge-expense {
   background: var(--expense-bg);
   color: var(--expense);
   border: 1px solid var(--border-light);

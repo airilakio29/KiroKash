@@ -39,7 +39,7 @@ const app = express();
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
-    appName: 'KiroKash API',
+    appName: 'KampusKash API',
     aiProvider: 'groq',
     timestamp: new Date().toISOString()
   });

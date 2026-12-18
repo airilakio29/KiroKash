@@ -1,5 +1,5 @@
 /**
- * KiroKash Authentication Service
+ * KampusKash Authentication Service
  * Wraps Firebase Authentication methods and provides user formatting
  * Phase 1: Firebase Auth & Google Login
  * Future (Phase 2): AWS Cognito
@@ -174,7 +174,7 @@ export async function loginWithGoogle() {
 
   if (shouldUseRedirect()) {
     try {
-      sessionStorage.setItem('kirokash_redirect_pending', 'google');
+      sessionStorage.setItem('kampuskash_redirect_pending', 'google');
       await signInWithRedirect(auth, googleProvider);
       return { success: true, redirect: true };
     } catch (redirectErr) {
@@ -193,7 +193,7 @@ export async function loginWithGoogle() {
   } catch (error) {
     if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
       try {
-        sessionStorage.setItem('kirokash_redirect_pending', 'google');
+        sessionStorage.setItem('kampuskash_redirect_pending', 'google');
         await signInWithRedirect(auth, googleProvider);
         return { success: true, redirect: true };
       } catch (redirectErr) {
@@ -217,7 +217,7 @@ export async function loginWithMicrosoft() {
 
   if (shouldUseRedirect()) {
     try {
-      sessionStorage.setItem('kirokash_redirect_pending', 'microsoft');
+      sessionStorage.setItem('kampuskash_redirect_pending', 'microsoft');
       await signInWithRedirect(auth, microsoftProvider);
       return { success: true, redirect: true };
     } catch (redirectErr) {
@@ -236,7 +236,7 @@ export async function loginWithMicrosoft() {
   } catch (error) {
     if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
       try {
-        sessionStorage.setItem('kirokash_redirect_pending', 'microsoft');
+        sessionStorage.setItem('kampuskash_redirect_pending', 'microsoft');
         await signInWithRedirect(auth, microsoftProvider);
         return { success: true, redirect: true };
       } catch (redirectErr) {

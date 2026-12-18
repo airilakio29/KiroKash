@@ -24,7 +24,7 @@ import { calculateTotalAccountBalance } from '../src/services/accountService.js'
 import { calculateBudgetStatus } from '../src/services/budgetService.js';
 import { calculateSavingsProgress } from '../src/services/savingsService.js';
 
-describe('KiroKash Tutorial Demo Mode & Mock Data Isolation', () => {
+describe('KampusKash Tutorial Demo Mode & Mock Data Isolation', () => {
 
   describe('1. Demo Dataset Mathematical Consistency', () => {
     it('should generate a full dynamic Malaysian student demo dataset relative to current date', () => {
@@ -243,7 +243,7 @@ describe('KiroKash Tutorial Demo Mode & Mock Data Isolation', () => {
     });
 
     it('should save step progression and resume at the exact step upon refresh', () => {
-      const STEP_KEY = 'kirokash_tutorial_current_step';
+      const STEP_KEY = 'kampuskash_tutorial_current_step';
 
       // User starts tutorial on step 0
       fakeLocalStorage.setItem(STEP_KEY, '0');
@@ -258,7 +258,7 @@ describe('KiroKash Tutorial Demo Mode & Mock Data Isolation', () => {
     });
 
     it('should clear stored step on tutorial completion or skip', () => {
-      const STEP_KEY = 'kirokash_tutorial_current_step';
+      const STEP_KEY = 'kampuskash_tutorial_current_step';
       fakeLocalStorage.setItem(STEP_KEY, '10');
 
       // User clicks Finish / Skip

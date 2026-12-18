@@ -165,7 +165,7 @@ export default function PayView({ subroute = null, onNavigateSubroute, onNavigat
   // Favourites state (pinned friends)
   const [favouritesMap, setFavouritesMap] = useState(() => {
     try {
-      const raw = localStorage.getItem('kirokash_pay_favourites');
+      const raw = localStorage.getItem('kampuskash_pay_favourites');
       return raw ? JSON.parse(raw) : {};
     } catch {
       return {};
@@ -190,7 +190,7 @@ export default function PayView({ subroute = null, onNavigateSubroute, onNavigat
         showSuccess(`Added @${recipient.handle || 'user'} to favourites!`);
       }
       try {
-        localStorage.setItem('kirokash_pay_favourites', JSON.stringify(next));
+        localStorage.setItem('kampuskash_pay_favourites', JSON.stringify(next));
       } catch { }
       return next;
     });

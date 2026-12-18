@@ -1,5 +1,5 @@
 /**
- * Central Application Constants & Feature Flags for KampusKash (KiroKash UI)
+ * Central Application Constants & Feature Flags for KampusKash
  *
  * Change SPOT_FEED_NAME here to rename the student spots feed across
  * the sidebar, mobile navigation, routes, headers, and page titles.

@@ -14,7 +14,7 @@ describe('KampusKash Theme Engine & Design System', () => {
     assert.strictEqual(PRESET_THEMES.length, 10);
     assert.strictEqual(DEFAULT_PRESET_ID, 'dark');
 
-    const expectedIds = ['light', 'rose', 'cute_cat', 'forest', 'kiro', 'ocean', 'mint', 'sunset', 'dark', 'purple'];
+    const expectedIds = ['light', 'rose', 'cute_cat', 'forest', 'midnight', 'ocean', 'mint', 'sunset', 'dark', 'purple'];
     expectedIds.forEach(id => {
       const found = PRESET_THEMES.find(t => t.id === id);
       assert.ok(found, `Missing preset with id: ${id}`);

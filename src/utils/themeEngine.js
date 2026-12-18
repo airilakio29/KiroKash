@@ -223,7 +223,7 @@ const THEME_SPECS = [
 
   /* ------------------------------ DARK, HUE-CARRYING ------------------------------ */
   {
-    id: 'kiro',
+    id: 'midnight',
     name: 'Fintech Dark',
     icon: '',
     description: 'Deep indigo midnight theme with electric accents',
@@ -564,11 +564,6 @@ export function applyThemeTokens(themeConfig) {
   root.setAttribute('data-theme-preset', preset.id);
   root.setAttribute('data-theme-mode', themeConfig.mode || (isDark ? 'dark' : 'light'));
 
-  if (preset.id === 'kiro') {
-    root.setAttribute('data-kiro', 'true');
-  } else {
-    root.removeAttribute('data-kiro');
-  }
   if (preset.isDecorativeCat) {
     root.setAttribute('data-cute-cat', 'true');
   } else {

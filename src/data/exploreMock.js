@@ -1,5 +1,5 @@
 /**
- * KiroKash Explore - Mock Data for Ipoh Student Cafes & Vouchers
+ * KampusKash Explore - Mock Data for Ipoh Student Cafes & Vouchers
  * NOTE: These are fictional venues and sample student deals for demonstration purposes.
  */
 

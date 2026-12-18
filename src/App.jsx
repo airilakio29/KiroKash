@@ -11,7 +11,7 @@ import OfflineBanner from './components/OfflineBanner';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import ResetPassword from './components/ResetPassword';
 import GlitterBackground from './components/GlitterBackground';
-import KiroAmbientParticles from './components/KiroAmbientParticles';
+import AmbientParticles from './components/AmbientParticles';
 import Auth from './Auth';
 import LandingPage from './components/LandingPage';
 import { setThemeMode } from './utils/themeEngine';
@@ -440,7 +440,7 @@ function AppLayout({
   return (
     <div className={`app-container ${isScanQrScreen ? 'scan-qr-locked-mode' : ''} ${isDesktopSidebarCollapsed ? 'sidebar-collapsed' : ''} ${activeTab === 'messages' ? 'messages-edge-mode' : ''}`}>
       <GlitterBackground />
-      <KiroAmbientParticles />
+      <AmbientParticles />
 
       <Sidebar
         activeTab={activeTab}
@@ -724,7 +724,7 @@ function AppContent() {
 
   const handleExitTour = () => {
     try {
-      localStorage.removeItem('kirokash_tutorial_current_step');
+      localStorage.removeItem('kampuskash_tutorial_current_step');
     } catch {}
     if (user?.isDemoUser) {
       if (logout) logout();
@@ -760,8 +760,8 @@ function AppContent() {
             try {
               const uid = user?.id || user?.uid;
               if (uid) {
-                localStorage.setItem(`kirokash_tutorial_step_${uid}`, '0');
-                localStorage.setItem('kirokash_tutorial_current_step', '0');
+                localStorage.setItem(`kampuskash_tutorial_step_${uid}`, '0');
+                localStorage.setItem('kampuskash_tutorial_current_step', '0');
               }
             } catch {}
             setIsWelcomeIntroOpen(true);
@@ -976,7 +976,7 @@ function AppAuthenticator() {
         if (typeof window !== 'undefined') {
           const path = window.location.pathname.toLowerCase();
           if ((DEMO_WALLET && path.includes('/pay')) || path.includes('/community') || path.includes('/spot-jimat')) {
-            sessionStorage.setItem('kirokash_redirect_after_auth', window.location.pathname + window.location.search + window.location.hash);
+            sessionStorage.setItem('kampuskash_redirect_after_auth', window.location.pathname + window.location.search + window.location.hash);
           }
         }
       } catch {}
@@ -1103,9 +1103,9 @@ function AppAuthenticator() {
           onComplete={() => {
             setLoaderDone(true);
             try {
-              const redirect = sessionStorage.getItem('kirokash_redirect_after_auth');
+              const redirect = sessionStorage.getItem('kampuskash_redirect_after_auth');
               if (redirect) {
-                sessionStorage.removeItem('kirokash_redirect_after_auth');
+                sessionStorage.removeItem('kampuskash_redirect_after_auth');
                 window.history.replaceState({ appReady: true }, document.title, redirect);
                 window.dispatchEvent(new PopStateEvent('popstate'));
               } else {

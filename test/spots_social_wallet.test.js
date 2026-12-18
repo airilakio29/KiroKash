@@ -503,7 +503,7 @@ test('PART 6: Dedicated Pay Section, CIMB OCTO Mobile Bottom Nav & Accounts Shor
     const sidebarPath = path.resolve('src/components/Sidebar.jsx');
     const sidebarContent = fs.readFileSync(sidebarPath, 'utf8');
     assert.ok(sidebarContent.includes("id: 'pay'"));
-    assert.ok(sidebarContent.includes('kirokash_visited_pay_tab'));
+    assert.ok(sidebarContent.includes('kampuskash_visited_pay_tab'));
     assert.ok(sidebarContent.includes('mobile-bottom-qr-cutout'));
     assert.ok(sidebarContent.includes('mobile-bottom-qr-btn'));
     assert.ok(sidebarContent.includes('mobile-bottom-qr-circle'));
@@ -519,7 +519,7 @@ test('PART 6: Dedicated Pay Section, CIMB OCTO Mobile Bottom Nav & Accounts Shor
     assert.ok(payContent.includes("activeSubroute === 'transfer'"));
     assert.ok(payContent.includes("activeSubroute === 'request'"));
     assert.ok(payContent.includes("activeSubroute === 'history'"));
-    assert.ok(payContent.includes('kirokash_pay_favourites'));
+    assert.ok(payContent.includes('kampuskash_pay_favourites'));
     assert.ok(payContent.includes('buildQrMatrix'));
     assert.ok(payContent.includes('brightnessBoost'));
     assert.ok(payContent.includes('DEMO_WALLET_BADGE_TEXT'));
