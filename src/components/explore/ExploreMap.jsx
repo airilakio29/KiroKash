@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -8,7 +8,8 @@ import {
   ArrowRight,
   PlusCircle,
   MapPin,
-  Ticket
+  Ticket,
+  Info
 } from 'lucide-react';
 import {
   TILE_LAYER_URL,
@@ -18,6 +19,7 @@ import {
 } from '../../config/mapConfig.js';
 import { isExcludedMapPlace, resolveMapCategory } from '../../services/exploreService.js';
 import { useAnimatedPresence, useCachedValue } from '../../hooks/useAnimatedPresence';
+import useUserLocation from '../../hooks/useUserLocation';
 import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
 
 // Fix standard Leaflet bundler image loading issues
@@ -60,8 +62,26 @@ export default function ExploreMap({
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef({});
+  const userMarkerRef = useRef(null);
+  const userAccuracyCircleRef = useRef(null);
   const onSelectCafeRef = useRef(onSelectCafe);
   const initialLocationRef = useRef(currentLocation);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+
+  // Live GPS tracking via navigator.geolocation.watchPosition (enableHighAccuracy)
+  // Automatically clears watch when ExploreMap unmounts (leaving the map)
+  const {
+    position: liveUserPosition,
+    errorMessage: liveLocationError,
+    isRequesting: isRequestingLocation,
+    locateNow
+  } = useUserLocation({ enabled: true });
+
+  useEffect(() => {
+    if (liveLocationError) {
+      setNoticeDismissed(false);
+    }
+  }, [liveLocationError]);
 
   useEffect(() => {
     onSelectCafeRef.current = onSelectCafe;
@@ -119,10 +139,79 @@ export default function ExploreMap({
     return () => {
       clearTimeout(timer);
       resizeObserver.disconnect();
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
+      if (userAccuracyCircleRef.current) {
+        userAccuracyCircleRef.current.remove();
+        userAccuracyCircleRef.current = null;
+      }
       map.remove();
       mapInstanceRef.current = null;
     };
   }, []);
+
+  // Render & update live user blue dot (14px #3B82F6 + 2px white border) & pulsing GPS accuracy circle
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (!liveUserPosition) {
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
+      if (userAccuracyCircleRef.current) {
+        userAccuracyCircleRef.current.remove();
+        userAccuracyCircleRef.current = null;
+      }
+      return;
+    }
+
+    const latLng = [liveUserPosition.latitude, liveUserPosition.longitude];
+    const accuracyMeters = Math.max(Number(liveUserPosition.accuracy) || 20, 10);
+
+    if (!userAccuracyCircleRef.current) {
+      userAccuracyCircleRef.current = L.circle(latLng, {
+        radius: accuracyMeters,
+        color: '#3B82F6',
+        weight: 1,
+        opacity: 0.38,
+        fillColor: '#60A5FA',
+        fillOpacity: 0.16,
+        interactive: false,
+        className: 'user-location-accuracy-circle'
+      }).addTo(map);
+    } else {
+      userAccuracyCircleRef.current.setLatLng(latLng);
+      userAccuracyCircleRef.current.setRadius(accuracyMeters);
+    }
+
+    if (!userMarkerRef.current) {
+      const userDotIcon = L.divIcon({
+        className: 'user-location-dot-wrapper',
+        html: `
+          <div class="user-location-marker" aria-hidden="true">
+            <span class="user-location-pulse-ring"></span>
+            <span class="user-location-dot"></span>
+          </div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+
+      userMarkerRef.current = L.marker(latLng, {
+        icon: userDotIcon,
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 900,
+        title: 'Your current location'
+      }).addTo(map);
+    } else {
+      userMarkerRef.current.setLatLng(latLng);
+    }
+  }, [liveUserPosition]);
 
   // Update map center when currentLocation changes
   useEffect(() => {
@@ -220,20 +309,43 @@ export default function ExploreMap({
     }
   }, [cafes, selectedCafeId]);
 
-  const handleRecenter = () => {
-    if (onUseCurrentLocation && currentLocation?.id !== 'custom') {
-      onUseCurrentLocation();
+  const handleLocateMe = async () => {
+    setNoticeDismissed(false);
+    const map = mapInstanceRef.current;
+
+    if (liveUserPosition && map) {
+      map.flyTo(
+        [liveUserPosition.latitude, liveUserPosition.longitude],
+        Math.max(map.getZoom(), 16),
+        { duration: 0.75, easeLinearity: 0.25 }
+      );
       return;
     }
-    if (!mapInstanceRef.current) return;
-    const centerLat = currentLocation?.latitude || DEFAULT_LOCATION.latitude;
-    const centerLng = currentLocation?.longitude || DEFAULT_LOCATION.longitude;
-    const centerZoom = currentLocation?.zoom || 14;
 
-    mapInstanceRef.current.flyTo([centerLat, centerLng], centerZoom, {
-      duration: 0.75
-    });
+    const freshCoords = await locateNow();
+    if (freshCoords && mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo(
+        [freshCoords.latitude, freshCoords.longitude],
+        Math.max(mapInstanceRef.current.getZoom(), 16),
+        { duration: 0.75, easeLinearity: 0.25 }
+      );
+      return;
+    }
+
+    // Fallback: keep map usable and centered on campus if location is unavailable/denied
+    if (mapInstanceRef.current) {
+      const centerLat = currentLocation?.latitude || DEFAULT_LOCATION.latitude;
+      const centerLng = currentLocation?.longitude || DEFAULT_LOCATION.longitude;
+      const centerZoom = currentLocation?.zoom || 14;
+      mapInstanceRef.current.flyTo([centerLat, centerLng], centerZoom, {
+        duration: 0.75
+      });
+    } else if (onUseCurrentLocation) {
+      onUseCurrentLocation();
+    }
   };
+
+  const locatingNow = Boolean(isLocating || isRequestingLocation);
 
   const previewDeals = previewCafe
     ? vouchers.filter((v) => dealAppliesToPlace(v, previewCafe) && v.status !== 'expired')
@@ -248,20 +360,36 @@ export default function ExploreMap({
         aria-label="Interactive OpenStreetMap of nearby food and dining venues"
       />
 
-      {/* Compact Top-Left Map Control (well-spaced away from Top-Right Zoom +/-) */}
+      {/* Compact Top-Left Locate Me Control (well-spaced away from Top-Right Zoom +/-) */}
       <div className="map-overlay-controls">
         <button
           type="button"
-          onClick={handleRecenter}
-          className="map-control-pill-btn pressable"
-          disabled={isLocating}
-          title={currentLocation?.name ? `Center map on ${currentLocation.name}` : 'My Location'}
-          aria-label="My Location"
+          onClick={handleLocateMe}
+          className={`map-control-pill-btn pressable ${liveUserPosition ? 'has-live-location' : ''}`}
+          disabled={locatingNow}
+          title={liveUserPosition ? 'Recenter on My Location' : 'Locate me — Center on My Location'}
+          aria-label="Locate me"
         >
-          <LocateFixed size={15} className={isLocating ? 'spin' : ''} />
-          <span>{isLocating ? 'Locating…' : 'My Location'}</span>
+          <LocateFixed size={15} className={locatingNow ? 'spin' : ''} />
+          <span>{locatingNow ? 'Locating…' : 'Locate Me'}</span>
         </button>
       </div>
+
+      {/* Friendly non-blocking notice when location permission is denied or unavailable */}
+      {liveLocationError && !noticeDismissed && (
+        <div className="map-location-notice" role="status" aria-live="polite">
+          <Info size={14} className="map-location-notice-icon" aria-hidden="true" />
+          <span className="map-location-notice-text">{liveLocationError}</span>
+          <button
+            type="button"
+            className="map-location-notice-dismiss"
+            onClick={() => setNoticeDismissed(true)}
+            aria-label="Dismiss location notice"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
 
       {/* Compact Category Legend (Coffee/Cafe, Restaurant, Mamak only) */}
       {!showPreviewCard && (

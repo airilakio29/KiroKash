@@ -29,6 +29,8 @@ import {
 import { buildCellOverpassQuery, compactElement } from '../functions-explore/src/placesCrawler.js';
 import { GEOAPIFY_CATEGORIES, featureToElement } from '../functions-explore/src/geoapify.js';
 import { isAllowedCrawledElement } from '../functions-explore/src/exploreHandlers.js';
+import { startLocationWatch, formatLocationErrorMessage } from '../src/hooks/useUserLocation.js';
+import fs from 'node:fs';
 
 describe('Explore Service & Cafe Logic', () => {
   it('should fetch at least 12 cafes asynchronously with all required fields', async () => {
@@ -281,6 +283,57 @@ describe('Explore Service & Cafe Logic', () => {
         assert.ok(place.latitude > 4.0 && place.latitude < 5.0, 'Must be in Perak region');
         assert.ok(place.longitude > 100.5 && place.longitude < 101.5, 'Must be in Perak region');
       }
+    });
+
+    it('should watch user location with enableHighAccuracy, clear watch on leave, and render blue dot + accuracy circle', () => {
+      let capturedOptions = null;
+      let clearedWatchId = null;
+      let receivedPosition = null;
+      const fakeGeo = {
+        watchPosition(success, _error, opts) {
+          capturedOptions = opts;
+          success({
+            coords: { latitude: 4.3857, longitude: 100.9786, accuracy: 18 },
+            timestamp: 1700000000000
+          });
+          return 42;
+        },
+        clearWatch(id) {
+          clearedWatchId = id;
+        }
+      };
+
+      const stopWatch = startLocationWatch({
+        geolocation: fakeGeo,
+        onPosition: (pos) => { receivedPosition = pos; },
+        onError: () => {}
+      });
+
+      assert.equal(capturedOptions?.enableHighAccuracy, true, 'Must watch with enableHighAccuracy: true');
+      assert.deepEqual(receivedPosition, {
+        latitude: 4.3857,
+        longitude: 100.9786,
+        accuracy: 18,
+        heading: null,
+        timestamp: 1700000000000
+      });
+
+      stopWatch();
+      assert.equal(clearedWatchId, 42, 'Must call clearWatch with the active watchId when leaving the map');
+
+      // Permission denied & unavailable produce friendly messages
+      assert.match(formatLocationErrorMessage({ code: 1 }), /campus/i);
+      assert.match(formatLocationErrorMessage({ code: 2 }), /campus/i);
+
+      // Verify ExploreMap & CSS define 14px #3B82F6 dot with 2px white border, accuracy circle, and Locate Me
+      const mapSrc = fs.readFileSync(new URL('../src/components/explore/ExploreMap.jsx', import.meta.url), 'utf8');
+      const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+      assert.ok(mapSrc.includes('useUserLocation'), 'ExploreMap must use useUserLocation hook');
+      assert.ok(mapSrc.includes('L.circle(latLng'), 'ExploreMap must draw GPS accuracy circle');
+      assert.ok(mapSrc.includes('Locate Me'), 'ExploreMap must include Locate Me button');
+      assert.ok(cssSrc.includes('width: 14px;') && cssSrc.includes('height: 14px;'), 'User dot must be 14px');
+      assert.ok(cssSrc.includes('background: #3B82F6;'), 'User dot must be #3B82F6');
+      assert.ok(cssSrc.includes('border: 2px solid #FFFFFF;'), 'User dot must have white 2px border');
     });
   });
 });

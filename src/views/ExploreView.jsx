@@ -107,10 +107,10 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
   const [nearbyViewMode, setNearbyViewMode] = useState('list'); // 'list' | 'map'
   const [isBudgetBannerDismissed, setIsBudgetBannerDismissed] = useState(false);
 
-  // Active Search Location. Demo users start in Ipoh (the sample data is there).
-  // Real users start at their last searched location, or none until GPS/search.
+  // Active Search Location. Default to campus area (DEFAULT_LOCATION) so the map stays
+  // immediately usable even if GPS permission is denied or unavailable.
   const [currentLocation, setCurrentLocation] = useState(() =>
-    isDemo ? DEFAULT_LOCATION : readLastLocation(userId)
+    isDemo ? DEFAULT_LOCATION : (readLastLocation(userId) || DEFAULT_LOCATION)
   );
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState(null);
@@ -270,9 +270,10 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
         setIsLocating(false);
         console.warn('Geolocation error', err);
         const message = err?.code === 1
-          ? 'Location access is blocked. Allow it in your browser settings, or search for an area.'
-          : 'Could not get your location. Try again or search for an area.';
+          ? 'Location access is off. Showing the campus map instead.'
+          : 'Could not get your GPS location. Showing the campus map instead.';
         setLocationError(message);
+        setCurrentLocation((prev) => prev || DEFAULT_LOCATION);
         if (!silent) showToast(message);
       },
       { timeout: 10000, enableHighAccuracy: true, maximumAge: 5 * 60 * 1000 }
