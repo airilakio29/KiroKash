@@ -8,6 +8,9 @@ import {
   calculateDistanceKm,
   filterAndSortCafes,
   evaluateBudgetFit,
+  isExcludedMapPlace,
+  resolveMapCategory,
+  ALLOWED_MAP_CATEGORIES,
   IPOH_CENTER
 } from '../src/services/exploreService.js';
 import {
@@ -20,8 +23,12 @@ import {
   DEFAULT_LOCATION,
   OVERPASS_ENDPOINTS,
   TILE_LAYER_URL,
-  TILE_LAYER_FALLBACK
+  TILE_LAYER_FALLBACK,
+  MAP_CATEGORIES
 } from '../src/config/mapConfig.js';
+import { buildCellOverpassQuery, compactElement } from '../functions-explore/src/placesCrawler.js';
+import { GEOAPIFY_CATEGORIES, featureToElement } from '../functions-explore/src/geoapify.js';
+import { isAllowedCrawledElement } from '../functions-explore/src/exploreHandlers.js';
 
 describe('Explore Service & Cafe Logic', () => {
   it('should fetch at least 12 cafes asynchronously with all required fields', async () => {
@@ -133,19 +140,18 @@ describe('Explore Service & Cafe Logic', () => {
       assert.ok(DEFAULT_LOCATION.latitude && DEFAULT_LOCATION.longitude, 'Default location set');
     });
 
-    it('should build an Overpass QL query covering all required student merchant categories', () => {
+    it('should build an Overpass QL query covering coffee and food venues only (no convenience stores)', () => {
       const q = buildOverpassQuery(4.5975, 101.0901, 5000);
       assert.ok(q.includes('amenity"="cafe"'), 'Must query cafes');
       assert.ok(q.includes('amenity"="restaurant"'), 'Must query restaurants');
-      assert.ok(q.includes('shop"="bakery"'), 'Must query bakeries');
-      assert.ok(q.includes('amenity"="ice_cream"'), 'Must query dessert/ice cream');
-      assert.ok(q.includes('amenity"="fast_food"'), 'Must query fast-food outlets');
-      assert.ok(q.includes('shop"="convenience"'), 'Must query convenience stores');
-      assert.ok(q.includes('shop"="supermarket"'), 'Must query supermarkets');
+      assert.ok(q.includes('amenity"="fast_food"'), 'Must query fast-food eateries');
+      assert.ok(q.includes('amenity"="food_court"'), 'Must query food courts');
+      assert.ok(!q.includes('convenience'), 'Must NOT query convenience stores');
+      assert.ok(!q.includes('supermarket'), 'Must NOT query supermarkets');
       assert.ok(q.includes('out center 60 tags;'), 'Must query center coordinates and tags');
     });
 
-    it('should normalize raw OpenStreetMap elements without inventing fake ratings or prices', () => {
+    it('should normalize raw OpenStreetMap elements into Coffee/Cafe, Restaurant, or Mamak and hide convenience stores', () => {
       const rawNode = {
         type: 'node',
         id: 10066724691,
@@ -165,7 +171,7 @@ describe('Explore Service & Cafe Logic', () => {
       assert.ok(normalized, 'Should normalize element');
       assert.equal(normalized.id, 'osm-node-10066724691');
       assert.equal(normalized.name, 'Ipoh Bean Bar');
-      assert.equal(normalized.category, 'Study Cafe');
+      assert.equal(normalized.category, 'Coffee/Cafe');
       assert.equal(normalized.hasWifi, true);
       assert.equal(normalized.source, 'openstreetmap');
       assert.equal(normalized.isPartner, false);
@@ -174,6 +180,76 @@ describe('Explore Service & Cafe Logic', () => {
       assert.equal(normalized.minBudget, null, 'Must NOT invent fake min budget');
       assert.equal(normalized.maxBudget, null, 'Must NOT invent fake max budget');
       assert.ok(normalized.distanceKm >= 0, 'Must calculate real distance');
+
+      // Mamak detection
+      const mamakNode = {
+        type: 'node',
+        id: 10066724692,
+        lat: 4.599,
+        lon: 101.094,
+        tags: {
+          name: 'Restoran Nasi Kandar Pelita',
+          amenity: 'restaurant',
+          cuisine: 'indian_muslim'
+        }
+      };
+      const normalizedMamak = normalizeOsmElement(mamakNode, 4.5975, 101.0901);
+      assert.equal(normalizedMamak.category, 'Mamak');
+
+      // Convenience store must be dropped (returns null)
+      const convNode = {
+        type: 'node',
+        id: 10066724693,
+        lat: 4.599,
+        lon: 101.094,
+        tags: {
+          name: '7-Eleven',
+          shop: 'convenience'
+        }
+      };
+      assert.equal(normalizeOsmElement(convNode, 4.5975, 101.0901), null, 'Convenience stores must be hidden');
+    });
+
+    it('should restrict map categories to Coffee/Cafe, Restaurant, Mamak and hide legacy convenience stores without crashing', () => {
+      assert.deepEqual(ALLOWED_MAP_CATEGORIES, ['Coffee/Cafe', 'Restaurant', 'Mamak']);
+      assert.deepEqual(MAP_CATEGORIES.map((c) => c.id), ['Coffee/Cafe', 'Restaurant', 'Mamak']);
+
+      const mixedPlaces = [
+        { id: '1', name: 'Bean Bar', category: 'Coffee/Cafe', latitude: 4.59, longitude: 101.08 },
+        { id: '2', name: 'Village Kitchen', category: 'Restaurant', latitude: 4.59, longitude: 101.08 },
+        { id: '3', name: 'Restoran Pelita Mamak', category: 'Mamak', latitude: 4.59, longitude: 101.08 },
+        { id: '4', name: '7-Eleven Campus', category: 'Convenience Store', latitude: 4.59, longitude: 101.08 },
+        { id: '5', name: 'FamilyMart', category: 'Convenience Store', tags: { shop: 'convenience' }, latitude: 4.59, longitude: 101.08 },
+        null,
+        {}
+      ];
+
+      assert.equal(isExcludedMapPlace(mixedPlaces[3]), true);
+      assert.equal(resolveMapCategory(mixedPlaces[3]), null);
+
+      const defaultAll = filterAndSortCafes(mixedPlaces, { category: 'all' });
+      assert.equal(defaultAll.length, 3, 'Default view must show all 3 allowed categories and hide convenience/invalid entries');
+      assert.deepEqual(defaultAll.map((p) => p.category).sort(), ['Coffee/Cafe', 'Mamak', 'Restaurant']);
+
+      const onlyCoffee = filterAndSortCafes(mixedPlaces, { category: 'Coffee/Cafe' });
+      assert.equal(onlyCoffee.length, 1);
+      assert.equal(onlyCoffee[0].name, 'Bean Bar');
+
+      const onlyRestaurant = filterAndSortCafes(mixedPlaces, { category: 'Restaurant' });
+      assert.equal(onlyRestaurant.length, 1);
+      assert.equal(onlyRestaurant[0].name, 'Village Kitchen');
+
+      const onlyMamak = filterAndSortCafes(mixedPlaces, { category: 'Mamak' });
+      assert.equal(onlyMamak.length, 1);
+      assert.equal(onlyMamak[0].name, 'Restoran Pelita Mamak');
+
+      // Backend crawler queries & guards exclude convenience stores
+      const cellQ = buildCellOverpassQuery({ south: 4.5, west: 101.0, north: 4.6, east: 101.1 });
+      assert.ok(!cellQ.includes('convenience'), 'Crawler Overpass query must exclude convenience stores');
+      assert.ok(!GEOAPIFY_CATEGORIES.some((c) => c.includes('convenience') || c.includes('supermarket')), 'Geoapify categories must exclude convenience/supermarket');
+      assert.equal(compactElement({ type: 'node', id: 1, lat: 4.5, lon: 101.0, tags: { name: '7E', shop: 'convenience' } }), null);
+      assert.equal(isAllowedCrawledElement({ type: 'node', id: 1, lat: 4.5, lon: 101.0, tags: { name: '7E', shop: 'convenience' } }), false);
+      assert.equal(featureToElement({ properties: { name: 'FamilyMart', categories: ['commercial.convenience'], lat: 4.5, lon: 101.0, datasource: { raw: { osm_type: 'n', osm_id: 99, shop: 'convenience' } } } }), null);
     });
 
     it('should fetch combined places distinguishing partners from OpenStreetMap businesses', async () => {

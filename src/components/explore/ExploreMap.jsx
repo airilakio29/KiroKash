@@ -13,8 +13,10 @@ import {
 import {
   TILE_LAYER_URL,
   TILE_ATTRIBUTION,
-  DEFAULT_LOCATION
+  DEFAULT_LOCATION,
+  MAP_CATEGORIES
 } from '../../config/mapConfig.js';
+import { isExcludedMapPlace, resolveMapCategory } from '../../services/exploreService.js';
 import { useAnimatedPresence, useCachedValue } from '../../hooks/useAnimatedPresence';
 import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
 
@@ -26,31 +28,22 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 });
 
-// Category-based icon SVG paths for custom marker
+// Category-based icon SVG paths for custom markers (Coffee/Cafe, Restaurant, Mamak only)
 function getCategoryIconSvg(category = '') {
   const cat = category.toLowerCase();
-  if (cat.includes('coffee') || cat === 'cafe') {
+  if (cat.includes('coffee') || cat.includes('cafe')) {
     return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`;
   }
-  if (cat.includes('study')) {
-    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10"/><path d="M6 10h10"/></svg>`;
+  if (cat.includes('mamak')) {
+    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 3 4 5 4 9a4 4 0 1 1-8 0c0-2 1-4 2-5 0 2 1 3 2 3 0-3-1-5 0-7Z"/><path d="M5 19h14"/></svg>`;
   }
-  if (cat.includes('bakery')) {
-    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 4 3 3-9 9-3-3 9-9Z"/><path d="m6 14-3 3 4 4 3-3-4-4Z"/><path d="M14 6l4 4"/></svg>`;
-  }
-  if (cat.includes('dessert') || cat.includes('ice')) {
-    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v2h8V6a4 4 0 0 0-4-4Z"/><path d="M4 8h16l-2 13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L4 8Z"/></svg>`;
-  }
-  if (cat.includes('fast food') || cat.includes('burger')) {
-    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2Z"/><path d="M4 14h16v3a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-3Z"/></svg>`;
-  }
-  if (cat.includes('supermarket') || cat.includes('convenience') || cat.includes('grocer')) {
-    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
-  }
-  if (cat.includes('restaurant')) {
-    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z"/></svg>`;
-  }
-  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+  // Restaurant (utensils)
+  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`;
+}
+
+function getCategoryPinColor(category = '') {
+  const matched = MAP_CATEGORIES.find((c) => c.id.toLowerCase() === String(category).toLowerCase());
+  return matched ? matched.color : '#8B5CF6';
 }
 
 export default function ExploreMap({
@@ -152,11 +145,15 @@ export default function ExploreMap({
     markersRef.current = {};
 
     cafes.forEach((cafe) => {
+      if (!cafe || isExcludedMapPlace(cafe)) return;
       if (cafe.latitude == null || cafe.longitude == null) return;
+
+      const resolvedCategory = resolveMapCategory(cafe);
+      if (!resolvedCategory) return;
 
       const isSelected = cafe.id === selectedCafeId;
       const isPartner = Boolean(cafe.isPartner);
-      const iconSvg = getCategoryIconSvg(cafe.category);
+      const iconSvg = getCategoryIconSvg(resolvedCategory);
 
       let pinLabel = '';
       if (cafe.minBudget != null) {
@@ -164,10 +161,11 @@ export default function ExploreMap({
       } else if (isPartner) {
         pinLabel = '★ Partner';
       } else {
-        pinLabel = cafe.category || 'Food';
+        pinLabel = resolvedCategory;
       }
 
-      const safeAccentColor = /^#[0-9a-fA-F]{6}$/.test(String(cafe.accentColor || '')) ? cafe.accentColor : '#A78BFA';
+      const categoryColor = getCategoryPinColor(resolvedCategory);
+      const safeAccentColor = /^#[0-9a-fA-F]{6}$/.test(String(categoryColor || '')) ? categoryColor : '#8B5CF6';
       const escapedPinLabel = String(pinLabel)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -264,6 +262,22 @@ export default function ExploreMap({
           <span>{isLocating ? 'Locating…' : 'My Location'}</span>
         </button>
       </div>
+
+      {/* Compact Category Legend (Coffee/Cafe, Restaurant, Mamak only) */}
+      {!showPreviewCard && (
+        <div className="explore-map-legend" role="note" aria-label="Map categories legend">
+          {MAP_CATEGORIES.map((cat) => (
+            <span key={cat.id} className="explore-map-legend-item">
+              <span
+                className="explore-category-dot"
+                style={{ backgroundColor: cat.color }}
+                aria-hidden="true"
+              />
+              <span>{cat.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Bottom-Anchored Google Maps / Grab Style Venue Preview Card */}
       {showPreviewCard && previewCafe && (

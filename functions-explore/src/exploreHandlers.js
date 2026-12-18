@@ -81,6 +81,25 @@ function guardMethod(req, res) {
   return true;
 }
 
+const ALLOWED_PLACE_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'food_court']);
+const EXCLUDED_PLACE_SHOPS = new Set(['convenience', 'supermarket', 'general', 'department_store', 'kiosk', 'mall']);
+const EXCLUDED_DEAL_CATEGORY_RE = /\b(convenience|supermarket|hypermarket|grocer|groceries|minimart)\b/i;
+
+export function isAllowedCrawledElement(el) {
+  if (!el || typeof el !== 'object' || !el.tags) return false;
+  const shop = String(el.tags.shop || '').toLowerCase();
+  const amenity = String(el.tags.amenity || '').toLowerCase();
+  if (EXCLUDED_PLACE_SHOPS.has(shop)) return false;
+  return ALLOWED_PLACE_AMENITIES.has(amenity);
+}
+
+export function isAllowedCommunitySubmission(data) {
+  if (!data || typeof data !== 'object') return false;
+  const cat = String(data.category || data.placeCategory || '');
+  if (cat && EXCLUDED_DEAL_CATEGORY_RE.test(cat)) return false;
+  return true;
+}
+
 export async function handleExplorePlaces(req, res, deps) {
   try {
     if (!guardMethod(req, res)) return;
@@ -99,6 +118,9 @@ export async function handleExplorePlaces(req, res, deps) {
       return;
     }
 
+    const rawElements = Array.isArray(result.data.elements) ? result.data.elements : [];
+    const safeElements = rawElements.filter(isAllowedCrawledElement);
+
     res.set?.('Cache-Control', 'private, max-age=600');
     res.status(200).json({
       cellKey,
@@ -107,7 +129,7 @@ export async function handleExplorePlaces(req, res, deps) {
       fetchedAt: new Date(result.data.fetchedAt).toISOString(),
       state: result.state,
       source: result.data.source || 'overpass',
-      elements: Array.isArray(result.data.elements) ? result.data.elements : []
+      elements: safeElements
     });
   } catch (err) {
     console.error('[explorePlaces] failed', err);
@@ -261,6 +283,7 @@ export async function handleExploreDeals(req, res, deps) {
       try {
         const rows = await deps.listApprovedSubmissions(getNeighbourCellKeys(coords.lat, coords.lon));
         communityDeals = rows
+          .filter(({ data }) => isAllowedCommunitySubmission(data))
           .map(({ id, data }) => toCommunityDeal(id, data, nowDate))
           .filter((d) => d.status !== 'expired' && d.cafeId && d.title);
       } catch (err) {

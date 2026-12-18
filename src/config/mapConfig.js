@@ -5,6 +5,13 @@
  * search locations, and caching thresholds.
  */
 
+// Supported campus map categories (coffee and food only)
+export const MAP_CATEGORIES = [
+  { id: 'Coffee/Cafe', label: 'Coffee/Cafe', color: '#8B5CF6' },
+  { id: 'Restaurant', label: 'Restaurant', color: '#EF4444' },
+  { id: 'Mamak', label: 'Mamak', color: '#F59E0B' }
+];
+
 // Toggle for live interactive Leaflet / OpenStreetMap map vs static fallback
 export const USE_STATIC_MAP = false;
 
@@ -80,7 +87,7 @@ export const LOCATION_PRESETS = [
     latitude: 4.3857,
     longitude: 100.9786,
     zoom: 13,
-    description: 'Campus convenience stores, student restaurants, and local mamaks'
+    description: 'Campus cafes, student restaurants, and local mamaks'
   }
 ];
 

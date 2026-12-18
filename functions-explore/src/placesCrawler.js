@@ -24,11 +24,13 @@ export const OVERPASS_ENDPOINTS = [
 export function buildCellOverpassQuery({ south, west, north, east }) {
   return `[out:json][timeout:25][bbox:${south},${west},${north},${east}];
 (
-  nwr["amenity"~"^(cafe|restaurant|fast_food|ice_cream|food_court)$"]["name"];
-  nwr["shop"~"^(bakery|pastry|confectionery|convenience|supermarket)$"]["name"];
+  nwr["amenity"~"^(cafe|restaurant|fast_food|food_court)$"]["name"];
 );
 out center tags 2000;`;
 }
+
+const ALLOWED_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'food_court']);
+const EXCLUDED_SHOPS = new Set(['convenience', 'supermarket', 'general', 'department_store', 'kiosk', 'mall']);
 
 export function compactElement(el) {
   const lat = el.lat ?? el.center?.lat;
@@ -40,6 +42,9 @@ export function compactElement(el) {
     if (typeof value === 'string' && value.trim()) tags[key] = value.trim().slice(0, 160);
   }
   if (!tags.name && !tags['name:en'] && !tags['name:ms'] && !tags.brand) return null;
+  const shop = (tags.shop || '').toLowerCase();
+  const amenity = (tags.amenity || '').toLowerCase();
+  if (EXCLUDED_SHOPS.has(shop) || !ALLOWED_AMENITIES.has(amenity)) return null;
   return {
     type: el.type,
     id: el.id,

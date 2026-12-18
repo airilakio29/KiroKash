@@ -12,7 +12,7 @@
 
 import { db, collection, addDoc } from '../firebase.js';
 import { normalizeOsmElement, fetchRealNearbyBusinesses } from './osmOverpassService.js';
-import { calculateDistanceKm } from './exploreService.js';
+import { calculateDistanceKm, isExcludedMapPlace } from './exploreService.js';
 import { getCellKey } from '../utils/geoCell.js';
 
 const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
@@ -108,7 +108,7 @@ function saveCellToDevice(cellKey, entry) {
 function toPlaces(elements, dataSource, latitude, longitude) {
   return elements
     .map((el) => normalizeOsmElement(el, latitude, longitude))
-    .filter(Boolean)
+    .filter((p) => p && !isExcludedMapPlace(p))
     .map((p) => ({ ...p, source: 'openstreetmap', crawled: true, dataSource }));
 }
 
