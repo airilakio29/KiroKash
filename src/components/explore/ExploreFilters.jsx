@@ -1,17 +1,10 @@
 import React, { useState } from 'react';
 import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, RotateCcw, MapPin, Navigation } from 'lucide-react';
-import { LOCATION_PRESETS } from '../../config/mapConfig.js';
+import { LOCATION_PRESETS, MAP_CATEGORIES } from '../../config/mapConfig.js';
 
-const CATEGORIES = [
-  { id: 'all', label: 'All Categories' },
-  { id: 'Cafe', label: 'Cafes & Brews' },
-  { id: 'Study Cafe', label: 'Study Cafes' },
-  { id: 'Restaurant', label: 'Restaurants & Dining' },
-  { id: 'Bakery', label: 'Bakeries & Pastries' },
-  { id: 'Dessert', label: 'Desserts & Ice' },
-  { id: 'Fast Food', label: 'Fast Food' },
-  { id: 'Groceries', label: 'Convenience & Supermarkets' },
-  { id: 'Halal Friendly', label: 'Halal Friendly' }
+export const CATEGORIES = [
+  { id: 'all', label: 'All Categories', chipLabel: 'All', color: null },
+  ...MAP_CATEGORIES.map((c) => ({ id: c.id, label: c.label, chipLabel: c.label, color: c.color }))
 ];
 
 const BUDGET_PRESETS = [
@@ -178,6 +171,31 @@ export default function ExploreFilters({
           <span>Filters</span>
           {isMobilePanelOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
+      </div>
+
+      {/* Category Filter Chips (Always visible on desktop & mobile: All, Coffee/Cafe, Restaurant, Mamak) */}
+      <div className="explore-category-chips-bar no-scrollbar" role="group" aria-label="Filter map by category">
+        {CATEGORIES.map((cat) => {
+          const isActive = category === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              className={`filter-chip explore-category-chip ${isActive ? 'active' : ''}`}
+              onClick={() => onCategoryChange(isActive && cat.id !== 'all' ? 'all' : cat.id)}
+              aria-pressed={isActive}
+            >
+              {cat.color && (
+                <span
+                  className="explore-category-dot"
+                  style={{ backgroundColor: cat.color }}
+                  aria-hidden="true"
+                />
+              )}
+              <span>{cat.chipLabel}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Main Filter Controls (Desktop visible, mobile collapsible) */}

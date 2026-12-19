@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { X, Star, ArrowRight, Compass } from 'lucide-react';
+import { isExcludedMapPlace, resolveMapCategory, ALLOWED_MAP_CATEGORIES } from '../../services/exploreService.js';
+
+const ALLOWED_STATIC_MAP_CATEGORIES = new Set(ALLOWED_MAP_CATEGORIES);
 
 /**
  * Built-in Stylized Dark Vector Map of Ipoh
  * Rendered when user has not provided /public/ipoh-map.png or on image error.
- * Matches Kiro dark purple gemstone aesthetic with roads, Kinta River, parks, and area typography.
+ * Matches KampusKash dark purple gemstone aesthetic with roads, Kinta River, parks, and area typography.
  */
 function StylizedIpohSvgMap() {
   return (
@@ -374,7 +377,13 @@ export default function MapView({
 
       {/* Markers Layer (Requirement 3, 4, 6) */}
       <div className="map-markers-layer">
-        {cafes.map((cafe) => {
+        {cafes
+          .filter((cafe) => {
+            if (!cafe || isExcludedMapPlace(cafe)) return false;
+            const cat = resolveMapCategory(cafe);
+            return Boolean(cat && ALLOWED_STATIC_MAP_CATEGORIES.has(cat));
+          })
+          .map((cafe) => {
           const isSelected = cafe.id === activePopupCafeId;
           const leftPercent = cafe.xPercent != null ? cafe.xPercent : 50;
           const topPercent = cafe.yPercent != null ? cafe.yPercent : 50;

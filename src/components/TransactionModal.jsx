@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
@@ -7,11 +7,11 @@ import { X, Repeat, Loader2, Camera, Upload, Receipt, CheckCircle2 } from 'lucid
 import CategoryCombobox from './CategoryCombobox';
 import { buildQuickCategory } from '../utils/categoryUtils';
 import { getLocalDateString, MAX_TRANSACTION_AMOUNT } from '../services/transactionService';
-import { prepareReceiptImage } from '../utils/receiptImage';
 import { scanReceiptImage } from '../services/aiService';
 import { validateReceiptScanOutput } from '../utils/aiSecurity';
 import { AnimatedModal } from './AnimatedOverlay';
-import ReceiptScannerModal from './ReceiptScannerModal';
+
+const ReceiptScannerModal = lazy(() => import('./ReceiptScannerModal'));
 
 export default function TransactionModal({ isOpen, onClose, initialData = null }) {
   const { user } = useAuth();
@@ -81,6 +81,7 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
     setIsScanningReceipt(true);
     setReceiptStatusText('Reading receipt details...');
     try {
+      const { prepareReceiptImage } = await import('../utils/receiptImage');
       const prepared = await prepareReceiptImage(file);
       const today = getLocalDateString();
       const expenseCategories = categories.filter((c) => c.type === 'expense');
@@ -604,11 +605,15 @@ export default function TransactionModal({ isOpen, onClose, initialData = null }
             </button>
           </div>
         </form>
-      <ReceiptScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onCapture={(file, previewUrl) => processReceiptFile(file, previewUrl)}
-      />
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <ReceiptScannerModal
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+            onCapture={(file, previewUrl) => processReceiptFile(file, previewUrl)}
+          />
+        </Suspense>
+      )}
     </AnimatedModal>
   );
 }

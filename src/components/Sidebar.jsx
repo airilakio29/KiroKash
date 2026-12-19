@@ -67,7 +67,7 @@ export default function Sidebar({
   });
   const [hasVisitedPay, setHasVisitedPay] = useState(() => {
     try {
-      return localStorage.getItem('kirokash_visited_pay_tab') === 'true';
+      return localStorage.getItem('kampuskash_visited_pay_tab') === 'true';
     } catch {
       return false;
     }
@@ -236,7 +236,7 @@ export default function Sidebar({
                   onClick={() => {
                     if (item.id === 'pay' && !hasVisitedPay) {
                       try {
-                        localStorage.setItem('kirokash_visited_pay_tab', 'true');
+                        localStorage.setItem('kampuskash_visited_pay_tab', 'true');
                       } catch {}
                       setHasVisitedPay(true);
                     }

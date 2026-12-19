@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { generateFinancialPDF } from '../utils/pdfExport';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { FinanceContext, useFinance } from './financeContextCore';
 import { useAuth } from './AuthContext';
+import { useToast } from './ToastContext';
+import { runOptimisticMutation } from '../utils/optimisticSync';
 import { db, doc, onSnapshot, setDoc, writeBatch } from '../firebase';
 import {
   calculateTotalIncome,
@@ -24,7 +26,7 @@ import {
   ONBOARDING_STEP_PREFIX
 } from '../services/settingsService';
 
-export const FinanceContext = createContext();
+export { FinanceContext, useFinance };
 
 const STORAGE_KEYS = {
   TRANSACTIONS: 'student_tracker_transactions',
@@ -32,7 +34,7 @@ const STORAGE_KEYS = {
   BUDGETS: 'student_tracker_budgets',
   SAVINGS: 'student_tracker_savings',
   ACCOUNTS: 'student_tracker_accounts',
-  TUTORIAL: 'kirokash_tutorial_completed'
+  TUTORIAL: 'kampuskash_tutorial_completed'
 };
 
 const WALLET_TRANSFER_CATEGORY = {
@@ -127,6 +129,7 @@ function resolveAccounts(list, uid, isDemoUser) {
 
 export function FinanceProvider({ children }) {
   const { user, updateUserProfile } = useAuth();
+  const { showError } = useToast();
   const userId = user?.id;
   const isDemoUser = Boolean(user?.isDemoUser);
 
@@ -387,36 +390,76 @@ export function FinanceProvider({ children }) {
     setTutorialCompletion(userId, false);
   }, [userId]);
 
-  // Helper to sync changes to Firestore & LocalStorage
+  // Helper to sync changes optimistically to LocalStorage & Firestore with automatic rollback + toast on failure
   const persistUserData = useCallback((
     newCat = categories,
     newTx = transactions,
     newBud = budgets,
     newSav = savingsGoals,
-    newAcc = accounts
+    newAcc = accounts,
+    options = {}
   ) => {
-    try {
-      localStorage.setItem(`${STORAGE_KEYS.CATEGORIES}_${userId}`, JSON.stringify(newCat));
-      localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${userId}`, JSON.stringify(newTx));
-      localStorage.setItem(`${STORAGE_KEYS.BUDGETS}_${userId}`, JSON.stringify(newBud));
-      localStorage.setItem(`${STORAGE_KEYS.SAVINGS}_${userId}`, JSON.stringify(newSav));
-      localStorage.setItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`, JSON.stringify(newAcc));
-    } catch (e) {
-      console.error('LocalStorage write error', e);
-    }
+    const rollbackSnapshot = options.rollbackSnapshot || {
+      categories,
+      transactions,
+      budgets,
+      savingsGoals,
+      accounts
+    };
+    const errorMessage = options.errorMessage || 'Could not sync changes to cloud. Reverted your last edit.';
 
-    if (userId && db && !user?.isDemoUser) {
-      const userDocRef = doc(db, 'users', userId);
-      setDoc(userDocRef, {
-        categories: newCat,
-        transactions: newTx,
-        budgets: newBud,
-        savingsGoals: newSav,
-        accounts: newAcc,
-        updatedAt: new Date().toISOString()
-      }, { merge: true }).catch(e => console.warn('Firestore sync error', e));
-    }
-  }, [userId, user?.isDemoUser, categories, transactions, budgets, savingsGoals, accounts]);
+    const writeLocalCache = (snap) => {
+      try {
+        localStorage.setItem(`${STORAGE_KEYS.CATEGORIES}_${userId}`, JSON.stringify(snap.categories));
+        localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${userId}`, JSON.stringify(snap.transactions));
+        localStorage.setItem(`${STORAGE_KEYS.BUDGETS}_${userId}`, JSON.stringify(snap.budgets));
+        localStorage.setItem(`${STORAGE_KEYS.SAVINGS}_${userId}`, JSON.stringify(snap.savingsGoals));
+        localStorage.setItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`, JSON.stringify(snap.accounts));
+      } catch (e) {
+        console.error('LocalStorage write error', e);
+      }
+    };
+
+    const nextSnapshot = {
+      categories: newCat,
+      transactions: newTx,
+      budgets: newBud,
+      savingsGoals: newSav,
+      accounts: newAcc
+    };
+
+    return runOptimisticMutation({
+      applyOptimistic: () => {
+        writeLocalCache(nextSnapshot);
+      },
+      syncRemote: (userId && db && !user?.isDemoUser)
+        ? () => {
+            const userDocRef = doc(db, 'users', userId);
+            return setDoc(userDocRef, {
+              categories: newCat,
+              transactions: newTx,
+              budgets: newBud,
+              savingsGoals: newSav,
+              accounts: newAcc,
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+          }
+        : null,
+      rollback: (err) => {
+        console.warn('Firestore sync error — rolling back optimistic change:', err);
+        setCategories(rollbackSnapshot.categories);
+        setTransactions(rollbackSnapshot.transactions);
+        setBudgets(rollbackSnapshot.budgets);
+        setSavingsGoals(rollbackSnapshot.savingsGoals);
+        setAccounts(rollbackSnapshot.accounts);
+        writeLocalCache(rollbackSnapshot);
+      },
+      onError: (msg) => {
+        showError(msg);
+      },
+      errorMessage
+    });
+  }, [userId, user?.isDemoUser, categories, transactions, budgets, savingsGoals, accounts, showError]);
 
   /**
    * Syncs a completed wallet transfer into the active user's Finance Tracker
@@ -606,6 +649,8 @@ export function FinanceProvider({ children }) {
     }
 
     let updatedAccounts = accounts;
+    const prevTransactions = transactions;
+    const prevAccounts = accounts;
     if (accountDeltas.size > 0) {
       updatedAccounts = accounts.map((a) => {
         const delta = accountDeltas.get(a.accountId);
@@ -630,31 +675,42 @@ export function FinanceProvider({ children }) {
     }
 
     if (userId && db && !user?.isDemoUser && typeof writeBatch === 'function') {
-      const batch = writeBatch(db);
-      const userDocRef = doc(db, 'users', userId);
-      batch.set(
-        userDocRef,
-        {
-          categories,
-          transactions: updatedTx,
-          budgets,
-          savingsGoals,
-          accounts: updatedAccounts,
-          updatedAt: nowIso
-        },
-        { merge: true }
-      );
+      try {
+        const batch = writeBatch(db);
+        const userDocRef = doc(db, 'users', userId);
+        batch.set(
+          userDocRef,
+          {
+            categories,
+            transactions: updatedTx,
+            budgets,
+            savingsGoals,
+            accounts: updatedAccounts,
+            updatedAt: nowIso
+          },
+          { merge: true }
+        );
 
-      const batchLogId = `aibatch-${Date.now()}`;
-      const batchLogRef = doc(db, 'users', userId, 'aiBatchLogs', batchLogId);
-      batch.set(batchLogRef, {
-        batchId: batchLogId,
-        savedCount: createdBatch.length,
-        source,
-        createdAt: nowIso
-      });
+        const batchLogId = `aibatch-${Date.now()}`;
+        const batchLogRef = doc(db, 'users', userId, 'aiBatchLogs', batchLogId);
+        batch.set(batchLogRef, {
+          batchId: batchLogId,
+          savedCount: createdBatch.length,
+          source,
+          createdAt: nowIso
+        });
 
-      await batch.commit();
+        await batch.commit();
+      } catch (err) {
+        setTransactions(prevTransactions);
+        setAccounts(prevAccounts);
+        try {
+          localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${userId}`, JSON.stringify(prevTransactions));
+          localStorage.setItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`, JSON.stringify(prevAccounts));
+        } catch {}
+        showError('Failed to save transactions to cloud. Reverted batch.');
+        throw err;
+      }
     }
 
     const totalAmount = createdBatch.reduce((sum, tx) => sum + tx.amount, 0);
@@ -663,7 +719,7 @@ export function FinanceProvider({ children }) {
       transactions: createdBatch,
       totalAmount: Math.round(totalAmount * 100) / 100
     };
-  }, [userId, user?.isDemoUser, transactions, accounts, categories, budgets, savingsGoals]);
+  }, [userId, user?.isDemoUser, transactions, accounts, categories, budgets, savingsGoals, showError]);
 
   /**
    * Bulk-imports confirmed bank statement transactions using Firestore `writeBatch`
@@ -711,6 +767,8 @@ export function FinanceProvider({ children }) {
     }
 
     let updatedAccounts = accounts;
+    const prevTransactions = transactions;
+    const prevAccounts = accounts;
     if (targetAccountId && updateAccountBalance) {
       updatedAccounts = accounts.map((a) => {
         if (a.accountId !== targetAccountId) return a;
@@ -734,40 +792,51 @@ export function FinanceProvider({ children }) {
     }
 
     if (userId && db && !user?.isDemoUser && typeof writeBatch === 'function') {
-      const batch = writeBatch(db);
-      const userDocRef = doc(db, 'users', userId);
-      batch.set(
-        userDocRef,
-        {
-          categories,
-          transactions: updatedTx,
-          budgets,
-          savingsGoals,
-          accounts: updatedAccounts,
-          updatedAt: nowIso
-        },
-        { merge: true }
-      );
+      try {
+        const batch = writeBatch(db);
+        const userDocRef = doc(db, 'users', userId);
+        batch.set(
+          userDocRef,
+          {
+            categories,
+            transactions: updatedTx,
+            budgets,
+            savingsGoals,
+            accounts: updatedAccounts,
+            updatedAt: nowIso
+          },
+          { merge: true }
+        );
 
-      // Write an atomic statement import audit log under users/{userId}/statementImports
-      const importLogId = `imp-${Date.now()}`;
-      const importLogRef = doc(db, 'users', userId, 'statementImports', importLogId);
-      batch.set(importLogRef, {
-        importId: importLogId,
-        accountId: targetAccountId,
-        importedCount: createdBatch.length,
-        netDelta: Math.round(netDelta * 100) / 100,
-        createdAt: nowIso
-      });
+        // Write an atomic statement import audit log under users/{userId}/statementImports
+        const importLogId = `imp-${Date.now()}`;
+        const importLogRef = doc(db, 'users', userId, 'statementImports', importLogId);
+        batch.set(importLogRef, {
+          importId: importLogId,
+          accountId: targetAccountId,
+          importedCount: createdBatch.length,
+          netDelta: Math.round(netDelta * 100) / 100,
+          createdAt: nowIso
+        });
 
-      await batch.commit();
+        await batch.commit();
+      } catch (err) {
+        setTransactions(prevTransactions);
+        setAccounts(prevAccounts);
+        try {
+          localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${userId}`, JSON.stringify(prevTransactions));
+          localStorage.setItem(`${STORAGE_KEYS.ACCOUNTS}_${userId}`, JSON.stringify(prevAccounts));
+        } catch {}
+        showError('Failed to import statement to cloud. Reverted changes.');
+        throw err;
+      }
     }
 
     return {
       importedCount: createdBatch.length,
       netDelta: Math.round(netDelta * 100) / 100
     };
-  }, [userId, user?.isDemoUser, transactions, accounts, categories, budgets, savingsGoals]);
+  }, [userId, user?.isDemoUser, transactions, accounts, categories, budgets, savingsGoals, showError]);
 
   const updateTransaction = useCallback((id, updatedTx) => {
     const parsedAmount = Number(updatedTx?.amount);
@@ -948,9 +1017,10 @@ export function FinanceProvider({ children }) {
     persistUserData(categories, transactions, budgets, updated, accounts);
   }, [savingsGoals, categories, transactions, budgets, accounts, persistUserData]);
 
-  // ==================== Data Export ====================
-  const exportToPDF = useCallback((currentUser) => {
-    generateFinancialPDF({
+  // ==================== Data Export (PDF library loaded on demand) ====================
+  const exportToPDF = useCallback(async (currentUser) => {
+    const { generateFinancialPDF } = await import('../utils/pdfExport');
+    return generateFinancialPDF({
       transactions,
       categories,
       totalBalance,
@@ -986,7 +1056,7 @@ export function FinanceProvider({ children }) {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `kirokash_transactions_${getLocalDateString()}.csv`);
+    link.setAttribute('download', `kampuskash_transactions_${getLocalDateString()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1006,7 +1076,7 @@ export function FinanceProvider({ children }) {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(dataBundle, null, 2))}`;
     const link = document.createElement('a');
     link.setAttribute('href', jsonString);
-    link.setAttribute('download', `kirokash_backup_${getLocalDateString()}.json`);
+    link.setAttribute('download', `kampuskash_backup_${getLocalDateString()}.json`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1169,5 +1239,3 @@ export function FinanceProvider({ children }) {
     </FinanceContext.Provider>
   );
 }
-
-export const useFinance = () => useContext(FinanceContext);

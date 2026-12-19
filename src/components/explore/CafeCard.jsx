@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Star, Wifi, BookOpen, Ticket, PlusCircle, MapPin } from 'lucide-react';
 import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
 
-export default function CafeCard({
+const CafeCard = React.memo(function CafeCard({
   cafe,
   isSelected,
   onSelect,
@@ -137,4 +137,6 @@ export default function CafeCard({
       </div>
     </article>
   );
-}
+});
+
+export default CafeCard;

@@ -30,14 +30,14 @@ I am a 2nd-year **Information Technology** student at **Universiti Teknologi PET
 
 ## 🏆 Selected Work
 
-### 🌟 [KiroKash — Student Financial Tracker](https://github.com/airilakio29/KiroKash) `Flagship`
+### 🌟 [KampusKash — Student Financial Tracker](https://github.com/airilakio29/KiroKash) `Flagship`
 > A modern student personal finance management platform designed to track multi-account balances, daily campus expenses, category budgets, and savings goals in Ringgit Malaysia (RM) with real-time cloud synchronization. Began as 1st place hackathon winner KampusKash, continuously developed into a comprehensive finance tool.
 >
 > [![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
 > [![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 > [![Firebase](https://img.shields.io/badge/Firebase_Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=black)](https://firebase.google.com/)
 > [![Live Demo](https://img.shields.io/badge/Live_Demo-00F0FF?style=flat-square&logo=vercel&logoColor=black)](https://kampuskash.vercel.app)
-<!-- Project preview placeholder: <p align="center"><img src="assets/kirokash-preview.png" alt="KiroKash Screenshot" width="100%" /></p> -->
+<!-- Project preview placeholder: <p align="center"><img src="assets/kampuskash-preview.png" alt="KampusKash Screenshot" width="100%" /></p> -->
 
 ---
 

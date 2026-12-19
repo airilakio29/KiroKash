@@ -1,9 +1,16 @@
 /**
- * Map & OpenStreetMap Configuration for KiroKash Explore
+ * Map & OpenStreetMap Configuration for KampusKash Explore
  * 
  * Centralized, configurable settings for Leaflet tiles, Overpass API mirrors,
  * search locations, and caching thresholds.
  */
+
+// Supported campus map categories (coffee and food only)
+export const MAP_CATEGORIES = [
+  { id: 'Coffee/Cafe', label: 'Coffee/Cafe', color: '#8B5CF6' },
+  { id: 'Restaurant', label: 'Restaurant', color: '#EF4444' },
+  { id: 'Mamak', label: 'Mamak', color: '#F59E0B' }
+];
 
 // Toggle for live interactive Leaflet / OpenStreetMap map vs static fallback
 export const USE_STATIC_MAP = false;
@@ -14,13 +21,23 @@ const envCartoKey = (typeof import.meta !== 'undefined' && import.meta.env && im
   || '';
 
 export const CARTO_API_KEY = envCartoKey;
+export const USE_CARTO_SPLIT_TILES = Boolean(CARTO_API_KEY);
 
-// OpenStreetMap-compatible Tile Layer (Dark CARTO raster tiles with key if configured, or public Dark Matter)
-export const TILE_LAYER_URL = CARTO_API_KEY
-  ? `https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_API_KEY}`
-  : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+// Dark map base layer + crisp white labels strategy:
+// - When VITE_CARTO_API_KEY is configured: CARTO dark_nolabels base + inverted light_only_labels overlay
+//   (CARTO dark_all renders local street names in dark/black text; splitting labels produces pure #FFFFFF / #E4E4E7 labels).
+// - When no CARTO API key is configured: OpenStreetMap raster tiles (zoom 0-19) in a dark Onyx tile pane
+//   so streets, areas, and countries render crisp white without "API KEY REQUIRED" watermarks.
 export const TILE_LAYER_FALLBACK = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-export const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>';
+export const TILE_LAYER_URL = CARTO_API_KEY
+  ? `https://{s}.basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_API_KEY}`
+  : TILE_LAYER_FALLBACK;
+export const TILE_LABELS_URL = CARTO_API_KEY
+  ? `https://{s}.basemaps.cartocdn.com/rastertiles/light_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_API_KEY}`
+  : null;
+export const TILE_ATTRIBUTION = CARTO_API_KEY
+  ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>'
+  : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
 
 // Configurable Overpass API endpoints for real merchant discovery
 export const OVERPASS_ENDPOINTS = [
@@ -53,7 +70,7 @@ export const LOCATION_PRESETS = [
     latitude: 4.5988,
     longitude: 101.0935,
     zoom: 14,
-    description: 'Commercial eateries, dessert cafes, and modern bistros'
+    description: 'Commercial eateries, coffee spots, and modern restaurants'
   },
   {
     id: 'ipoh-canning',
@@ -62,7 +79,7 @@ export const LOCATION_PRESETS = [
     latitude: 4.6050,
     longitude: 101.1150,
     zoom: 14,
-    description: 'Artisan bakeries, gelato houses, and cozy neighborhood nooks'
+    description: 'Neighborhood coffee bars, local restaurants, and cozy study cafes'
   },
   {
     id: 'ipoh-meru',
@@ -80,7 +97,7 @@ export const LOCATION_PRESETS = [
     latitude: 4.3857,
     longitude: 100.9786,
     zoom: 13,
-    description: 'Campus convenience stores, student restaurants, and local mamaks'
+    description: 'Campus cafes, student restaurants, and local mamaks'
   }
 ];
 

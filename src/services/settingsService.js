@@ -1,5 +1,5 @@
 /**
- * KiroKash Settings Service
+ * KampusKash Settings Service
  * Handles user preferences, tutorial completion, and theme persistence.
  * Phase 1: LocalStorage + Firestore users/{userId} settings.
  * Future (Phase 2): AWS DynamoDB settings partition.
@@ -7,8 +7,7 @@
 
 import { db, doc, setDoc, getDoc } from '../firebase.js';
 
-const TUTORIAL_KEY_PREFIX = 'kirokash_tutorial_completed_';
-const LEGACY_TUTORIAL_KEY_PREFIX = 'kampuskash_tutorial_completed_';
+const TUTORIAL_KEY_PREFIX = 'kampuskash_tutorial_completed_';
 
 const memStore = new Map();
 
@@ -39,7 +38,6 @@ function safeSetItem(key, val) {
  */
 export async function saveUserSettings(userId, settings) {
   if (!userId) return;
-  safeSetItem(`kirokash_settings_${userId}`, JSON.stringify(settings));
   safeSetItem(`kampuskash_settings_${userId}`, JSON.stringify(settings));
 
   if (db) {
@@ -80,7 +78,7 @@ export async function setTutorialCompletion(userId, completed) {
  */
 export async function getTutorialCompletion(userId) {
   if (!userId) return false;
-  const local = safeGetItem(`${TUTORIAL_KEY_PREFIX}${userId}`) ?? safeGetItem(`${LEGACY_TUTORIAL_KEY_PREFIX}${userId}`);
+  const local = safeGetItem(`${TUTORIAL_KEY_PREFIX}${userId}`);
   if (local !== null) return local === 'true';
 
   if (db) {
@@ -97,8 +95,8 @@ export async function getTutorialCompletion(userId) {
   return false;
 }
 
-export const ONBOARDING_KEY_PREFIX = 'kirokash_onboarding_completed_';
-export const ONBOARDING_STEP_PREFIX = 'kirokash_onboarding_step_';
+export const ONBOARDING_KEY_PREFIX = 'kampuskash_onboarding_completed_';
+export const ONBOARDING_STEP_PREFIX = 'kampuskash_onboarding_step_';
 
 /**
  * Persist onboarding completion status and current step to Firestore and LocalStorage.

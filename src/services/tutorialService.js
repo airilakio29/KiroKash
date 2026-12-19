@@ -1,5 +1,5 @@
 /**
- * KiroKash Tutorial Service
+ * KampusKash Tutorial Service
  * Central definition of tour steps, walkthrough milestones, and helpers.
  */
 
@@ -8,7 +8,7 @@ export const TOUR_STEPS = [
     id: 'welcome',
     targetSelector: '[data-tour="dashboard-metrics"]',
     tab: 'dashboard',
-    title: 'Welcome to KiroKash',
+    title: 'Welcome to KampusKash',
     description: 'Your all-in-one student financial command center. These are sample student numbers to show how your metrics look. Yours will fill up as you add everyday transactions.',
     iconName: 'LayoutDashboard',
     preferredPosition: 'bottom'

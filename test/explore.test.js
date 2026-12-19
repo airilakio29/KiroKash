@@ -8,6 +8,9 @@ import {
   calculateDistanceKm,
   filterAndSortCafes,
   evaluateBudgetFit,
+  isExcludedMapPlace,
+  resolveMapCategory,
+  ALLOWED_MAP_CATEGORIES,
   IPOH_CENTER
 } from '../src/services/exploreService.js';
 import {
@@ -20,8 +23,20 @@ import {
   DEFAULT_LOCATION,
   OVERPASS_ENDPOINTS,
   TILE_LAYER_URL,
-  TILE_LAYER_FALLBACK
+  TILE_LAYER_FALLBACK,
+  MAP_CATEGORIES
 } from '../src/config/mapConfig.js';
+import { buildCellOverpassQuery, compactElement } from '../functions-explore/src/placesCrawler.js';
+import { GEOAPIFY_CATEGORIES, featureToElement } from '../functions-explore/src/geoapify.js';
+import { isAllowedCrawledElement } from '../functions-explore/src/exploreHandlers.js';
+import {
+  startLocationWatch,
+  formatLocationErrorMessage,
+  queryGeolocationPermission,
+  isSecureGeolocationContext,
+  LOCATION_DENIED_MESSAGE
+} from '../src/hooks/useUserLocation.js';
+import fs from 'node:fs';
 
 describe('Explore Service & Cafe Logic', () => {
   it('should fetch at least 12 cafes asynchronously with all required fields', async () => {
@@ -128,24 +143,27 @@ describe('Explore Service & Cafe Logic', () => {
     it('should configure valid OpenStreetMap tile and Overpass endpoints', () => {
       assert.ok(TILE_LAYER_URL.includes('{z}/{x}/{y}'), 'Must have standard tile template');
       assert.ok(TILE_LAYER_FALLBACK.includes('tile.openstreetmap.org'), 'Must provide fallback OpenStreetMap tile layer');
+      const mapCfgSrc = fs.readFileSync(new URL('../src/config/mapConfig.js', import.meta.url), 'utf8');
+      const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+      assert.ok(mapCfgSrc.includes('dark_nolabels') && mapCfgSrc.includes('light_only_labels'), 'CARTO dark mode must separate base from light_only_labels so street labels are white');
+      assert.ok(cssSrc.includes('.explore-map-labels-pane') && cssSrc.includes('.explore-map-osm-dark-pane'), 'Dark map panes must render white labels over Onyx #09090B');
       assert.ok(OVERPASS_ENDPOINTS.length >= 2, 'Must have at least 2 fallback Overpass endpoints');
       assert.ok(LOCATION_PRESETS.length >= 4, 'Must include location presets');
       assert.ok(DEFAULT_LOCATION.latitude && DEFAULT_LOCATION.longitude, 'Default location set');
     });
 
-    it('should build an Overpass QL query covering all required student merchant categories', () => {
+    it('should build an Overpass QL query covering coffee and food venues only (no convenience stores)', () => {
       const q = buildOverpassQuery(4.5975, 101.0901, 5000);
       assert.ok(q.includes('amenity"="cafe"'), 'Must query cafes');
       assert.ok(q.includes('amenity"="restaurant"'), 'Must query restaurants');
-      assert.ok(q.includes('shop"="bakery"'), 'Must query bakeries');
-      assert.ok(q.includes('amenity"="ice_cream"'), 'Must query dessert/ice cream');
-      assert.ok(q.includes('amenity"="fast_food"'), 'Must query fast-food outlets');
-      assert.ok(q.includes('shop"="convenience"'), 'Must query convenience stores');
-      assert.ok(q.includes('shop"="supermarket"'), 'Must query supermarkets');
+      assert.ok(q.includes('amenity"="fast_food"'), 'Must query fast-food eateries');
+      assert.ok(q.includes('amenity"="food_court"'), 'Must query food courts');
+      assert.ok(!q.includes('convenience'), 'Must NOT query convenience stores');
+      assert.ok(!q.includes('supermarket'), 'Must NOT query supermarkets');
       assert.ok(q.includes('out center 60 tags;'), 'Must query center coordinates and tags');
     });
 
-    it('should normalize raw OpenStreetMap elements without inventing fake ratings or prices', () => {
+    it('should normalize raw OpenStreetMap elements into Coffee/Cafe, Restaurant, or Mamak and hide convenience stores', () => {
       const rawNode = {
         type: 'node',
         id: 10066724691,
@@ -165,7 +183,7 @@ describe('Explore Service & Cafe Logic', () => {
       assert.ok(normalized, 'Should normalize element');
       assert.equal(normalized.id, 'osm-node-10066724691');
       assert.equal(normalized.name, 'Ipoh Bean Bar');
-      assert.equal(normalized.category, 'Study Cafe');
+      assert.equal(normalized.category, 'Coffee/Cafe');
       assert.equal(normalized.hasWifi, true);
       assert.equal(normalized.source, 'openstreetmap');
       assert.equal(normalized.isPartner, false);
@@ -174,6 +192,91 @@ describe('Explore Service & Cafe Logic', () => {
       assert.equal(normalized.minBudget, null, 'Must NOT invent fake min budget');
       assert.equal(normalized.maxBudget, null, 'Must NOT invent fake max budget');
       assert.ok(normalized.distanceKm >= 0, 'Must calculate real distance');
+
+      // Mamak detection
+      const mamakNode = {
+        type: 'node',
+        id: 10066724692,
+        lat: 4.599,
+        lon: 101.094,
+        tags: {
+          name: 'Restoran Nasi Kandar Pelita',
+          amenity: 'restaurant',
+          cuisine: 'indian_muslim'
+        }
+      };
+      const normalizedMamak = normalizeOsmElement(mamakNode, 4.5975, 101.0901);
+      assert.equal(normalizedMamak.category, 'Mamak');
+
+      // Convenience store must be dropped (returns null)
+      const convNode = {
+        type: 'node',
+        id: 10066724693,
+        lat: 4.599,
+        lon: 101.094,
+        tags: {
+          name: '7-Eleven',
+          shop: 'convenience'
+        }
+      };
+      assert.equal(normalizeOsmElement(convNode, 4.5975, 101.0901), null, 'Convenience stores must be hidden');
+    });
+
+    it('should restrict map categories to Coffee/Cafe, Restaurant, Mamak and hide legacy convenience stores without crashing', () => {
+      assert.deepEqual(ALLOWED_MAP_CATEGORIES, ['Coffee/Cafe', 'Restaurant', 'Mamak']);
+      assert.deepEqual(MAP_CATEGORIES.map((c) => c.id), ['Coffee/Cafe', 'Restaurant', 'Mamak']);
+
+      const mixedPlaces = [
+        { id: '1', name: 'Bean Bar', category: 'Coffee/Cafe', latitude: 4.59, longitude: 101.08 },
+        { id: '2', name: 'Village Kitchen', category: 'Restaurant', latitude: 4.59, longitude: 101.08 },
+        { id: '3', name: 'Restoran Pelita Mamak', category: 'Mamak', latitude: 4.59, longitude: 101.08 },
+        { id: '4', name: '7-Eleven Campus', category: 'Convenience Store', latitude: 4.59, longitude: 101.08 },
+        { id: '5', name: 'FamilyMart', category: 'Convenience Store', tags: { shop: 'convenience' }, latitude: 4.59, longitude: 101.08 },
+        { id: '6', name: 'Lotus Hypermarket', category: 'Supermarket', tags: { shop: 'supermarket' }, latitude: 4.59, longitude: 101.08 },
+        { id: '7', name: 'Sweet Snow Dessert', category: 'Dessert', tags: { amenity: 'ice_cream' }, latitude: 4.59, longitude: 101.08 },
+        { id: '8', name: 'Golden Pastry Shop', category: 'Bakery', tags: { shop: 'bakery' }, latitude: 4.59, longitude: 101.08 },
+        null,
+        {}
+      ];
+
+      assert.equal(isExcludedMapPlace(mixedPlaces[3]), true);
+      assert.equal(resolveMapCategory(mixedPlaces[3]), null);
+      assert.equal(isExcludedMapPlace(mixedPlaces[5]), true, 'Supermarket must be excluded');
+      assert.equal(resolveMapCategory(mixedPlaces[5]), null, 'Supermarket must resolve to null');
+      assert.equal(isExcludedMapPlace(mixedPlaces[6]), true, 'Dessert must be excluded');
+      assert.equal(resolveMapCategory(mixedPlaces[6]), null, 'Dessert must resolve to null');
+      assert.equal(isExcludedMapPlace(mixedPlaces[7]), true, 'Bakery must be excluded');
+      assert.equal(resolveMapCategory(mixedPlaces[7]), null, 'Bakery must resolve to null');
+
+      const defaultAll = filterAndSortCafes(mixedPlaces, { category: 'all' });
+      assert.equal(defaultAll.length, 3, 'Default view must show all 3 allowed categories and hide convenience/supermarket/dessert/invalid entries');
+      assert.deepEqual(defaultAll.map((p) => p.category).sort(), ['Coffee/Cafe', 'Mamak', 'Restaurant']);
+
+      const onlyCoffee = filterAndSortCafes(mixedPlaces, { category: 'Coffee/Cafe' });
+      assert.equal(onlyCoffee.length, 1);
+      assert.equal(onlyCoffee[0].name, 'Bean Bar');
+
+      const onlyRestaurant = filterAndSortCafes(mixedPlaces, { category: 'Restaurant' });
+      assert.equal(onlyRestaurant.length, 1);
+      assert.equal(onlyRestaurant[0].name, 'Village Kitchen');
+
+      const onlyMamak = filterAndSortCafes(mixedPlaces, { category: 'Mamak' });
+      assert.equal(onlyMamak.length, 1);
+      assert.equal(onlyMamak[0].name, 'Restoran Pelita Mamak');
+
+      // Backend crawler queries & guards exclude convenience stores, supermarkets, and dessert-only spots
+      const cellQ = buildCellOverpassQuery({ south: 4.5, west: 101.0, north: 4.6, east: 101.1 });
+      assert.ok(!cellQ.includes('convenience') && !cellQ.includes('supermarket') && !cellQ.includes('ice_cream'), 'Crawler Overpass query must exclude convenience, supermarket, and ice_cream');
+      assert.ok(!GEOAPIFY_CATEGORIES.some((c) => c.includes('convenience') || c.includes('supermarket') || c.includes('ice_cream') || c.includes('dessert')), 'Geoapify categories must exclude convenience/supermarket/dessert');
+      assert.equal(compactElement({ type: 'node', id: 1, lat: 4.5, lon: 101.0, tags: { name: '7E', shop: 'convenience' } }), null);
+      assert.equal(compactElement({ type: 'node', id: 2, lat: 4.5, lon: 101.0, tags: { name: 'Tesco', shop: 'supermarket' } }), null);
+      assert.equal(compactElement({ type: 'node', id: 3, lat: 4.5, lon: 101.0, tags: { name: 'Gelato Lab', amenity: 'cafe', cuisine: 'dessert;ice_cream' } }), null);
+      assert.equal(isAllowedCrawledElement({ type: 'node', id: 1, lat: 4.5, lon: 101.0, tags: { name: '7E', shop: 'convenience' } }), false);
+      assert.equal(isAllowedCrawledElement({ type: 'node', id: 2, lat: 4.5, lon: 101.0, tags: { name: 'Dessert House', amenity: 'cafe', cuisine: 'dessert' } }), false);
+      assert.equal(featureToElement({ properties: { name: 'FamilyMart', categories: ['commercial.convenience'], lat: 4.5, lon: 101.0, datasource: { raw: { osm_type: 'n', osm_id: 99, shop: 'convenience' } } } }), null);
+      assert.equal(featureToElement({ properties: { name: 'Baskin', categories: ['catering.cafe', 'catering.cafe.dessert'], lat: 4.5, lon: 101.0, datasource: { raw: { osm_type: 'n', osm_id: 100, amenity: 'cafe' } } } }), null);
+      assert.equal(featureToElement({ properties: { name: 'Giant', categories: ['commercial.supermarket'], lat: 4.5, lon: 101.0, datasource: { raw: { osm_type: 'n', osm_id: 101, shop: 'supermarket' } } } }), null);
+      assert.equal(normalizeOsmElement({ type: 'node', id: 102, lat: 4.5, lon: 101.0, tags: { name: 'Ice Cream Parlour', amenity: 'ice_cream' } }, 4.59, 101.09), null);
     });
 
     it('should fetch combined places distinguishing partners from OpenStreetMap businesses', async () => {
@@ -205,6 +308,79 @@ describe('Explore Service & Cafe Logic', () => {
         assert.ok(place.latitude > 4.0 && place.latitude < 5.0, 'Must be in Perak region');
         assert.ok(place.longitude > 100.5 && place.longitude < 101.5, 'Must be in Perak region');
       }
+    });
+
+    it('should watch user location with enableHighAccuracy, clear watch on leave, and render blue dot + accuracy circle', () => {
+      let capturedOptions = null;
+      let clearedWatchId = null;
+      let receivedPosition = null;
+      const fakeGeo = {
+        watchPosition(success, _error, opts) {
+          capturedOptions = opts;
+          success({
+            coords: { latitude: 4.3857, longitude: 100.9786, accuracy: 18 },
+            timestamp: 1700000000000
+          });
+          return 42;
+        },
+        clearWatch(id) {
+          clearedWatchId = id;
+        }
+      };
+
+      const stopWatch = startLocationWatch({
+        geolocation: fakeGeo,
+        onPosition: (pos) => { receivedPosition = pos; },
+        onError: () => {}
+      });
+
+      assert.equal(capturedOptions?.enableHighAccuracy, true, 'Must watch with enableHighAccuracy: true');
+      assert.deepEqual(receivedPosition, {
+        latitude: 4.3857,
+        longitude: 100.9786,
+        accuracy: 18,
+        heading: null,
+        timestamp: 1700000000000
+      });
+
+      stopWatch();
+      assert.equal(clearedWatchId, 42, 'Must call clearWatch with the active watchId when leaving the map');
+
+      // Permission denied & unavailable produce the exact friendly dismissible toast message
+      assert.equal(formatLocationErrorMessage({ code: 1 }), LOCATION_DENIED_MESSAGE);
+      assert.equal(formatLocationErrorMessage({ code: 2 }), LOCATION_DENIED_MESSAGE);
+      assert.equal(LOCATION_DENIED_MESSAGE, 'Turn on location to see where you are.');
+
+      // Secure context helper allows HTTPS and localhost, rejects plain HTTP
+      assert.equal(isSecureGeolocationContext({ location: { protocol: 'https:', hostname: 'kampuskash.vercel.app' } }), true);
+      assert.equal(isSecureGeolocationContext({ location: { protocol: 'http:', hostname: 'localhost' } }), true);
+      assert.equal(isSecureGeolocationContext({ isSecureContext: false, location: { protocol: 'http:', hostname: 'example.com' } }), false);
+
+      // Verify ExploreMap & CSS define map-ready watch, userLocationPane above pins, 14px #3B82F6 dot,
+      // pulsing scale(1->2.5) halo, accuracy circle, once-only first-fix center, and round Locate Me button
+      const mapSrc = fs.readFileSync(new URL('../src/components/explore/ExploreMap.jsx', import.meta.url), 'utf8');
+      const hookSrc = fs.readFileSync(new URL('../src/hooks/useUserLocation.js', import.meta.url), 'utf8');
+      const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+      assert.ok(hookSrc.includes("permissions.query({ name: 'geolocation' })"), 'Must query geolocation permission where supported');
+      assert.ok(mapSrc.includes('useUserLocation({ enabled: isMapReady })'), 'Must start watchPosition only after map loads');
+      assert.ok(mapSrc.includes("createPane('userLocationPane')"), 'Blue dot must render in a dedicated pane above place pins');
+      assert.ok(mapSrc.includes('hasCenteredOnUserRef'), 'Must center on user only once on first fix');
+      assert.ok(mapSrc.includes('L.circle(latLng'), 'ExploreMap must draw GPS accuracy circle');
+      assert.ok(mapSrc.includes('Locate Me'), 'ExploreMap must include Locate Me button');
+      assert.ok(cssSrc.includes('width: 14px;') && cssSrc.includes('height: 14px;'), 'User dot must be 14px');
+      assert.ok(cssSrc.includes('background: #3B82F6;'), 'User dot must be #3B82F6');
+      assert.ok(cssSrc.includes('border: 2px solid #FFFFFF;'), 'User dot must have white 2px border');
+      assert.ok(cssSrc.includes('rgba(59, 130, 246, 0.25)') && cssSrc.includes('scale(2.5)'), 'Pulsing halo must animate scale 1 to 2.5');
+      assert.ok(cssSrc.includes('.map-locate-fab') && cssSrc.includes('background: #18181B;') && cssSrc.includes('color: #7C3AED;'), 'Round Locate Me FAB must use #18181B background and #7C3AED icon');
+    });
+
+    it('should handle navigator.permissions.query states (granted / prompt / denied)', async () => {
+      const granted = await queryGeolocationPermission({ query: async () => ({ state: 'granted' }) });
+      assert.equal(granted.state, 'granted');
+      const denied = await queryGeolocationPermission({ query: async () => ({ state: 'denied' }) });
+      assert.equal(denied.state, 'denied');
+      const unsupported = await queryGeolocationPermission(null);
+      assert.equal(unsupported.state, 'unsupported');
     });
   });
 });

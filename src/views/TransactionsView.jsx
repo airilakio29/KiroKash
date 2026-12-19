@@ -1,7 +1,6 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { auth } from '../firebase';
 import { scanReceiptImage } from '../services/aiService';
-import { prepareReceiptImage } from '../utils/receiptImage';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -11,10 +10,12 @@ import { filterTransactions, sortTransactionsByDateDesc } from '../services/tran
 import { formatRM } from '../utils/formatCurrency';
 import ConfirmModal from '../components/ConfirmModal';
 import ReceiptSourceSheet from '../components/ReceiptSourceSheet';
-import StatementImportModal from '../components/StatementImportModal';
 import EmptyState from '../components/EmptyState';
 import CategoryCombobox from '../components/CategoryCombobox';
 import { TransactionsSkeleton } from '../components/Skeleton';
+import { VirtualList } from '../components/VirtualList';
+
+const StatementImportModal = lazy(() => import('../components/StatementImportModal'));
 import {
   Search,
   PlusCircle,
@@ -53,6 +54,123 @@ function getDateGroupLabel(dateStr) {
   }
   return dateStr;
 }
+
+const TransactionRow = React.memo(function TransactionRow({
+  tx,
+  categoryName,
+  onOpenWalletReceipt,
+  onEdit,
+  onDelete
+}) {
+  const isIncome = tx.type === 'income';
+  return (
+    <div
+      className="transaction-item card"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.7rem',
+        padding: '0.68rem 0.8rem',
+        borderRadius: 'var(--radius-md, 10px)',
+        minHeight: '60px',
+        marginBottom: '0.35rem'
+      }}
+    >
+      {/* Icon */}
+      <div
+        style={{
+          width: '36px',
+          height: '36px',
+          borderRadius: '10px',
+          background: isIncome ? 'var(--income-bg)' : 'var(--expense-bg)',
+          color: isIncome ? 'var(--income)' : 'var(--expense)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }}
+      >
+        {isIncome ? <ArrowUpRight size={17} /> : <ArrowDownRight size={17} />}
+      </div>
+
+      {/* Name + Subline (Date · Category) */}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+            <span
+              style={{
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                color: 'var(--text-main)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {tx.title}
+            </span>
+            {tx.isRecurring && <Repeat size={12} color="var(--primary)" style={{ flexShrink: 0 }} title="Recurring" />}
+          </div>
+
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: '0.92rem',
+              color: isIncome ? 'var(--income)' : 'var(--expense)',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
+            }}
+          >
+            {isIncome ? '+' : '-'}{formatRM(tx.amount)}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginTop: '2px' }}>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {tx.date} · {categoryName}
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+            {DEMO_WALLET && tx.walletReceiptId && onOpenWalletReceipt && (
+              <button
+                type="button"
+                onClick={() => onOpenWalletReceipt(tx.walletReceiptId)}
+                className="btn btn-secondary btn-icon"
+                style={{ width: '32px', height: '32px' }}
+                title="View Receipt"
+                aria-label="View Wallet Receipt"
+              >
+                <Wallet size={13} />
+              </button>
+            )}
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(tx)}
+                className="btn btn-secondary btn-icon"
+                style={{ width: '32px', height: '32px' }}
+                title="Edit"
+                aria-label={`Edit ${tx.title}`}
+              >
+                <Edit3 size={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onDelete(tx)}
+              className="btn btn-danger btn-icon"
+              style={{ width: '32px', height: '32px' }}
+              title="Delete"
+              aria-label={`Delete ${tx.title}`}
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 export default function TransactionsView({ onOpenAddTransaction, onEditTransaction, onOpenReceiptScanner }) {
   const { transactions, categories, accounts, deleteTransaction, isLoading } = useFinance();
@@ -115,16 +233,28 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
     return groups;
   }, [filtered]);
 
+  // Flatten grouped date headers and transactions for smooth virtualization
+  const virtualRows = useMemo(() => {
+    const rows = [];
+    for (const group of groupedTransactions) {
+      rows.push({ kind: 'header', id: `hdr-${group.dateKey}`, label: group.label });
+      for (const tx of group.items) {
+        rows.push({ kind: 'tx', id: tx.id, tx });
+      }
+    }
+    return rows;
+  }, [groupedTransactions]);
+
   const hasActiveFilters = Boolean(selectedCategory || selectedType !== 'all' || selectedAccount || dateFrom || dateTo);
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setSelectedCategory('');
     setSelectedType('all');
     setSelectedAccount('');
     setDateFrom('');
     setDateTo('');
     setSearchTerm('');
-  };
+  }, []);
 
   const openReceiptInput = (inputRef) => {
     setShowReceiptSource(false);
@@ -148,6 +278,7 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
     if (!file) return;
     setIsScanning(true);
     try {
+      const { prepareReceiptImage } = await import('../utils/receiptImage');
       const image = await prepareReceiptImage(file);
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -185,12 +316,51 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = useCallback(() => {
     if (!deleteTarget) return;
     deleteTransaction(deleteTarget.id);
     showSuccess(`Deleted transaction "${deleteTarget.title}"`);
     setDeleteTarget(null);
-  };
+  }, [deleteTarget, deleteTransaction, showSuccess]);
+
+  const handleRequestDelete = useCallback((tx) => {
+    setDeleteTarget(tx);
+  }, []);
+
+  const renderVirtualRow = useCallback(
+    (row) => {
+      if (row.kind === 'header') {
+        return (
+          <h3
+            style={{
+              margin: '0.65rem 0 0.4rem 0.2rem',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              color: 'var(--text-muted)'
+            }}
+          >
+            {row.label}
+          </h3>
+        );
+      }
+      const tx = row.tx;
+      const categoryName = categoryNameMap[tx.categoryId] || tx.category || 'Other';
+      return (
+        <TransactionRow
+          tx={tx}
+          categoryName={categoryName}
+          onOpenWalletReceipt={openWalletReceiptById}
+          onEdit={onEditTransaction}
+          onDelete={handleRequestDelete}
+        />
+      );
+    },
+    [categoryNameMap, openWalletReceiptById, onEditTransaction, handleRequestDelete]
+  );
+
+  const estimateRowHeight = useCallback((row) => (row.kind === 'header' ? 34 : 68), []);
 
   if (isLoading) {
     return <TransactionsSkeleton />;
@@ -413,137 +583,15 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
           onSecondaryAction={clearFilters}
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {groupedTransactions.map((group) => (
-            <section key={group.dateKey}>
-              <h3
-                style={{
-                  margin: '0 0 0.45rem 0.2rem',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  color: 'var(--text-muted)'
-                }}
-              >
-                {group.label}
-              </h3>
-
-              <div className="card" style={{ padding: '0.35rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                {group.items.map((t) => {
-                  const cat = categories.find((c) => c.id === t.categoryId);
-                  const isIncome = t.type === 'income';
-                  return (
-                    <div
-                      key={t.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.7rem',
-                        padding: '0.65rem 0.7rem',
-                        borderRadius: 'var(--radius-md, 10px)',
-                        minHeight: '56px'
-                      }}
-                    >
-                      {/* Icon */}
-                      <div
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '10px',
-                          background: isIncome ? 'var(--income-bg)' : 'var(--expense-bg)',
-                          color: isIncome ? 'var(--income)' : 'var(--expense)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0
-                        }}
-                      >
-                        {isIncome ? <ArrowUpRight size={17} /> : <ArrowDownRight size={17} />}
-                      </div>
-
-                      {/* Name + Subline (Date · Category) */}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
-                            <span
-                              style={{
-                                fontWeight: 600,
-                                fontSize: '0.9rem',
-                                color: 'var(--text-main)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap'
-                              }}
-                            >
-                              {t.title}
-                            </span>
-                            {t.isRecurring && <Repeat size={12} color="var(--primary)" style={{ flexShrink: 0 }} title="Recurring" />}
-                          </div>
-
-                          <span
-                            style={{
-                              fontWeight: 700,
-                              fontSize: '0.92rem',
-                              color: isIncome ? 'var(--income)' : 'var(--expense)',
-                              whiteSpace: 'nowrap',
-                              flexShrink: 0
-                            }}
-                          >
-                            {isIncome ? '+' : '-'}{formatRM(t.amount)}
-                          </span>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginTop: '2px' }}>
-                          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {t.date} · {cat ? cat.name : t.category || 'Other'}
-                          </span>
-
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
-                            {DEMO_WALLET && t.walletReceiptId && openWalletReceiptById && (
-                              <button
-                                type="button"
-                                onClick={() => openWalletReceiptById(t.walletReceiptId)}
-                                className="btn btn-secondary btn-icon"
-                                style={{ width: '32px', height: '32px' }}
-                                title="View Receipt"
-                                aria-label="View Wallet Receipt"
-                              >
-                                <Wallet size={13} />
-                              </button>
-                            )}
-                            {onEditTransaction && (
-                              <button
-                                type="button"
-                                onClick={() => onEditTransaction(t)}
-                                className="btn btn-secondary btn-icon"
-                                style={{ width: '32px', height: '32px' }}
-                                title="Edit"
-                                aria-label={`Edit ${t.title}`}
-                              >
-                                <Edit3 size={13} />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(t)}
-                              className="btn btn-danger btn-icon"
-                              style={{ width: '32px', height: '32px' }}
-                              title="Delete"
-                              aria-label={`Delete ${t.title}`}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
+        <VirtualList
+          items={virtualRows}
+          estimateItemHeight={estimateRowHeight}
+          overscan={8}
+          virtualizeThreshold={24}
+          getItemKey={(row) => row.id}
+          renderItem={renderVirtualRow}
+          ariaLabel="Transactions list"
+        />
       )}
 
       <ConfirmModal
@@ -570,10 +618,14 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
         onClose={() => setShowReceiptSource(false)}
       />
 
-      <StatementImportModal
-        isOpen={showStatementImport}
-        onClose={() => setShowStatementImport(false)}
-      />
+      {showStatementImport && (
+        <Suspense fallback={null}>
+          <StatementImportModal
+            isOpen={showStatementImport}
+            onClose={() => setShowStatementImport(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

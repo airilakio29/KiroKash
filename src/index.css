@@ -1017,55 +1017,55 @@ input[type="date"].form-control::-webkit-date-and-time-value {
 }
 
 /* ==========================================================================
-   KIRO THEME SPECIFIC STYLES & GLOWS (PURPLE & ONYX BLACK AESTHETIC)
+   MIDNIGHT (FINTECH DARK) THEME SPECIFIC STYLES & GLOWS
    ========================================================================== */
 /* Clean Midnight Dark Mode fintech styling */
-[data-theme-preset="kiro"] body,
-[data-theme-preset="kiro"] .app-container {
+[data-theme-preset="midnight"] body,
+[data-theme-preset="midnight"] .app-container {
   background: transparent;
   color: var(--text-main);
 }
 
-[data-theme-preset="kiro"] .card {
+[data-theme-preset="midnight"] .card {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
   box-shadow: var(--shadow-card);
   color: var(--text-main);
 }
 
-[data-theme-preset="kiro"] .card:hover {
+[data-theme-preset="midnight"] .card:hover {
   border-color: var(--border-focus);
   box-shadow: var(--shadow-hover);
 }
 
-[data-theme-preset="kiro"] .sidebar {
+[data-theme-preset="midnight"] .sidebar {
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-light);
 }
 
-[data-theme-preset="kiro"] .app-header {
+[data-theme-preset="midnight"] .app-header {
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-light);
 }
 
-[data-theme-preset="kiro"] .btn-primary {
+[data-theme-preset="midnight"] .btn-primary {
   background: var(--primary);
   color: var(--text-on-primary, #FFFFFF);
   border: 1px solid transparent;
   box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.2);
 }
 
-[data-theme-preset="kiro"] .btn-primary:hover {
+[data-theme-preset="midnight"] .btn-primary:hover {
   background: var(--primary-hover);
 }
 
-[data-theme-preset="kiro"] .badge-income {
+[data-theme-preset="midnight"] .badge-income {
   background: var(--income-bg);
   color: var(--income);
   border: 1px solid var(--border-light);
 }
 
-[data-theme-preset="kiro"] .badge-expense {
+[data-theme-preset="midnight"] .badge-expense {
   background: var(--expense-bg);
   color: var(--expense);
   border: 1px solid var(--border-light);
@@ -1553,6 +1553,210 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   box-shadow: 0 0 12px rgba(168, 85, 247, 0.3);
 }
 
+.explore-category-chips-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding: 0.65rem 0 0.15rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.explore-category-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+.explore-category-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.explore-map-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 450;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.42rem 0.72rem;
+  border-radius: 12px;
+  background: rgba(15, 10, 24, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #F3EDF9;
+  font-size: 0.74rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.explore-map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+/* Live User GPS Blue Dot & Pulsing Accuracy Circle */
+.user-location-dot-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.user-location-marker {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.user-location-dot {
+  position: relative;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #3B82F6;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+
+.user-location-pulse-ring {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  z-index: 1;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.25);
+  transform: scale(1);
+  opacity: 0.9;
+  animation: userLocationPulse 2s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes userLocationPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+.user-location-accuracy-circle {
+  pointer-events: none;
+}
+
+/* Round Bottom-Right Locate Me FAB (#18181B dark surface, #7C3AED violet icon) */
+.map-locate-fab {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 700;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: #18181B;
+  color: #7C3AED;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+  transition: transform 150ms var(--ease-snappy), border-color 150ms ease, background-color 150ms ease;
+}
+
+.map-locate-fab:hover:not(:disabled) {
+  background: #27272A;
+  border-color: rgba(124, 58, 237, 0.65);
+}
+
+.map-locate-fab.has-live-location {
+  border-color: rgba(124, 58, 237, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48), 0 0 0 2px rgba(124, 58, 237, 0.22);
+}
+
+.map-locate-fab.is-shifted {
+  transform: translate3d(0, -148px, 0);
+}
+
+.map-control-pill-btn.has-live-location {
+  border-color: rgba(59, 130, 246, 0.6);
+}
+
+.map-location-notice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 68px;
+  z-index: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 340px;
+  padding: 0.5rem 0.7rem;
+  border-radius: 12px;
+  background: rgba(24, 24, 27, 0.92);
+  border: 1px solid rgba(124, 58, 237, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #FAFAFA;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+.map-location-notice-icon {
+  color: #60A5FA;
+  flex-shrink: 0;
+}
+
+.map-location-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-location-notice-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(243, 237, 249, 0.75);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.map-location-notice-dismiss:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-location-pulse-ring,
+  .user-location-accuracy-circle {
+    animation: none !important;
+  }
+}
+
 .filter-summary-actions {
   display: flex;
   align-items: center;
@@ -1612,7 +1816,7 @@ input[type="date"].form-control::-webkit-date-and-time-value {
 .explore-map-element {
   width: 100%;
   height: 100%;
-  background: #181122;
+  background: #09090B;
   z-index: 1;
 }
 
@@ -2007,10 +2211,21 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   padding: 0 0.75rem;
 }
 
-/* Custom Leaflet Dark Elements */
+/* Custom Leaflet Dark Elements (Onyx #09090B canvas with crisp white street, area & country labels) */
 .leaflet-container {
-  background-color: #120B1A !important;
+  background-color: #09090B !important;
   font-family: var(--font-sans) !important;
+}
+
+/* CARTO split labels-only overlay: converts dark text + white halo into crisp white (#FFFFFF / #E4E4E7) with dark halo */
+.explore-map-labels-pane {
+  pointer-events: none;
+  filter: invert(1) brightness(1.55) contrast(1.35);
+}
+
+/* OpenStreetMap dark Onyx pane (used when no CARTO key is configured or as automatic fallback) */
+.explore-map-osm-dark-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(1.26) saturate(0.22);
 }
 
 .leaflet-bar a {
@@ -3889,11 +4104,13 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   }
 }
 
-/* Page Transitions System */
+/* Page Transitions System (GPU-only transform & opacity, 220ms) */
+.page-transition-stage,
 .page-transition-wrapper,
 .view-fade-in {
-  animation: pageFadeSlideIn 240ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation: pageFadeSlideIn 220ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
   width: 100%;
+  will-change: transform, opacity;
 }
 
 @keyframes pageFadeSlideIn {
@@ -3907,13 +4124,46 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   }
 }
 
-/* Button & Dropdown Micro-Interactions */
-.btn {
-  transition: transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
-              background var(--anim-duration-btn, 150ms) ease,
-              box-shadow var(--anim-duration-btn, 150ms) ease !important;
+/* Remove 300ms tap delay on all interactive elements */
+button,
+a,
+[role="button"],
+[role="tab"],
+input[type="button"],
+input[type="submit"],
+select,
+summary,
+.btn,
+.pressable,
+.card-clickable,
+.cafe-card,
+.thread-card,
+.community-thread-card,
+.filter-chip,
+.transaction-item {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* Instant Button & Tappable Card Press Feedback (scale 0.97, 100ms, GPU transform only) */
+.btn,
+button,
+[role="button"],
+.pressable,
+.card-clickable,
+.cafe-card,
+.thread-card,
+.community-thread-card {
+  transition: transform 100ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)),
+              opacity 100ms ease,
+              background-color 150ms ease,
+              border-color 150ms ease,
+              box-shadow 150ms ease;
+}
+
+button:not(:disabled):active,
+[role="button"]:active,
+[role="tab"]:active,
 .btn:active:not(:disabled),
 button.pressable:active:not(:disabled),
 .pressable:active,
@@ -3922,7 +4172,9 @@ button.pressable:active:not(:disabled),
 .account-card-item:active,
 .cafe-card:active,
 .voucher-card:active,
+.thread-card:active,
 .community-thread-card:active,
+.transaction-item:active,
 .preset-avatar-btn:active,
 .sidebar-nav-item:active,
 .sidebar-add-btn:active,
@@ -3935,7 +4187,30 @@ button.pressable:active:not(:disabled),
 .kampuskash-floating-nav-btn:active,
 .kampuskash-ai-fab:active {
   transform: scale(0.97) !important;
-  transition: transform 150ms var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)) !important;
+  transition: transform 100ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition-stage,
+  .page-transition-wrapper,
+  .view-fade-in {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:active,
+  [role="tab"]:active,
+  .btn:active:not(:disabled),
+  .pressable:active,
+  .card-clickable:active,
+  .cafe-card:active,
+  .thread-card:active,
+  .community-thread-card:active,
+  .transaction-item:active {
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* ==========================================================================

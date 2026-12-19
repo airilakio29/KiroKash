@@ -212,7 +212,7 @@ export default function CafeDetailsModal({
           )}
         </div>
 
-        {/* KiroKash Student Budget Health Analysis (Requirement 4 & 7.1) */}
+        {/* KampusKash Student Budget Health Analysis (Requirement 4 & 7.1) */}
         <div
           className="budget-analysis-card"
           style={{

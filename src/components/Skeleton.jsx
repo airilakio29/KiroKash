@@ -261,3 +261,241 @@ export function ReportsSkeleton() {
     </div>
   );
 }
+
+export function ExploreSkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading campus map">
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
+        <SkeletonBox width="170px" height="26px" borderRadius="8px" />
+        <SkeletonBox width="84px" height="24px" borderRadius="999px" />
+      </div>
+      <div className="card" style={{ marginBottom: '1rem', padding: '0.9rem' }}>
+        <SkeletonBox width="100%" height="42px" borderRadius="10px" style={{ marginBottom: '0.75rem' }} />
+        <div style={{ display: 'flex', gap: '0.5rem', overflow: 'hidden' }}>
+          {[70, 108, 104, 82].map((w, idx) => (
+            <SkeletonBox key={idx} width={`${w}px`} height="34px" borderRadius="999px" />
+          ))}
+        </div>
+      </div>
+      <div className="explore-split-layout">
+        <div className="card" style={{ padding: '0.85rem' }}>
+          <SkeletonBox width="100%" height="400px" borderRadius="14px" />
+        </div>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          {[0, 1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              style={{
+                padding: '0.85rem',
+                borderRadius: '12px',
+                background: 'var(--bg-card-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.45rem'
+              }}
+            >
+              <SkeletonBox width="62%" height="16px" />
+              <SkeletonBox width="45%" height="12px" />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.25rem' }}>
+                <SkeletonBox width="100%" height="36px" borderRadius="8px" />
+                <SkeletonBox width="100%" height="36px" borderRadius="8px" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CommunitySkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading Spot Jimat feed">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <SkeletonBox width="150px" height="26px" borderRadius="8px" />
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <SkeletonBox width="78px" height="36px" borderRadius="10px" />
+          <SkeletonBox width="88px" height="36px" borderRadius="10px" />
+        </div>
+      </div>
+      <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem' }}>
+        <SkeletonBox width="100%" height="40px" borderRadius="10px" style={{ marginBottom: '0.65rem' }} />
+        <div style={{ display: 'flex', gap: '0.45rem', overflow: 'hidden' }}>
+          {[76, 94, 110, 90].map((w, idx) => (
+            <SkeletonBox key={idx} width={`${w}px`} height="32px" borderRadius="999px" />
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1rem' }}>
+        {[0, 1, 2, 3].map((idx) => (
+          <div key={idx} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', minHeight: '220px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <SkeletonBox width="36px" height="36px" borderRadius="50%" />
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <SkeletonBox width="48%" height="14px" />
+                <SkeletonBox width="30%" height="11px" />
+              </div>
+            </div>
+            <SkeletonBox width="80%" height="18px" />
+            <SkeletonBox width="100%" height="48px" borderRadius="8px" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto' }}>
+              <SkeletonBox width="32%" height="26px" borderRadius="8px" />
+              <SkeletonBox width="26%" height="26px" borderRadius="8px" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function MessagesSkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading messages" style={{ display: 'flex', gap: '1rem', minHeight: '70vh' }}>
+      <div className="card" style={{ width: 'min(100%, 340px)', display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
+        <SkeletonBox width="55%" height="22px" />
+        <SkeletonBox width="100%" height="38px" borderRadius="999px" />
+        {[0, 1, 2, 3, 4, 5].map((idx) => (
+          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.35rem 0' }}>
+            <SkeletonBox width="44px" height="44px" borderRadius="50%" />
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <SkeletonBox width="52%" height="14px" />
+              <SkeletonBox width="78%" height="12px" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="card hide-mobile" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-light)' }}>
+          <SkeletonBox width="40px" height="40px" borderRadius="50%" />
+          <SkeletonBox width="140px" height="18px" />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem 0' }}>
+          <SkeletonBox width="52%" height="44px" borderRadius="14px" />
+          <SkeletonBox width="44%" height="44px" borderRadius="14px" style={{ alignSelf: 'flex-end' }} />
+          <SkeletonBox width="60%" height="56px" borderRadius="14px" />
+        </div>
+        <SkeletonBox width="100%" height="46px" borderRadius="999px" />
+      </div>
+    </div>
+  );
+}
+
+export function PaySkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading Pay wallet">
+      <div className="card" style={{ padding: '1.35rem', marginBottom: '1rem' }}>
+        <SkeletonBox width="120px" height="14px" style={{ marginBottom: '0.5rem' }} />
+        <SkeletonBox width="200px" height="34px" style={{ marginBottom: '1.1rem' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.65rem' }}>
+          {[0, 1, 2, 3].map((idx) => (
+            <SkeletonBox key={idx} width="100%" height="68px" borderRadius="14px" />
+          ))}
+        </div>
+      </div>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+        <SkeletonBox width="150px" height="18px" />
+        {[0, 1, 2, 3].map((idx) => (
+          <SkeletonBox key={idx} width="100%" height="56px" borderRadius="10px" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AIChatSkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading Kash AI chat" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minHeight: '68vh' }}>
+      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.85rem 1rem' }}>
+        <SkeletonBox width="36px" height="36px" borderRadius="50%" />
+        <div style={{ flex: 1 }}>
+          <SkeletonBox width="130px" height="16px" style={{ marginBottom: '0.3rem' }} />
+          <SkeletonBox width="210px" height="12px" />
+        </div>
+      </div>
+      <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.1rem' }}>
+        <SkeletonBox width="72%" height="68px" borderRadius="14px" />
+        <SkeletonBox width="48%" height="44px" borderRadius="14px" style={{ alignSelf: 'flex-end' }} />
+        <SkeletonBox width="66%" height="84px" borderRadius="14px" />
+        <div style={{ marginTop: 'auto' }}>
+          <SkeletonBox width="100%" height="48px" borderRadius="14px" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ConnectSkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading Connect">
+      <div className="card" style={{ marginBottom: '1rem', padding: '0.9rem' }}>
+        <SkeletonBox width="100%" height="42px" borderRadius="10px" style={{ marginBottom: '0.7rem' }} />
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          {[90, 88, 92, 84].map((w, idx) => (
+            <SkeletonBox key={idx} width={`${w}px`} height="34px" borderRadius="999px" />
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '0.9rem' }}>
+        {[0, 1, 2, 3, 4, 5].map((idx) => (
+          <div key={idx} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <SkeletonBox width="44px" height="44px" borderRadius="50%" />
+              <div style={{ flex: 1 }}>
+                <SkeletonBox width="65%" height="15px" style={{ marginBottom: '0.3rem' }} />
+                <SkeletonBox width="45%" height="12px" />
+              </div>
+            </div>
+            <SkeletonBox width="100%" height="36px" borderRadius="10px" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SettingsSkeleton() {
+  return (
+    <div className="view-fade-in" aria-busy="true" aria-label="Loading settings">
+      {[0, 1, 2].map((idx) => (
+        <div key={idx} className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+          <SkeletonBox width="160px" height="20px" />
+          <SkeletonBox width="70%" height="14px" />
+          <SkeletonBox width="100%" height="44px" borderRadius="10px" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ViewSkeletonFallback({ tab }) {
+  switch (tab) {
+    case 'transactions':
+      return <TransactionsSkeleton />;
+    case 'budgets':
+      return <BudgetsSkeleton />;
+    case 'savings':
+      return <SavingsSkeleton />;
+    case 'accounts':
+      return <AccountsSkeleton />;
+    case 'reports':
+      return <ReportsSkeleton />;
+    case 'explore':
+      return <ExploreSkeleton />;
+    case 'community':
+      return <CommunitySkeleton />;
+    case 'messages':
+      return <MessagesSkeleton />;
+    case 'pay':
+      return <PaySkeleton />;
+    case 'ai-chat':
+      return <AIChatSkeleton />;
+    case 'connect':
+      return <ConnectSkeleton />;
+    case 'settings':
+    case 'profile':
+      return <SettingsSkeleton />;
+    default:
+      return <DashboardSkeleton />;
+  }
+}

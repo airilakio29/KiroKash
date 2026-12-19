@@ -1,5 +1,5 @@
 /**
- * KiroKash Authentication Service
+ * KampusKash Authentication Service
  * Wraps Firebase Authentication methods and provides user formatting
  * Phase 1: Firebase Auth & Google Login
  * Future (Phase 2): AWS Cognito
@@ -9,6 +9,7 @@ import {
   auth,
   googleProvider,
   microsoftProvider,
+  browserPopupRedirectResolver,
   OAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -21,7 +22,7 @@ import {
   verifyPasswordResetCode,
   confirmPasswordReset,
   isFirebaseConfigured
-} from '../firebase.js';
+} from '../firebaseAuth.js';
 
 /**
  * Format raw Firebase errors into user-friendly plain language.
@@ -174,8 +175,8 @@ export async function loginWithGoogle() {
 
   if (shouldUseRedirect()) {
     try {
-      sessionStorage.setItem('kirokash_redirect_pending', 'google');
-      await signInWithRedirect(auth, googleProvider);
+      sessionStorage.setItem('kampuskash_redirect_pending', 'google');
+      await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
       return { success: true, redirect: true };
     } catch (redirectErr) {
       return { success: false, error: redirectErr.message, code: redirectErr.code };
@@ -183,7 +184,7 @@ export async function loginWithGoogle() {
   }
 
   try {
-    const cred = await signInWithPopup(auth, googleProvider);
+    const cred = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
     const user = formatFirebaseUser(cred.user, {
       username: cred.user.displayName || 'Google Student',
       university: 'Campus Student',
@@ -193,8 +194,8 @@ export async function loginWithGoogle() {
   } catch (error) {
     if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
       try {
-        sessionStorage.setItem('kirokash_redirect_pending', 'google');
-        await signInWithRedirect(auth, googleProvider);
+        sessionStorage.setItem('kampuskash_redirect_pending', 'google');
+        await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
         return { success: true, redirect: true };
       } catch (redirectErr) {
         return { success: false, error: redirectErr.message, code: redirectErr.code };
@@ -217,8 +218,8 @@ export async function loginWithMicrosoft() {
 
   if (shouldUseRedirect()) {
     try {
-      sessionStorage.setItem('kirokash_redirect_pending', 'microsoft');
-      await signInWithRedirect(auth, microsoftProvider);
+      sessionStorage.setItem('kampuskash_redirect_pending', 'microsoft');
+      await signInWithRedirect(auth, microsoftProvider, browserPopupRedirectResolver);
       return { success: true, redirect: true };
     } catch (redirectErr) {
       return { success: false, error: redirectErr.message, code: redirectErr.code };
@@ -226,7 +227,7 @@ export async function loginWithMicrosoft() {
   }
 
   try {
-    const cred = await signInWithPopup(auth, microsoftProvider);
+    const cred = await signInWithPopup(auth, microsoftProvider, browserPopupRedirectResolver);
     const user = formatFirebaseUser(cred.user, {
       username: cred.user.displayName || (cred.user.email ? cred.user.email.split('@')[0] : 'Microsoft Student'),
       university: 'Campus Student',
@@ -236,8 +237,8 @@ export async function loginWithMicrosoft() {
   } catch (error) {
     if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
       try {
-        sessionStorage.setItem('kirokash_redirect_pending', 'microsoft');
-        await signInWithRedirect(auth, microsoftProvider);
+        sessionStorage.setItem('kampuskash_redirect_pending', 'microsoft');
+        await signInWithRedirect(auth, microsoftProvider, browserPopupRedirectResolver);
         return { success: true, redirect: true };
       } catch (redirectErr) {
         return { success: false, error: redirectErr.message, code: redirectErr.code };

@@ -34,7 +34,7 @@ export function formatRelativeTime(isoString) {
   });
 }
 
-export default function ThreadCard({
+const ThreadCard = React.memo(function ThreadCard({
   thread,
   isUpvoted = false,
   isSaved = false,
@@ -314,4 +314,6 @@ export default function ThreadCard({
       </div>
     </article>
   );
-}
+});
+
+export default ThreadCard;

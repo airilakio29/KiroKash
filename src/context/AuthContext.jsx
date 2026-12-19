@@ -1,12 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   auth, 
+  browserPopupRedirectResolver,
   onAuthStateChanged,
   getRedirectResult,
   linkWithCredential,
   OAuthProvider,
   isFirebaseConfigured
-} from '../firebase';
+} from '../firebaseAuth';
 import { loadSavedTheme } from '../utils/themeEngine';
 import {
   formatFirebaseUser,
@@ -17,15 +18,18 @@ import {
   sendPasswordReset,
   logoutUser
 } from '../services/authService';
-import {
-  fetchUserProfile,
-  saveFullUserProfile
-} from '../services/profileService';
-import { PITCH_DEMO_USERS } from '../demo/pitchSeedData';
+
+let profileServicePromise = null;
+function loadProfileService() {
+  if (!profileServicePromise) {
+    profileServicePromise = import('../services/profileService');
+  }
+  return profileServicePromise;
+}
 
 const AuthContext = createContext();
 
-export const STORAGE_KEY_AUTH_HINT = 'kirokash_auth_hint';
+export const STORAGE_KEY_AUTH_HINT = 'kampuskash_auth_hint';
 const STORAGE_KEY_USER = 'student_tracker_user';
 const LEGACY_KEYS = [
   'student_tracker_auth_state'
@@ -66,7 +70,16 @@ export function AuthProvider({ children }) {
     return null;
   });
 
-  const [isAuthResolved, setIsAuthResolved] = useState(!isFirebaseConfigured);
+  const [isAuthResolved, setIsAuthResolved] = useState(() => {
+    if (!isFirebaseConfigured) return true;
+    try {
+      const authHint = localStorage.getItem(STORAGE_KEY_AUTH_HINT);
+      const redirectPending = sessionStorage.getItem('kampuskash_redirect_pending');
+      // For fresh unauthenticated visitors, paint LandingPage immediately while onAuthStateChanged verifies in background
+      if (authHint !== 'in' && !redirectPending) return true;
+    } catch {}
+    return false;
+  });
   const [pendingLinkCredential, setPendingLinkCredential] = useState(null);
   const [redirectError, setRedirectError] = useState(null);
   const pendingLinkRef = useRef(null);
@@ -123,33 +136,41 @@ export function AuthProvider({ children }) {
     let isMounted = true;
 
     async function initAuthFlow() {
-      // 1. Process getRedirectResult before deciding route
+      // 1. Only invoke getRedirectResult when returning from an explicit OAuth redirect
+      //    so normal visits never inject Google's gapi iframe / apis.google.com scripts.
+      let hasPendingRedirect = false;
       try {
-        const redirectResult = await getRedirectResult(auth);
-        sessionStorage.removeItem('kirokash_redirect_pending');
-        if (redirectResult && redirectResult.user && isMounted) {
-          localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
-          const baseUser = formatFirebaseUser(redirectResult.user);
-          setUser(baseUser);
-        }
-      } catch (err) {
-        sessionStorage.removeItem('kirokash_redirect_pending');
-        console.warn('Firebase redirect auth error:', err);
-        if (err.code === 'auth/account-exists-with-different-credential') {
-          try {
-            const cred = OAuthProvider.credentialFromError(err);
-            const email = err.customData?.email || err.email;
-            if (isMounted) {
-              updatePendingLinkCredential({ credential: cred, email });
-              setRedirectError({
-                code: err.code,
-                message: 'An account with this email already exists using a different sign in method. Please sign in with your original method, and we will link your Microsoft account.',
-                email
-              });
-            }
-          } catch (_e) {}
-        } else if (err.code !== 'auth/popup-closed-by-user' && isMounted) {
-          setRedirectError({ code: err.code, message: err.message });
+        hasPendingRedirect = Boolean(sessionStorage.getItem('kampuskash_redirect_pending'));
+      } catch {}
+
+      if (hasPendingRedirect) {
+        try {
+          const redirectResult = await getRedirectResult(auth, browserPopupRedirectResolver);
+          sessionStorage.removeItem('kampuskash_redirect_pending');
+          if (redirectResult && redirectResult.user && isMounted) {
+            localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
+            const baseUser = formatFirebaseUser(redirectResult.user);
+            setUser(baseUser);
+          }
+        } catch (err) {
+          sessionStorage.removeItem('kampuskash_redirect_pending');
+          console.warn('Firebase redirect auth error:', err);
+          if (err.code === 'auth/account-exists-with-different-credential') {
+            try {
+              const cred = OAuthProvider.credentialFromError(err);
+              const email = err.customData?.email || err.email;
+              if (isMounted) {
+                updatePendingLinkCredential({ credential: cred, email });
+                setRedirectError({
+                  code: err.code,
+                  message: 'An account with this email already exists using a different sign in method. Please sign in with your original method, and we will link your Microsoft account.',
+                  email
+                });
+              }
+            } catch (_e) {}
+          } else if (err.code !== 'auth/popup-closed-by-user' && isMounted) {
+            setRedirectError({ code: err.code, message: err.message });
+          }
         }
       }
 
@@ -179,6 +200,7 @@ export function AuthProvider({ children }) {
           await linkPendingCredentialIfAny(firebaseUser);
 
           try {
+            const { fetchUserProfile } = await loadProfileService();
             const cloudProfile = await fetchUserProfile(firebaseUser.uid);
             if (cloudProfile && isMounted) {
               // Never trust client-writable isAdmin/role fields from Firestore documents
@@ -241,6 +263,7 @@ export function AuthProvider({ children }) {
         await linkPendingCredentialIfAny(auth.currentUser);
       }
       try {
+        const { fetchUserProfile } = await loadProfileService();
         const cloudProfile = await fetchUserProfile(res.user.id);
         if (cloudProfile) {
           const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
@@ -262,6 +285,7 @@ export function AuthProvider({ children }) {
       setUser(res.user);
       // Persist signup profile (displayName + university) immediately to Firestore so it is not lost in onAuthStateChanged race
       try {
+        const { saveFullUserProfile } = await loadProfileService();
         await saveFullUserProfile(res.user.id, {
           username: res.user.username,
           university: res.user.university,
@@ -289,6 +313,7 @@ export function AuthProvider({ children }) {
         await linkPendingCredentialIfAny(auth.currentUser);
       }
       try {
+        const { fetchUserProfile } = await loadProfileService();
         const cloudProfile = await fetchUserProfile(res.user.id);
         if (cloudProfile) {
           const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
@@ -309,6 +334,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
       setUser(res.user);
       try {
+        const { fetchUserProfile } = await loadProfileService();
         const cloudProfile = await fetchUserProfile(res.user.id);
         if (cloudProfile) {
           const { isAdmin: _ignoredAdmin, role: _ignoredRole, roles: _ignoredRoles, ...safeCloudProfile } = cloudProfile;
@@ -350,8 +376,29 @@ export function AuthProvider({ children }) {
    * Switches the active session between Pitch Mode demo accounts (e.g., @aiman_utp and @sarah_um)
    * so the presenter can record a live transfer between two student accounts in one recording.
    */
-  const switchPitchAccount = useCallback((targetDemoUserId) => {
-    const target = PITCH_DEMO_USERS.find((u) => u.id === targetDemoUserId) || PITCH_DEMO_USERS[0];
+  const switchPitchAccount = useCallback((targetDemoUserId, providedProfile = null) => {
+    const fallbackProfiles = [
+      {
+        id: 'demo-student-aiman',
+        displayName: 'Aiman Hafiz',
+        handle: 'aiman_utp',
+        university: 'Universiti Teknologi PETRONAS (UTP)',
+        bio: 'Software Eng student @ UTP',
+        avatarId: 'preset-scholar'
+      },
+      {
+        id: 'demo-student-sarah',
+        displayName: 'Sarah Nabila',
+        handle: 'sarah_um',
+        university: 'Universiti Malaya (UM)',
+        bio: 'Computer Science @ UM',
+        avatarId: 'preset-boba'
+      }
+    ];
+    const target =
+      providedProfile ||
+      fallbackProfiles.find((u) => u.id === targetDemoUserId) ||
+      fallbackProfiles[0];
     if (!target) return null;
 
     const pitchUser = {
@@ -377,9 +424,9 @@ export function AuthProvider({ children }) {
       localStorage.setItem(STORAGE_KEY_AUTH_HINT, 'in');
       localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(pitchUser));
       // Ensure onboarding & tutorial are marked complete for the pitch demo account
-      localStorage.setItem(`kirokash_onboarding_completed_${pitchUser.id}`, 'true');
-      localStorage.setItem(`kirokash_onboarding_step_${pitchUser.id}`, 'completed');
-      localStorage.setItem(`kirokash_tutorial_completed_${pitchUser.id}`, 'true');
+      localStorage.setItem(`kampuskash_onboarding_completed_${pitchUser.id}`, 'true');
+      localStorage.setItem(`kampuskash_onboarding_step_${pitchUser.id}`, 'completed');
+      localStorage.setItem(`kampuskash_tutorial_completed_${pitchUser.id}`, 'true');
     } catch {}
 
     setUser(pitchUser);
@@ -413,7 +460,6 @@ export function AuthProvider({ children }) {
         if (
           k.startsWith('student_tracker_') ||
           k.startsWith('kampuskash_') ||
-          k.startsWith('kirokash_') ||
           k.startsWith('kk_')
         ) {
           keysToRemove.push(k);
@@ -461,6 +507,7 @@ export function AuthProvider({ children }) {
     if (user.isDemoUser) {
       return { success: true };
     }
+    const { saveFullUserProfile } = await loadProfileService();
     return await saveFullUserProfile(user.id, profileData);
   }, [user, updateUserProfile]);
 

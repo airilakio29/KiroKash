@@ -11,6 +11,84 @@ import { DEFAULT_LOCATION, DEFAULT_SEARCH_RADIUS_METERS } from '../config/mapCon
 
 export const SAVED_VOUCHERS_KEY_PREFIX = 'student_tracker_saved_vouchers_';
 
+export const ALLOWED_MAP_CATEGORIES = ['Coffee/Cafe', 'Restaurant', 'Mamak'];
+const ALLOWED_MAP_CATEGORY_SET = new Set(ALLOWED_MAP_CATEGORIES);
+
+const EXCLUDED_CATEGORY_PATTERN = /\b(convenience|supermarket|hypermarket|grocer|groceries|minimart|mini[\s_-]*mart|7-eleven|familymart|kk[\s_-]*mart|99[\s_-]*speedmart|mynews|dessert|desserts|ice[\s_-]*cream|gelato|confectionery|pastry|sweet[\s_-]*shop|candy|bakery|donut|doughnut|bubble[\s_-]*tea)\b/i;
+const EXCLUDED_SHOP_TAGS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_CUISINE_ONLY_PATTERN = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
+const MAMAK_PLACE_PATTERN = /\b(mamak|nasi[\s_-]*kandar|indian[\s_-]*muslim|roti[\s_-]*canai|pelita|q[\s_-]*bistro|vanggey|bismillah|khulafa|syed[\s_-]*bistro|nasi[\s_-]*ganja)\b/i;
+
+/**
+ * Returns true if a place entry represents an excluded category (such as a convenience store,
+ * supermarket, dessert shop, or bakery) or is malformed, so it can be safely hidden without crashing.
+ */
+export function isExcludedMapPlace(place) {
+  if (!place || typeof place !== 'object') return true;
+  const rawCat = String(place.category || '').trim();
+  const rawShop = String(place.tags?.shop || place.shop || '').toLowerCase();
+  const rawAmenity = String(place.tags?.amenity || place.amenity || '').toLowerCase();
+  const rawCuisine = String(place.tags?.cuisine || place.cuisine || '').trim();
+  if (EXCLUDED_SHOP_TAGS.has(rawShop)) return true;
+  if (rawAmenity === 'ice_cream') return true;
+  if (rawCuisine && EXCLUDED_CUISINE_ONLY_PATTERN.test(rawCuisine)) return true;
+  if (rawCat && EXCLUDED_CATEGORY_PATTERN.test(rawCat)) return true;
+  if (!rawCat && EXCLUDED_CATEGORY_PATTERN.test(String(place.name || ''))) return true;
+  return false;
+}
+
+/**
+ * Normalizes any place's category into one of the three supported campus map categories:
+ * 'Coffee/Cafe', 'Restaurant', or 'Mamak'. Returns null for excluded or unrecognized places.
+ */
+export function resolveMapCategory(place) {
+  if (isExcludedMapPlace(place)) return null;
+  const rawCat = String(place.category || '').trim();
+  const rawCatLower = rawCat.toLowerCase();
+  const text = `${place.name || ''} ${place.cuisine || ''} ${rawCat}`;
+
+  if (rawCatLower === 'mamak' || MAMAK_PLACE_PATTERN.test(text)) {
+    return 'Mamak';
+  }
+  if (
+    rawCatLower === 'coffee/cafe' ||
+    rawCatLower.includes('coffee') ||
+    rawCatLower.includes('cafe') ||
+    rawCatLower.includes('kopitiam') ||
+    rawCatLower.includes('study')
+  ) {
+    return 'Coffee/Cafe';
+  }
+  if (
+    rawCatLower === 'restaurant' ||
+    rawCatLower.includes('restaurant') ||
+    rawCatLower.includes('local food') ||
+    rawCatLower.includes('hawker') ||
+    rawCatLower.includes('fast food') ||
+    rawCatLower.includes('food court') ||
+    rawCatLower.includes('halal') ||
+    rawCatLower.includes('dining')
+  ) {
+    return 'Restaurant';
+  }
+  if (ALLOWED_MAP_CATEGORY_SET.has(rawCat)) {
+    return rawCat;
+  }
+  return null;
+}
+
 // Ipoh Reference Center (Default location)
 export const IPOH_CENTER = {
   latitude: DEFAULT_LOCATION.latitude,
@@ -33,11 +111,14 @@ export async function getCafes(options = {}) {
   } = options;
 
   // Partner cafes with verified vouchers, ratings, and student budget ranges
-  const partnerCafes = MOCK_CAFES.map((c) => ({
-    ...c,
-    isPartner: true,
-    source: 'kampuskash_partner'
-  }));
+  const partnerCafes = MOCK_CAFES
+    .filter((c) => !isExcludedMapPlace(c))
+    .map((c) => ({
+      ...c,
+      category: resolveMapCategory(c) || c.category,
+      isPartner: true,
+      source: 'kampuskash_partner'
+    }));
 
   if (!includeOsm) {
     return [...partnerCafes];
@@ -45,11 +126,11 @@ export async function getCafes(options = {}) {
 
   // Combined mode: Partner cafes + Real OpenStreetMap businesses
   try {
-    const realOsmBusinesses = await fetchRealNearbyBusinesses({
+    const realOsmBusinesses = (await fetchRealNearbyBusinesses({
       latitude,
       longitude,
       radiusMeters
-    });
+    })).filter((b) => !isExcludedMapPlace(b));
 
     const partnerNames = new Set(partnerCafes.map((p) => p.name.trim().toLowerCase()));
     const nonDuplicateOsm = realOsmBusinesses.filter(
@@ -171,11 +252,17 @@ export function filterAndSortCafes(cafes = [], options = {}, vouchers = []) {
   const query = searchQuery.trim().toLowerCase();
 
   let result = cafes.filter((cafe) => {
+    // 0. Hide excluded categories (e.g., legacy convenience store entries) safely without crashing
+    const resolvedCategory = resolveMapCategory(cafe);
+    if (!resolvedCategory) {
+      return false;
+    }
+
     // 1. Search Query (Matches name, area, specialty, description, address, cuisine)
     if (query) {
       const matchName = (cafe.name || '').toLowerCase().includes(query);
       const matchArea = (cafe.area || '').toLowerCase().includes(query);
-      const matchCat = (cafe.category || '').toLowerCase().includes(query);
+      const matchCat = resolvedCategory.toLowerCase().includes(query) || (cafe.category || '').toLowerCase().includes(query);
       const matchDesc = (cafe.shortDescription || '').toLowerCase().includes(query);
       const matchSpec = (cafe.featuredSpecialty || '').toLowerCase().includes(query);
       const matchAddr = (cafe.address || '').toLowerCase().includes(query);
@@ -185,28 +272,26 @@ export function filterAndSortCafes(cafes = [], options = {}, vouchers = []) {
       }
     }
 
-    // 2. Category Filter
-    if (category !== 'all') {
-      const catLower = category.toLowerCase();
-      const cafeCatLower = (cafe.category || '').toLowerCase();
-      
-      let matchesCat = false;
-      if (catLower === 'halal friendly') {
-        matchesCat = Boolean(cafe.isHalal);
-      } else if (catLower === 'cafe') {
-        matchesCat = cafeCatLower.includes('cafe') || cafeCatLower.includes('coffee');
-      } else if (catLower === 'study cafe') {
-        matchesCat = cafeCatLower.includes('study');
-      } else if (catLower === 'dessert') {
-        matchesCat = cafeCatLower.includes('dessert') || cafeCatLower.includes('ice');
-      } else if (catLower === 'local food') {
-        matchesCat = cafeCatLower.includes('local') || cafeCatLower.includes('hawker');
-      } else if (catLower === 'groceries') {
-        matchesCat = cafeCatLower.includes('supermarket') || cafeCatLower.includes('convenience');
-      } else {
-        matchesCat = cafeCatLower.includes(catLower) || catLower.includes(cafeCatLower);
+    // 2. Category Filter (Coffee/Cafe, Restaurant, Mamak — default 'all' shows all three)
+    if (Array.isArray(category)) {
+      if (category.length > 0 && !category.includes('all')) {
+        const normalizedAllowed = category.map((c) => String(c).toLowerCase());
+        if (!normalizedAllowed.includes(resolvedCategory.toLowerCase())) {
+          return false;
+        }
       }
-
+    } else if (category && category !== 'all') {
+      const catLower = String(category).toLowerCase();
+      let matchesCat = false;
+      if (catLower === 'coffee/cafe' || catLower === 'cafe' || catLower === 'coffee') {
+        matchesCat = resolvedCategory === 'Coffee/Cafe';
+      } else if (catLower === 'restaurant') {
+        matchesCat = resolvedCategory === 'Restaurant';
+      } else if (catLower === 'mamak') {
+        matchesCat = resolvedCategory === 'Mamak';
+      } else {
+        matchesCat = resolvedCategory.toLowerCase() === catLower;
+      }
       if (!matchesCat) return false;
     }
 
@@ -238,9 +323,10 @@ export function filterAndSortCafes(cafes = [], options = {}, vouchers = []) {
     return true;
   });
 
-  // Calculate distance for each venue
+  // Calculate distance for each venue & ensure category is normalized
   result = result.map((cafe) => ({
     ...cafe,
+    category: resolveMapCategory(cafe) || cafe.category,
     distanceKm: calculateDistanceKm(userLat, userLng, cafe.latitude, cafe.longitude)
   }));
 

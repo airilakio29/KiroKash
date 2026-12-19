@@ -49,7 +49,9 @@ function getExploreDeps() {
         .where('cellKey', 'in', cellKeys.slice(0, 30))
         .limit(100)
         .get();
-      return snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+      return snap.docs
+        .map((d) => ({ id: d.id, data: d.data() }))
+        .filter(({ data }) => !/\b(convenience|supermarket|grocer)\b/i.test(String(data?.category || data?.placeCategory || '')));
     }
   };
   return deps;

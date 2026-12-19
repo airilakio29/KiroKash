@@ -15,34 +15,47 @@ export const GEOAPIFY_CATEGORIES = [
   'catering.restaurant',
   'catering.cafe',
   'catering.fast_food',
-  'catering.food_court',
-  'catering.ice_cream',
-  'commercial.food_and_drink.bakery',
-  'commercial.food_and_drink.confectionery',
-  'commercial.food_and_drink.ice_cream',
-  'commercial.supermarket',
-  'commercial.convenience'
+  'catering.food_court'
 ];
 
-const FOOD_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'ice_cream', 'food_court']);
-const FOOD_SHOPS = new Set(['bakery', 'pastry', 'confectionery', 'convenience', 'supermarket']);
+const FOOD_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'food_court']);
+const EXCLUDED_SHOPS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_GEOAPIFY_CATEGORIES = [
+  'commercial.supermarket',
+  'commercial.convenience',
+  'commercial.food_and_drink.bakery',
+  'commercial.food_and_drink.ice_cream_and_dessert',
+  'catering.ice_cream',
+  'catering.cafe.dessert',
+  'catering.cafe.ice_cream',
+  'catering.cafe.donut',
+  'catering.cafe.crepe',
+  'catering.cafe.waffle',
+  'catering.cafe.cake'
+];
+const EXCLUDED_CUISINE_ONLY_RE = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
 
 const OSM_TYPES = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' };
 
-/** Maps Geoapify categories to the OSM amenity/shop tag the client understands. */
+/** Maps Geoapify categories to the OSM amenity tag the client understands (coffee and food only). */
 export function categoryToOsmTag(categories = []) {
   const has = (prefix) => categories.some((c) => c === prefix || c.startsWith(`${prefix}.`));
-  if (has('catering.ice_cream') || has('catering.cafe.ice_cream') || has('commercial.food_and_drink.ice_cream')) {
-    return { amenity: 'ice_cream' };
-  }
   if (has('catering.restaurant')) return { amenity: 'restaurant' };
   if (has('catering.fast_food')) return { amenity: 'fast_food' };
   if (has('catering.food_court')) return { amenity: 'food_court' };
   if (has('catering.cafe')) return { amenity: 'cafe' };
-  if (has('commercial.food_and_drink.bakery')) return { shop: 'bakery' };
-  if (has('commercial.food_and_drink.confectionery')) return { shop: 'confectionery' };
-  if (has('commercial.supermarket')) return { shop: 'supermarket' };
-  if (has('commercial.convenience')) return { shop: 'convenience' };
   return {};
 }
 
@@ -56,6 +69,16 @@ export function featureToElement(feature) {
   const lon = Number(p.lon ?? feature?.geometry?.coordinates?.[0]);
   // Skip anything without an OpenStreetMap id: the app links each place to OSM.
   if (!osmType || !Number.isFinite(osmId) || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
+  // Skip excluded Geoapify categories (supermarkets, convenience stores, dessert/ice-cream/bakery shops)
+  const rawCats = Array.isArray(p.categories) ? p.categories : [];
+  if (
+    rawCats.some((c) =>
+      EXCLUDED_GEOAPIFY_CATEGORIES.some((ex) => c === ex || c.startsWith(`${ex}.`))
+    )
+  ) {
+    return null;
+  }
 
   const merged = {
     ...categoryToOsmTag(p.categories),
@@ -80,8 +103,12 @@ export function featureToElement(feature) {
     if (typeof value === 'string' && value.trim()) tags[key] = value.trim().slice(0, 160);
   }
   if (!tags.name && !tags['name:en'] && !tags['name:ms'] && !tags.brand) return null;
-  // Same food types as the Overpass query (drops e.g. pharmacies tagged as supermarkets).
-  if (!FOOD_AMENITIES.has(tags.amenity) && !FOOD_SHOPS.has(tags.shop)) return null;
+  // Coffee and food venues only (strictly exclude convenience stores, supermarkets, and dessert-only shops).
+  const shop = (tags.shop || '').toLowerCase();
+  const amenity = (tags.amenity || '').toLowerCase();
+  const cuisine = (tags.cuisine || '').trim().toLowerCase();
+  if (EXCLUDED_SHOPS.has(shop) || !FOOD_AMENITIES.has(amenity)) return null;
+  if (cuisine && EXCLUDED_CUISINE_ONLY_RE.test(cuisine)) return null;
 
   return {
     type: osmType,

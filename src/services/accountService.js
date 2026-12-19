@@ -1,5 +1,5 @@
 /**
- * KiroKash Account Service
+ * KampusKash Account Service
  * Manages user financial accounts (KampusKash Demo Account, Savings, Current, E-wallet, Cash, Credit Card, Other).
  * Phase 1: source = "manual" or "kampuskash_demo".
  * Future: source can be "bank" or "imported".
