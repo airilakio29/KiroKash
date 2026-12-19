@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { SocialWalletContext, useSocialWallet } from './socialWalletContextCore';
 import { useAuth } from './AuthContext';
 import { useFinance } from './FinanceContext';
 import { KAMPUSKASH_ACCOUNT_ID } from '../services/accountService';
@@ -122,7 +123,7 @@ import {
     getUserDemoSplitBills
 } from '../services/demoWalletService';
 
-const SocialWalletContext = createContext();
+export { SocialWalletContext, useSocialWallet };
 
 export const PITCH_SPOTS_STORAGE_KEY = 'kk_pitch_demo_spots_v1';
 
@@ -1046,7 +1047,8 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         if (!isPitchModeLoaded()) {
             loadPitchDemoData();
         }
-        const switched = switchPitchAccount(demoUserId);
+        const targetProfile = getPublicProfile(demoUserId);
+        const switched = switchPitchAccount(demoUserId, targetProfile);
         if (switched) {
             refreshSocialAndWalletState(switched);
             if (reloadFinanceFromStorage) {
@@ -1276,5 +1278,3 @@ export function SocialWalletProvider({ children, onNavigateTab }) {
         </SocialWalletContext.Provider>
     );
 }
-
-export const useSocialWallet = () => useContext(SocialWalletContext);

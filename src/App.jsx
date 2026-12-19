@@ -1,60 +1,114 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { FinanceProvider, useFinance } from './context/FinanceContext';
-import { SocialWalletProvider, useSocialWallet } from './context/SocialWalletContext';
+import { useFinance } from './context/financeContextCore';
+import { useSocialWallet } from './context/socialWalletContextCore';
 import { DEMO_WALLET } from './config/appConstants';
-import { missingFirebaseKeys } from './firebase';
-import { scheduleIdlePreloads } from './utils/viewPreloader';
+import { missingFirebaseKeys } from './firebaseAuth';
+import { scheduleIdlePreloads, loadViewChunk } from './utils/viewPreloader';
 
-import FullScreenLoader from './components/FullScreenLoader';
+// Lazy-loaded authenticated data providers (keeps Firestore, Storage, RTDB & social/wallet services out of initial bundle)
+const FinanceProvider = lazy(() =>
+  import('./context/FinanceContext').then((m) => ({ default: m.FinanceProvider }))
+);
+const SocialWalletProvider = lazy(() =>
+  import('./context/SocialWalletContext').then((m) => ({ default: m.SocialWalletProvider }))
+);
+const DemoModeProvider = lazy(() =>
+  import('./context/DemoModeProvider').then((m) => ({ default: m.DemoModeProvider }))
+);
+
 import OfflineBanner from './components/OfflineBanner';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
-import ResetPassword from './components/ResetPassword';
-import GlitterBackground from './components/GlitterBackground';
-import AmbientParticles from './components/AmbientParticles';
-import Auth from './Auth';
 import LandingPage from './components/LandingPage';
 import { setThemeMode } from './utils/themeEngine';
-import Sidebar from './components/Sidebar';
-import Header from './components/Header';
-import Tutorial from './components/Tutorial';
-import WelcomeIntroModal from './components/WelcomeIntroModal';
 import ErrorBoundary from './components/ErrorBoundary';
-import { DashboardSkeleton } from './components/Skeleton';
+import { DashboardSkeleton, ViewSkeletonFallback, SkeletonBox } from './components/Skeleton';
 import { ToastProvider } from './context/ToastContext';
-
-import DashboardView from './views/DashboardView';
-import TransactionsView from './views/TransactionsView';
-import BudgetsView from './views/BudgetsView';
-import SavingsView from './views/SavingsView';
-import AccountsView from './views/AccountsView';
-import ReportsView from './views/ReportsView';
-import SettingsView from './views/SettingsView';
-import ExploreView from './views/ExploreView';
-import CommunityView from './views/CommunityView';
-import AIChatView from './views/AIChatView';
-import PayView from './views/PayView';
-import ConnectView from './views/ConnectView';
-import MessagesView from './views/MessagesView';
-import PhonicsLevel1View from './views/PhonicsLevel1View';
-import FloatingChatButton from './components/AIChat/FloatingChatButton';
 import FloatingNavButton from './components/FloatingNavButton';
 
-import TransactionModal from './components/TransactionModal';
-import ReceiptScannerModal from './components/ReceiptScannerModal';
-import BudgetModal from './components/BudgetModal';
-import SavingsModal from './components/SavingsModal';
-import CategoryModal from './components/CategoryModal';
-import AccountModal from './components/AccountModal';
-import ProfileModal from './components/ProfileModal';
-import PublicProfileModal from './components/social/PublicProfileModal';
-import StatusComposerModal from './components/social/StatusComposerModal';
-import StatusViewerModal from './components/social/StatusViewerModal';
-import WalletReceiptModal from './components/wallet/WalletReceiptModal';
-import ScanPaySheet from './components/wallet/ScanPaySheet';
-import OnboardingWizard from './components/OnboardingWizard';
-import { DemoModeProvider } from './context/DemoModeProvider';
-import TutorialDemoBanner from './components/TutorialDemoBanner';
+// Lazy-loaded application shell & auth/onboarding screens
+const FullScreenLoader = lazy(() => import('./components/FullScreenLoader'));
+const ResetPassword = lazy(() => import('./components/ResetPassword'));
+const GlitterBackground = lazy(() => import('./components/GlitterBackground'));
+const AmbientParticles = lazy(() => import('./components/AmbientParticles'));
+const Auth = lazy(() => import('./Auth'));
+const Sidebar = lazy(() => import('./components/Sidebar'));
+const Header = lazy(() => import('./components/Header'));
+const Tutorial = lazy(() => import('./components/Tutorial'));
+const WelcomeIntroModal = lazy(() => import('./components/WelcomeIntroModal'));
+const OnboardingWizard = lazy(() => import('./components/OnboardingWizard'));
+const TutorialDemoBanner = lazy(() => import('./components/TutorialDemoBanner'));
+const FloatingChatButton = lazy(() => import('./components/AIChat/FloatingChatButton'));
+
+// Lazy-loaded main views (prefetched on nav hover/touch via viewPreloader)
+const DashboardView = lazy(() => loadViewChunk('dashboard'));
+const TransactionsView = lazy(() => loadViewChunk('transactions'));
+const BudgetsView = lazy(() => loadViewChunk('budgets'));
+const SavingsView = lazy(() => loadViewChunk('savings'));
+const AccountsView = lazy(() => loadViewChunk('accounts'));
+const ReportsView = lazy(() => loadViewChunk('reports'));
+const SettingsView = lazy(() => loadViewChunk('settings'));
+const ExploreView = lazy(() => loadViewChunk('explore'));
+const CommunityView = lazy(() => loadViewChunk('community'));
+const AIChatView = lazy(() => loadViewChunk('ai-chat'));
+const PayView = lazy(() => loadViewChunk('pay'));
+const ConnectView = lazy(() => loadViewChunk('connect'));
+const MessagesView = lazy(() => loadViewChunk('messages'));
+const PhonicsLevel1View = lazy(() => import('./views/PhonicsLevel1View'));
+
+// Lazy-loaded modals & heavy sheets (fetched only on first open, kept mounted for exit animations)
+const TransactionModal = lazy(() => import('./components/TransactionModal'));
+const ReceiptScannerModal = lazy(() => import('./components/ReceiptScannerModal'));
+const BudgetModal = lazy(() => import('./components/BudgetModal'));
+const SavingsModal = lazy(() => import('./components/SavingsModal'));
+const CategoryModal = lazy(() => import('./components/CategoryModal'));
+const AccountModal = lazy(() => import('./components/AccountModal'));
+const ProfileModal = lazy(() => import('./components/ProfileModal'));
+const PublicProfileModal = lazy(() => import('./components/social/PublicProfileModal'));
+const StatusComposerModal = lazy(() => import('./components/social/StatusComposerModal'));
+const StatusViewerModal = lazy(() => import('./components/social/StatusViewerModal'));
+const WalletReceiptModal = lazy(() => import('./components/wallet/WalletReceiptModal'));
+const ScanPaySheet = lazy(() => import('./components/wallet/ScanPaySheet'));
+
+/**
+ * Delays mounting a lazy modal chunk until it is opened for the first time,
+ * then keeps it mounted so its 220ms AnimatedModal exit transition completes smoothly.
+ */
+function useMountOnFirstOpen(isOpen) {
+  const [hasOpened, setHasOpened] = useState(Boolean(isOpen));
+  useEffect(() => {
+    if (isOpen && !hasOpened) {
+      setHasOpened(true);
+    }
+  }, [isOpen, hasOpened]);
+  return hasOpened || Boolean(isOpen);
+}
+
+function AppBootSkeleton() {
+  return (
+    <div
+      aria-label="Loading KampusKash"
+      aria-busy="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'var(--bg-app-gradient, var(--bg-app))',
+        backgroundColor: 'var(--bg-app)',
+        zIndex: 99999,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '2rem',
+        gap: '1.25rem'
+      }}
+    >
+      <SkeletonBox width={56} height={56} radius="16px" />
+      <SkeletonBox width={180} height={18} radius="8px" />
+      <SkeletonBox width={260} height={12} radius="6px" />
+    </div>
+  );
+}
 
 function getInitialRouteInfo() {
   try {
@@ -149,7 +203,15 @@ function AppLayout({
   loadError
 }) {
   const { user } = useAuth();
-  const { activeReceiptModal, setActiveReceiptModal, activeConversationId } = useSocialWallet();
+  const {
+    activeReceiptModal,
+    setActiveReceiptModal,
+    activeConversationId,
+    selectedPublicProfileId,
+    isStatusComposerOpen,
+    activeStatusViewerUid,
+    isScanPayOpen
+  } = useSocialWallet();
   const isScanQrScreen = DEMO_WALLET && activeTab === 'pay' && paySubroute === 'scan';
   const isMobileFullScreenChat = activeTab === 'messages' && Boolean(activeConversationId);
   const hideFloatingAiFab = activeTab === 'ai-chat' || isScanQrScreen || isMobileFullScreenChat;
@@ -257,6 +319,21 @@ function AppLayout({
   // Floating AI Assistant State & Live Receipt Camera Modal State
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
+
+  // Lazy-mount latches for modals & sheets (zero initial download, smooth close animation preserved)
+  const mountTransactionModal = useMountOnFirstOpen(isTransactionModalOpen);
+  const mountReceiptScanner = useMountOnFirstOpen(isReceiptScannerOpen);
+  const mountBudgetModal = useMountOnFirstOpen(isBudgetModalOpen);
+  const mountSavingsModal = useMountOnFirstOpen(isSavingsModalOpen);
+  const mountCategoryModal = useMountOnFirstOpen(isCategoryModalOpen);
+  const mountAccountModal = useMountOnFirstOpen(isAccountModalOpen);
+  const mountProfileModal = useMountOnFirstOpen(isProfileModalOpen);
+  const mountPublicProfileModal = useMountOnFirstOpen(Boolean(selectedPublicProfileId));
+  const mountStatusComposerModal = useMountOnFirstOpen(Boolean(isStatusComposerOpen));
+  const mountStatusViewerModal = useMountOnFirstOpen(Boolean(activeStatusViewerUid));
+  const mountScanPaySheet = useMountOnFirstOpen(Boolean(isScanPayOpen));
+  const mountWalletReceiptModal = useMountOnFirstOpen(Boolean(activeReceiptModal));
+  const mountWelcomeIntroModal = useMountOnFirstOpen(Boolean(isWelcomeIntroOpen));
 
   // Prefetch heavy lazy chunks (e.g., Leaflet ExploreMap) during browser idle time
   useEffect(() => scheduleIdlePreloads(), []);
@@ -439,31 +516,39 @@ function AppLayout({
 
   return (
     <div className={`app-container ${isScanQrScreen ? 'scan-qr-locked-mode' : ''} ${isDesktopSidebarCollapsed ? 'sidebar-collapsed' : ''} ${activeTab === 'messages' ? 'messages-edge-mode' : ''}`}>
-      <GlitterBackground />
-      <AmbientParticles />
+      <Suspense fallback={null}>
+        <GlitterBackground />
+        <AmbientParticles />
+      </Suspense>
 
-      <Sidebar
-        activeTab={activeTab}
-        setActiveTab={handleTabChange}
-        onOpenAddTransaction={handleOpenAddTransaction}
-        onOpenProfileModal={handleOpenProfileModal}
-        onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
-        isMobileOpen={isMobileOpen}
-        setIsMobileOpen={setIsMobileOpen}
-        hideMobileBottomNav={hideMobileBottomNav}
-        isCollapsed={isDesktopSidebarCollapsed}
-        onToggleCollapse={handleToggleSidebarCollapse}
-      />
+      <Suspense fallback={null}>
+        <Sidebar
+          activeTab={activeTab}
+          setActiveTab={handleTabChange}
+          onOpenAddTransaction={handleOpenAddTransaction}
+          onOpenProfileModal={handleOpenProfileModal}
+          onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
+          isMobileOpen={isMobileOpen}
+          setIsMobileOpen={setIsMobileOpen}
+          hideMobileBottomNav={hideMobileBottomNav}
+          isCollapsed={isDesktopSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebarCollapse}
+        />
+      </Suspense>
 
       <div className="main-wrapper">
-        <Header
-          onOpenMobileMenu={() => setIsMobileOpen(true)}
-          onOpenProfileModal={handleOpenProfileModal}
-          onNavigateTab={handleTabChange}
-        />
+        <Suspense fallback={<div style={{ height: 64 }} aria-hidden="true" />}>
+          <Header
+            onOpenMobileMenu={() => setIsMobileOpen(true)}
+            onOpenProfileModal={handleOpenProfileModal}
+            onNavigateTab={handleTabChange}
+          />
+        </Suspense>
 
         <main className="content-area">
-          <TutorialDemoBanner onExitTour={onExitTour} />
+          <Suspense fallback={null}>
+            <TutorialDemoBanner onExitTour={onExitTour} />
+          </Suspense>
 
           {isLoading ? (
             <DashboardSkeleton />
@@ -485,88 +570,138 @@ function AppLayout({
                   ⚠️ {loadError}
                 </div>
               )}
-              <div key={activeTab} className="page-transition-wrapper">
-                {renderActiveView()}
+              <div key={activeTab} className="page-transition-stage page-transition-wrapper">
+                <Suspense fallback={<ViewSkeletonFallback tab={activeTab} />}>
+                  {renderActiveView()}
+                </Suspense>
               </div>
             </>
           )}
         </main>
       </div>
 
-      <TransactionModal
-        isOpen={isTransactionModalOpen}
-        onClose={() => setIsTransactionModalOpen(false)}
-        initialData={editingTransaction}
-      />
+      {mountTransactionModal && (
+        <Suspense fallback={null}>
+          <TransactionModal
+            isOpen={isTransactionModalOpen}
+            onClose={() => setIsTransactionModalOpen(false)}
+            initialData={editingTransaction}
+          />
+        </Suspense>
+      )}
 
-      <ReceiptScannerModal
-        isOpen={isReceiptScannerOpen}
-        onClose={() => setIsReceiptScannerOpen(false)}
-        onCapture={(file, previewUrl) => {
-          handleOpenAddTransaction({
-            type: 'expense',
-            receiptFile: file,
-            receiptPreviewUrl: previewUrl
-          });
-        }}
-      />
+      {mountReceiptScanner && (
+        <Suspense fallback={null}>
+          <ReceiptScannerModal
+            isOpen={isReceiptScannerOpen}
+            onClose={() => setIsReceiptScannerOpen(false)}
+            onCapture={(file, previewUrl) => {
+              handleOpenAddTransaction({
+                type: 'expense',
+                receiptFile: file,
+                receiptPreviewUrl: previewUrl
+              });
+            }}
+          />
+        </Suspense>
+      )}
 
-      <BudgetModal
-        isOpen={isBudgetModalOpen}
-        onClose={() => setIsBudgetModalOpen(false)}
-        initialData={editingBudget}
-      />
+      {mountBudgetModal && (
+        <Suspense fallback={null}>
+          <BudgetModal
+            isOpen={isBudgetModalOpen}
+            onClose={() => setIsBudgetModalOpen(false)}
+            initialData={editingBudget}
+          />
+        </Suspense>
+      )}
 
-      <SavingsModal
-        isOpen={isSavingsModalOpen}
-        onClose={() => setIsSavingsModalOpen(false)}
-        mode={savingsModalMode}
-        goalId={selectedSavingsGoalId}
-        initialData={editingSavings}
-      />
+      {mountSavingsModal && (
+        <Suspense fallback={null}>
+          <SavingsModal
+            isOpen={isSavingsModalOpen}
+            onClose={() => setIsSavingsModalOpen(false)}
+            mode={savingsModalMode}
+            goalId={selectedSavingsGoalId}
+            initialData={editingSavings}
+          />
+        </Suspense>
+      )}
 
-      <CategoryModal
-        isOpen={isCategoryModalOpen}
-        onClose={() => setIsCategoryModalOpen(false)}
-      />
+      {mountCategoryModal && (
+        <Suspense fallback={null}>
+          <CategoryModal
+            isOpen={isCategoryModalOpen}
+            onClose={() => setIsCategoryModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <AccountModal
-        isOpen={isAccountModalOpen}
-        onClose={() => setIsAccountModalOpen(false)}
-        initialData={editingAccount}
-      />
+      {mountAccountModal && (
+        <Suspense fallback={null}>
+          <AccountModal
+            isOpen={isAccountModalOpen}
+            onClose={() => setIsAccountModalOpen(false)}
+            initialData={editingAccount}
+          />
+        </Suspense>
+      )}
 
-      <ProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-      />
+      {mountProfileModal && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            isOpen={isProfileModalOpen}
+            onClose={() => setIsProfileModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Global Social Public Profile Modal */}
-      <PublicProfileModal />
+      {mountPublicProfileModal && (
+        <Suspense fallback={null}>
+          <PublicProfileModal />
+        </Suspense>
+      )}
 
       {/* Global 24-Hour Status Composer & Full-Screen Status Viewer */}
-      <StatusComposerModal />
-      <StatusViewerModal />
+      {mountStatusComposerModal && (
+        <Suspense fallback={null}>
+          <StatusComposerModal />
+        </Suspense>
+      )}
+      {mountStatusViewerModal && (
+        <Suspense fallback={null}>
+          <StatusViewerModal />
+        </Suspense>
+      )}
 
       {/* Global Scan / Pay & Transfer Sheet */}
-      {DEMO_WALLET && <ScanPaySheet />}
+      {DEMO_WALLET && mountScanPaySheet && (
+        <Suspense fallback={null}>
+          <ScanPaySheet />
+        </Suspense>
+      )}
 
       {/* Global KampusKash Demo Wallet Receipt Modal */}
-      {DEMO_WALLET && (
-        <WalletReceiptModal
-          receipt={activeReceiptModal}
-          currentUserId={user?.id}
-          onClose={() => setActiveReceiptModal(null)}
-        />
+      {DEMO_WALLET && mountWalletReceiptModal && (
+        <Suspense fallback={null}>
+          <WalletReceiptModal
+            receipt={activeReceiptModal}
+            currentUserId={user?.id}
+            onClose={() => setActiveReceiptModal(null)}
+          />
+        </Suspense>
       )}
 
       {/* Floating Kash Assistant Button & Popup Panel (hidden on Kash, Scan QR, and open Messages chat) */}
       {!hideFloatingAiFab && (
-        <FloatingChatButton
-          isOpen={isAiChatOpen}
-          onToggle={setIsAiChatOpen}
-          onOpenAddTransaction={handleOpenAddTransaction}
-        />
+        <Suspense fallback={null}>
+          <FloatingChatButton
+            isOpen={isAiChatOpen}
+            onToggle={setIsAiChatOpen}
+            onOpenAddTransaction={handleOpenAddTransaction}
+          />
+        </Suspense>
       )}
 
       {/* Floating Mobile More / Menu Button (Bottom-Left, hidden inside full-screen Messages, AI Assistant, and Scan QR) */}
@@ -579,33 +714,41 @@ function AppLayout({
 
       {/* Step A: Profile Setup Wizard (shown after WelcomeIntroModal finishes so modals never overlap) */}
       {isOnboardingActive && onboardingStep === 'profile' && !isWelcomeIntroOpen && (
-        <OnboardingWizard
-          onCompleteProfile={() => {
-            updateOnboardingStep('tutorial');
-            setActiveTab('dashboard');
-          }}
-        />
+        <Suspense fallback={null}>
+          <OnboardingWizard
+            onCompleteProfile={() => {
+              updateOnboardingStep('tutorial');
+              setActiveTab('dashboard');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Step A-2: 3-Screen Welcome Introduction */}
-      <WelcomeIntroModal
-        isOpen={Boolean(isWelcomeIntroOpen)}
-        onComplete={onCompleteWelcomeIntro}
-        onSkip={onSkipWelcomeIntro}
-      />
+      {mountWelcomeIntroModal && (
+        <Suspense fallback={null}>
+          <WelcomeIntroModal
+            isOpen={Boolean(isWelcomeIntroOpen)}
+            onComplete={onCompleteWelcomeIntro}
+            onSkip={onSkipWelcomeIntro}
+          />
+        </Suspense>
+      )}
 
       {/* Step B / Replay: Modern Contextual Product Tour */}
       {isTourActive && !isWelcomeIntroOpen && (
-        <Tutorial
-          onComplete={onExitTour}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          isTransactionModalOpen={isTransactionModalOpen}
-          onOpenAddTransaction={handleOpenAddTransaction}
-          isProfileModalOpen={isProfileModalOpen}
-          onOpenProfileModal={handleOpenProfileModal}
-          onCloseProfileModal={() => setIsProfileModalOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <Tutorial
+            onComplete={onExitTour}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            isTransactionModalOpen={isTransactionModalOpen}
+            onOpenAddTransaction={handleOpenAddTransaction}
+            isProfileModalOpen={isProfileModalOpen}
+            onOpenProfileModal={handleOpenProfileModal}
+            onCloseProfileModal={() => setIsProfileModalOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -740,42 +883,44 @@ function AppContent() {
   };
 
   return (
-    <DemoModeProvider isTourActive={isDemoDataActive} onExitTour={handleExitTour}>
-      <SocialWalletProvider onNavigateTab={handleTabChange}>
-        <AppLayout
-          activeTab={activeTab}
-          setActiveTab={handleTabChange}
-          paySubroute={paySubroute}
-          onTabChange={handleTabChange}
-          isMobileOpen={isMobileOpen}
-          setIsMobileOpen={setIsMobileOpen}
-          isProfileModalOpen={isProfileModalOpen}
-          setIsProfileModalOpen={setIsProfileModalOpen}
-          isOnboardingActive={isOnboardingActive}
-          onboardingStep={onboardingStep}
-          updateOnboardingStep={updateOnboardingStep}
-          isTourActive={isTourActive}
-          onExitTour={handleExitTour}
-          onReplayTutorial={() => {
-            try {
-              const uid = user?.id || user?.uid;
-              if (uid) {
-                localStorage.setItem(`kampuskash_tutorial_step_${uid}`, '0');
-                localStorage.setItem('kampuskash_tutorial_current_step', '0');
-              }
-            } catch {}
-            setIsWelcomeIntroOpen(true);
-            setIsReplayingTutorial(true);
-            setActiveTab('dashboard');
-          }}
-          isWelcomeIntroOpen={isWelcomeIntroOpen}
-          onCompleteWelcomeIntro={handleCompleteWelcomeIntro}
-          onSkipWelcomeIntro={handleSkipWelcomeIntro}
-          isLoading={isLoading}
-          loadError={loadError}
-        />
-      </SocialWalletProvider>
-    </DemoModeProvider>
+    <Suspense fallback={<AppBootSkeleton />}>
+      <DemoModeProvider isTourActive={isDemoDataActive} onExitTour={handleExitTour}>
+        <SocialWalletProvider onNavigateTab={handleTabChange}>
+          <AppLayout
+            activeTab={activeTab}
+            setActiveTab={handleTabChange}
+            paySubroute={paySubroute}
+            onTabChange={handleTabChange}
+            isMobileOpen={isMobileOpen}
+            setIsMobileOpen={setIsMobileOpen}
+            isProfileModalOpen={isProfileModalOpen}
+            setIsProfileModalOpen={setIsProfileModalOpen}
+            isOnboardingActive={isOnboardingActive}
+            onboardingStep={onboardingStep}
+            updateOnboardingStep={updateOnboardingStep}
+            isTourActive={isTourActive}
+            onExitTour={handleExitTour}
+            onReplayTutorial={() => {
+              try {
+                const uid = user?.id || user?.uid;
+                if (uid) {
+                  localStorage.setItem(`kampuskash_tutorial_step_${uid}`, '0');
+                  localStorage.setItem('kampuskash_tutorial_current_step', '0');
+                }
+              } catch {}
+              setIsWelcomeIntroOpen(true);
+              setIsReplayingTutorial(true);
+              setActiveTab('dashboard');
+            }}
+            isWelcomeIntroOpen={isWelcomeIntroOpen}
+            onCompleteWelcomeIntro={handleCompleteWelcomeIntro}
+            onSkipWelcomeIntro={handleSkipWelcomeIntro}
+            isLoading={isLoading}
+            loadError={loadError}
+          />
+        </SocialWalletProvider>
+      </DemoModeProvider>
+    </Suspense>
   );
 }
 
@@ -1007,15 +1152,17 @@ function AppAuthenticator() {
 
   if (inPhonicsRoute) {
     return (
-      <PhonicsLevel1View
-        onBack={() => {
-          setInPhonicsRoute(false);
-          try {
-            const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
-            window.history.pushState(null, document.title, basePath || '/');
-          } catch {}
-        }}
-      />
+      <Suspense fallback={<AppBootSkeleton />}>
+        <PhonicsLevel1View
+          onBack={() => {
+            setInPhonicsRoute(false);
+            try {
+              const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+              window.history.pushState(null, document.title, basePath || '/');
+            } catch {}
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -1034,22 +1181,14 @@ function AppAuthenticator() {
     })();
 
     return (
-      <ResetPassword oobCode={oobCode} onBackToLogin={handleBackToLogin} />
+      <Suspense fallback={<AppBootSkeleton />}>
+        <ResetPassword oobCode={oobCode} onBackToLogin={handleBackToLogin} />
+      </Suspense>
     );
   }
 
   if (!isAuthResolved) {
-    return (
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'var(--bg-app-gradient, var(--bg-app))',
-          backgroundColor: 'var(--bg-app)',
-          zIndex: 99999
-        }}
-      />
-    );
+    return <AppBootSkeleton />;
   }
 
   if (!isAuthenticated) {
@@ -1082,10 +1221,12 @@ function AppAuthenticator() {
     }
 
     return (
-      <Auth
-        initialMode={authInitialMode}
-        onBackToLanding={() => setShowAuthForm(false)}
-      />
+      <Suspense fallback={<AppBootSkeleton />}>
+        <Auth
+          initialMode={authInitialMode}
+          onBackToLanding={() => setShowAuthForm(false)}
+        />
+      </Suspense>
     );
   }
 
@@ -1095,37 +1236,41 @@ function AppAuthenticator() {
 
   if (!loaderDone) {
     return (
-      <FinanceProvider key={user.id}>
-        <DataLoaderReporter onDataReady={() => setIsDataReady(true)} />
-        <FullScreenLoader
-          isDataReady={isDataReady}
-          isDemo={Boolean(user?.isDemoUser)}
-          onComplete={() => {
-            setLoaderDone(true);
-            try {
-              const redirect = sessionStorage.getItem('kampuskash_redirect_after_auth');
-              if (redirect) {
-                sessionStorage.removeItem('kampuskash_redirect_after_auth');
-                window.history.replaceState({ appReady: true }, document.title, redirect);
-                window.dispatchEvent(new PopStateEvent('popstate'));
-              } else {
-                const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
-                const currentPath = window.location.pathname.toLowerCase();
-                if (currentPath.includes('/login') || currentPath.includes('/signup') || currentPath === basePath || currentPath === `${basePath}/`) {
-                  window.history.replaceState({ appReady: true }, document.title, basePath || '/');
+      <Suspense fallback={<AppBootSkeleton />}>
+        <FinanceProvider key={user.id}>
+          <DataLoaderReporter onDataReady={() => setIsDataReady(true)} />
+          <FullScreenLoader
+            isDataReady={isDataReady}
+            isDemo={Boolean(user?.isDemoUser)}
+            onComplete={() => {
+              setLoaderDone(true);
+              try {
+                const redirect = sessionStorage.getItem('kampuskash_redirect_after_auth');
+                if (redirect) {
+                  sessionStorage.removeItem('kampuskash_redirect_after_auth');
+                  window.history.replaceState({ appReady: true }, document.title, redirect);
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                } else {
+                  const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+                  const currentPath = window.location.pathname.toLowerCase();
+                  if (currentPath.includes('/login') || currentPath.includes('/signup') || currentPath === basePath || currentPath === `${basePath}/`) {
+                    window.history.replaceState({ appReady: true }, document.title, basePath || '/');
+                  }
                 }
-              }
-            } catch {}
-          }}
-        />
-      </FinanceProvider>
+              } catch {}
+            }}
+          />
+        </FinanceProvider>
+      </Suspense>
     );
   }
 
   return (
-    <FinanceProvider key={user.id}>
-      <AppContent />
-    </FinanceProvider>
+    <Suspense fallback={<AppBootSkeleton />}>
+      <FinanceProvider key={user.id}>
+        <AppContent />
+      </FinanceProvider>
+    </Suspense>
   );
 }
 

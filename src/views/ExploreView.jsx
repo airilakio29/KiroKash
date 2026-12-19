@@ -68,9 +68,31 @@ const ExploreMap = lazy(loadExploreMap);
 
 function MapLoadingSkeleton() {
   return (
-    <div className="explore-map-skeleton">
-      <div className="skeleton-spinner"></div>
-      <div className="skeleton-text">Loading map tiles and venues...</div>
+    <div className="explore-map-skeleton" aria-busy="true" aria-label="Loading campus map">
+      <div className="skeleton-shimmer" style={{ width: '100%', height: '100%', borderRadius: '14px', position: 'relative' }}>
+        <div
+          style={{
+            position: 'absolute',
+            top: '14px',
+            left: '14px',
+            width: '112px',
+            height: '38px',
+            borderRadius: '999px',
+            background: 'rgba(255, 255, 255, 0.1)'
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '14px',
+            left: '14px',
+            width: '210px',
+            height: '30px',
+            borderRadius: '12px',
+            background: 'rgba(255, 255, 255, 0.08)'
+          }}
+        />
+      </div>
     </div>
   );
 }

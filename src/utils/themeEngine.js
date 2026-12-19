@@ -556,7 +556,9 @@ export function applyThemeTokens(themeConfig) {
     : { tokens: preset.tokens, isDark: preset.isDark };
 
   Object.entries(tokens).forEach(([prop, val]) => {
-    root.style.setProperty(prop, val);
+    if (root.style.getPropertyValue(prop) !== val) {
+      root.style.setProperty(prop, val);
+    }
   });
   root.style.colorScheme = isDark ? 'dark' : 'light';
 

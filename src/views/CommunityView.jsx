@@ -1,7 +1,9 @@
 import '../styles/community.css';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { runOptimisticMutation } from '../utils/optimisticSync';
 import {
   useSocialWallet,
   getStoredPitchSpots,
@@ -23,9 +25,12 @@ import { SPOT_FEED_NAME } from '../config/appConstants';
 import { generateDemoThreads } from '../demo/demoData';
 import CommunityFilters from '../components/community/CommunityFilters';
 import ThreadCard from '../components/community/ThreadCard';
-import CreateThreadModal from '../components/community/CreateThreadModal';
-import ThreadDetailModal from '../components/community/ThreadDetailModal';
+import { SkeletonBox } from '../components/Skeleton';
+import { VirtualList, chunkIntoRows } from '../components/VirtualList';
 import { useDeferredMount } from '../hooks/useAnimatedPresence';
+
+const CreateThreadModal = lazy(() => import('../components/community/CreateThreadModal'));
+const ThreadDetailModal = lazy(() => import('../components/community/ThreadDetailModal'));
 import {
   Utensils,
   Plus,
@@ -38,8 +43,25 @@ import {
 
 export default function CommunityView({ onNavigateToExplore, initialSearchQuery = '' }) {
   const { user } = useAuth();
+  const { showError } = useToast();
   const finance = useFinance() || {};
   const socialWallet = useSocialWallet() || {};
+  const feedContainerRef = useRef(null);
+  const [gridColumns, setGridColumns] = useState(1);
+
+  useEffect(() => {
+    const el = feedContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const syncCols = () => {
+      const width = el.clientWidth || 360;
+      const cols = width >= 1020 ? 3 : width >= 660 ? 2 : 1;
+      setGridColumns((prev) => (prev === cols ? prev : cols));
+    };
+    syncCols();
+    const ro = new ResizeObserver(syncCols);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const {
     publicProfile,
@@ -256,18 +278,33 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
           showToast('Sila log masuk untuk mengundi ulasan.');
           return;
         }
-        try {
-          const isNowVoted = await toggleFirestoreCommunityVote(threadId, user.id || user.uid);
-          setLiveUserUpvotes((prev) => {
-            const next = new Set(prev);
-            if (isNowVoted) next.add(threadId);
-            else next.delete(threadId);
-            return next;
-          });
-        } catch (err) {
-          console.error('Upvote error:', err);
-          showToast('Gagal mengemas kini undian.');
-        }
+        const prevUpvotes = new Set(liveUserUpvotes);
+        const prevLiveThreads = liveThreads;
+        const delta = alreadyUpvoted ? -1 : 1;
+        await runOptimisticMutation({
+          applyOptimistic: () => {
+            setLiveUserUpvotes((prev) => {
+              const next = new Set(prev);
+              if (alreadyUpvoted) next.delete(threadId);
+              else next.add(threadId);
+              return next;
+            });
+            setLiveThreads((prev) =>
+              prev.map((t) =>
+                t.id === threadId
+                  ? { ...t, upvotesCount: Math.max(0, Number(t.upvotesCount || 0) + delta) }
+                  : t
+              )
+            );
+          },
+          syncRemote: () => toggleFirestoreCommunityVote(threadId, user.id || user.uid),
+          rollback: () => {
+            setLiveUserUpvotes(prevUpvotes);
+            setLiveThreads(prevLiveThreads);
+          },
+          onError: (msg) => showError(msg),
+          errorMessage: 'Could not update vote in cloud. Reverted.'
+        });
       }
 
       if (!alreadyUpvoted && targetSpot && user?.id && targetSpot.authorId !== user.id && notifySocialInteraction) {
@@ -283,7 +320,7 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
         });
       }
     },
-    [isDemo, isShowingStarterFallbacks, finance, user, showToast, allThreads, userUpvotesSet, notifySocialInteraction, publicProfile]
+    [isDemo, isShowingStarterFallbacks, finance, user, showToast, showError, liveUserUpvotes, liveThreads, allThreads, userUpvotesSet, notifySocialInteraction, publicProfile]
   );
 
   // Toggle Save / Bookmark Handler
@@ -296,10 +333,11 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
     [toggleSave, showToast]
   );
 
-  // Create or Update Thread Handler
+  // Create or Update Thread Handler (Optimistic UI + Background Firestore Sync + Rollback)
   const handleCreateThread = useCallback(
     async (formData, editingSpotId = null) => {
       if (editingSpotId) {
+        const prevThreads = liveThreads;
         const pitchSpots = getStoredPitchSpots();
         if (pitchSpots.some((s) => s.id === editingSpotId)) {
           saveStoredPitchSpots(
@@ -308,11 +346,23 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
             )
           );
         }
-        if (!isDemo && user) {
-          await updateFirestoreCommunityThread(editingSpotId, user, formData).catch(() => {});
-        }
         setEditingSpot(null);
         showToast('Spot berjaya dikemaskini!');
+        if (!isDemo && user) {
+          runOptimisticMutation({
+            applyOptimistic: () => {
+              setLiveThreads((prev) =>
+                prev.map((t) => (t.id === editingSpotId ? migrateLegacyThreadToSpot({ ...t, ...formData }) : t))
+              );
+            },
+            syncRemote: () => updateFirestoreCommunityThread(editingSpotId, user, formData),
+            rollback: () => {
+              setLiveThreads(prevThreads);
+            },
+            onError: (msg) => showError(msg),
+            errorMessage: 'Failed to save spot edit to cloud. Reverted changes.'
+          });
+        }
         return;
       }
 
@@ -324,15 +374,33 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
         return;
       }
 
-      try {
-        await createFirestoreCommunityThread(user, formData);
-        showToast(`${SPOT_FEED_NAME} berjaya dikongsi ke komuniti!`);
-      } catch (err) {
-        console.error('Create thread error:', err);
-        throw err;
-      }
+      const tempId = `optimistic-spot-${Date.now()}`;
+      const prevThreads = liveThreads;
+      const optimisticSpot = migrateLegacyThreadToSpot({
+        ...formData,
+        id: tempId,
+        authorId: user?.id || user?.uid || 'me',
+        authorName: publicProfile?.displayName || user?.username || 'Pelajar',
+        authorUsername: publicProfile?.handle || user?.handle || 'student',
+        createdAt: new Date().toISOString(),
+        upvotesCount: 0,
+        repliesCount: 0
+      });
+
+      showToast(`${SPOT_FEED_NAME} berjaya dikongsi ke komuniti!`);
+      runOptimisticMutation({
+        applyOptimistic: () => {
+          setLiveThreads((prev) => [optimisticSpot, ...prev]);
+        },
+        syncRemote: () => createFirestoreCommunityThread(user, formData),
+        rollback: () => {
+          setLiveThreads(prevThreads);
+        },
+        onError: (msg) => showError(msg),
+        errorMessage: 'Could not publish spot to cloud. Removed draft.'
+      });
     },
-    [isDemo, finance, user, showToast]
+    [isDemo, finance, user, publicProfile, liveThreads, showToast, showError]
   );
 
   const handleDeleteSpot = useCallback(
@@ -341,17 +409,28 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
       if (typeof window !== 'undefined' && !window.confirm(`Padam spot "${spot.title}"?`)) {
         return;
       }
+      const prevThreads = liveThreads;
       const pitchSpots = getStoredPitchSpots();
       if (pitchSpots.some((s) => s.id === spot.id)) {
         saveStoredPitchSpots(pitchSpots.filter((s) => s.id !== spot.id));
       }
-      if (!isDemo && user) {
-        await deleteFirestoreCommunityThread(spot.id, user).catch(() => {});
-      }
       setSelectedThread(null);
       showToast('Spot telah dipadam.');
+      if (!isDemo && user) {
+        runOptimisticMutation({
+          applyOptimistic: () => {
+            setLiveThreads((prev) => prev.filter((t) => t.id !== spot.id));
+          },
+          syncRemote: () => deleteFirestoreCommunityThread(spot.id, user),
+          rollback: () => {
+            setLiveThreads(prevThreads);
+          },
+          onError: (msg) => showError(msg),
+          errorMessage: 'Could not delete spot from cloud. Restored.'
+        });
+      }
     },
-    [isDemo, user, showToast]
+    [isDemo, user, liveThreads, showToast, showError]
   );
 
   // One-click Seed Starter Spots into Live Firestore
@@ -502,10 +581,45 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
     setLocationMessage('');
   };
 
-  const handleOpenAuthorProfile = (authorIdentifier) => {
+  const handleOpenAuthorProfile = useCallback((authorIdentifier) => {
     if (!authorIdentifier || !setSelectedPublicProfileId) return;
     setSelectedPublicProfileId(authorIdentifier);
-  };
+  }, [setSelectedPublicProfileId]);
+
+  const handleSelectThread = useCallback((t) => {
+    setSelectedThread(t);
+  }, []);
+
+  const feedRows = useMemo(
+    () => chunkIntoRows(filteredThreads, gridColumns),
+    [filteredThreads, gridColumns]
+  );
+
+  const renderFeedRow = useCallback(
+    (rowItems) => (
+      <div
+        className="community-cards-grid"
+        style={{
+          gridTemplateColumns: gridColumns === 1 ? 'minmax(0, 1fr)' : `repeat(${gridColumns}, minmax(0, 1fr))`
+        }}
+      >
+        {rowItems.map((thread) => (
+          <ThreadCard
+            key={thread.id}
+            thread={thread}
+            isUpvoted={userUpvotesSet.has(thread.id)}
+            isSaved={savedSpotIds.includes(thread.id)}
+            onToggleUpvote={handleToggleUpvote}
+            onToggleSave={handleToggleSave}
+            onClick={handleSelectThread}
+            onOpenAuthorProfile={handleOpenAuthorProfile}
+            onReport={handleReportThread}
+          />
+        ))}
+      </div>
+    ),
+    [gridColumns, userUpvotesSet, savedSpotIds, handleToggleUpvote, handleToggleSave, handleSelectThread, handleOpenAuthorProfile, handleReportThread]
+  );
 
   return (
     <div className="community-page-wrapper">
@@ -603,11 +717,26 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
       />
 
       {/* Main Threads Content Grid */}
-      <div className="community-feed-container">
+      <div className="community-feed-container" ref={feedContainerRef}>
         {isLoadingLive || !isFeedReady ? (
-          <div className="community-loading-state">
-            <div className="community-spinner" />
-            <p>Memuat turun ulasan {SPOT_FEED_NAME}...</p>
+          <div className="community-cards-grid" aria-busy="true" aria-label={`Memuat turun ulasan ${SPOT_FEED_NAME}`}>
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', minHeight: '215px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <SkeletonBox width="36px" height="36px" borderRadius="50%" />
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                    <SkeletonBox width="48%" height="14px" />
+                    <SkeletonBox width="32%" height="11px" />
+                  </div>
+                </div>
+                <SkeletonBox width="82%" height="18px" />
+                <SkeletonBox width="100%" height="46px" borderRadius="8px" />
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto' }}>
+                  <SkeletonBox width="30%" height="26px" borderRadius="8px" />
+                  <SkeletonBox width="24%" height="26px" borderRadius="8px" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : liveError ? (
           <div className="community-error-card">
@@ -653,61 +782,64 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
             </div>
           </div>
         ) : (
-          <div className="community-cards-grid">
-            {filteredThreads.map((thread) => (
-              <ThreadCard
-                key={thread.id}
-                thread={thread}
-                isUpvoted={userUpvotesSet.has(thread.id)}
-                isSaved={savedSpotIds.includes(thread.id)}
-                onToggleUpvote={handleToggleUpvote}
-                onToggleSave={handleToggleSave}
-                onClick={(t) => setSelectedThread(t)}
-                onOpenAuthorProfile={handleOpenAuthorProfile}
-                onReport={handleReportThread}
-              />
-            ))}
-          </div>
+          <VirtualList
+            items={feedRows}
+            estimateItemHeight={260}
+            overscan={4}
+            virtualizeThreshold={8}
+            gap={16}
+            getItemKey={(row) => row.map((t) => t.id).join('_')}
+            renderItem={renderFeedRow}
+            ariaLabel={`${SPOT_FEED_NAME} feed`}
+          />
         )}
       </div>
 
       {/* Create / Edit Thread Modal */}
-      <CreateThreadModal
-        isOpen={isCreateModalOpen}
-        editingSpot={editingSpot}
-        onClose={() => {
-          setIsCreateModalOpen(false);
-          setEditingSpot(null);
-        }}
-        onSubmit={handleCreateThread}
-        user={user}
-      />
+      {isCreateModalOpen && (
+        <Suspense fallback={null}>
+          <CreateThreadModal
+            isOpen={isCreateModalOpen}
+            editingSpot={editingSpot}
+            onClose={() => {
+              setIsCreateModalOpen(false);
+              setEditingSpot(null);
+            }}
+            onSubmit={handleCreateThread}
+            user={user}
+          />
+        </Suspense>
+      )}
 
       {/* Thread Detail Modal */}
-      <ThreadDetailModal
-        thread={selectedThread}
-        isOpen={Boolean(selectedThread)}
-        onClose={() => setSelectedThread(null)}
-        isUpvoted={selectedThread ? userUpvotesSet.has(selectedThread.id) : false}
-        isSaved={selectedThread ? savedSpotIds.includes(selectedThread.id) : false}
-        currentUserId={user?.id || user?.uid}
-        onToggleUpvote={handleToggleUpvote}
-        onToggleSave={handleToggleSave}
-        onAddReply={handleAddReply}
-        onReport={handleReportThread}
-        onEditSpot={(spot) => {
-          setSelectedThread(null);
-          setEditingSpot(spot);
-          setIsCreateModalOpen(true);
-        }}
-        onDeleteSpot={handleDeleteSpot}
-        onOpenAuthorProfile={(authorId) => {
-          setSelectedThread(null);
-          handleOpenAuthorProfile(authorId);
-        }}
-        replies={activeReplies}
-        user={user}
-      />
+      {selectedThread && (
+        <Suspense fallback={null}>
+          <ThreadDetailModal
+            thread={selectedThread}
+            isOpen={Boolean(selectedThread)}
+            onClose={() => setSelectedThread(null)}
+            isUpvoted={selectedThread ? userUpvotesSet.has(selectedThread.id) : false}
+            isSaved={selectedThread ? savedSpotIds.includes(selectedThread.id) : false}
+            currentUserId={user?.id || user?.uid}
+            onToggleUpvote={handleToggleUpvote}
+            onToggleSave={handleToggleSave}
+            onAddReply={handleAddReply}
+            onReport={handleReportThread}
+            onEditSpot={(spot) => {
+              setSelectedThread(null);
+              setEditingSpot(spot);
+              setIsCreateModalOpen(true);
+            }}
+            onDeleteSpot={handleDeleteSpot}
+            onOpenAuthorProfile={(authorId) => {
+              setSelectedThread(null);
+              handleOpenAuthorProfile(authorId);
+            }}
+            replies={activeReplies}
+            user={user}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

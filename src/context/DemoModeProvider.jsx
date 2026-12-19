@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { FinanceContext, useFinance } from './FinanceContext';
+import { FinanceContext, useFinance } from './financeContextCore';
 import { generateDemoDataset } from '../demo/demoData';
 import {
   calculateTotalIncome,

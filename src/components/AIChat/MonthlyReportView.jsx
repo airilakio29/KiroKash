@@ -17,7 +17,6 @@ import { useFinance } from '../../context/FinanceContext';
 import { useToast } from '../../context/ToastContext';
 import { auth } from '../../firebase';
 import { fetchFinancialInsights } from '../../services/aiService';
-import { generateMonthlyIntelligencePDF } from '../../utils/pdfExport';
 
 export default function MonthlyReportView() {
   const { user } = useAuth();
@@ -72,10 +71,11 @@ export default function MonthlyReportView() {
     loadReport(selectedMonth);
   }, [selectedMonth, financeData?.transactions, financeData?.budgets]);
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (!reportData) return;
     setIsExporting(true);
     try {
+      const { generateMonthlyIntelligencePDF } = await import('../../utils/pdfExport');
       generateMonthlyIntelligencePDF({
         reportData,
         user

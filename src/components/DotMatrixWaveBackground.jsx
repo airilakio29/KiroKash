@@ -94,9 +94,10 @@ export default function DotMatrixWaveBackground({
       width = window.innerWidth || 1280;
       height = window.innerHeight || 800;
       isMobile = width < 768;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      spacing = isMobile ? 13 : 11;
-      baseRadius = isMobile ? 1.85 : 1.95;
+      // Keep DPR capped at 1 on mobile to dramatically cut main-thread canvas fill cost
+      dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      spacing = isMobile ? 20 : 12;
+      baseRadius = isMobile ? 2.0 : 1.95;
 
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
@@ -146,6 +147,7 @@ export default function DotMatrixWaveBackground({
             ALPHA_BUCKETS - 1,
             Math.max(0, Math.floor(crest * (ALPHA_BUCKETS - 0.001)))
           );
+          if (alphaIdx === 0) continue;
 
           // Micro-prism chromatic phase per dot + sweeping wave hue shift
           const huePhase =
@@ -159,9 +161,14 @@ export default function DotMatrixWaveBackground({
           const r = baseRadius * (0.78 + crest * 0.36);
 
           ctx.fillStyle = STYLE_LUT[hueIdx][alphaIdx];
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, twoPi);
-          ctx.fill();
+          if (isMobile) {
+            const size = r * 1.9;
+            ctx.fillRect(x - r, y - r, size, size);
+          } else {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, twoPi);
+            ctx.fill();
+          }
         }
       }
     };
@@ -172,8 +179,8 @@ export default function DotMatrixWaveBackground({
         return;
       }
 
-      // Throttle gently on mobile (~30fps) while keeping desktop crisp 60fps
-      const minFrameMs = isMobile ? 32 : 16;
+      // Throttle gently on mobile (~18fps) while keeping desktop smooth (~40fps) without CPU saturation
+      const minFrameMs = isMobile ? 55 : 24;
       if (now - lastRenderTs >= minFrameMs) {
         lastRenderTs = now;
         const elapsedSec = (now - startTs) * 0.001;
@@ -233,9 +240,32 @@ export default function DotMatrixWaveBackground({
       }
     };
 
+    let deferTimerId = null;
+    let deferIdleId = null;
+
     configureSize();
     drawFrame(2.4);
-    startLoop();
+
+    // Defer continuous rAF wave loop until after initial paint & hydration settle
+    if (!reducedMotion) {
+      const startWhenIdle = () => {
+        deferTimerId = null;
+        if (typeof window.requestIdleCallback === 'function') {
+          deferIdleId = window.requestIdleCallback(
+            () => {
+              deferIdleId = null;
+              startTs = performance.now();
+              startLoop();
+            },
+            { timeout: 800 }
+          );
+        } else {
+          startTs = performance.now();
+          startLoop();
+        }
+      };
+      deferTimerId = window.setTimeout(startWhenIdle, isMobile ? 1600 : 350);
+    }
 
     // Expose resume trigger cleanly for paused prop changes
     canvas.__kashDotResume = () => {
@@ -258,6 +288,10 @@ export default function DotMatrixWaveBackground({
 
     return () => {
       stopLoop();
+      if (deferTimerId) window.clearTimeout(deferTimerId);
+      if (deferIdleId && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(deferIdleId);
+      }
       delete canvas.__kashDotResume;
       if (resizeTimer) window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', handleResize);

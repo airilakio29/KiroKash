@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import {
   ArrowRight,
   Sparkles,
@@ -13,14 +13,37 @@ import {
   Moon,
   UtensilsCrossed
 } from 'lucide-react';
+import '../styles/landing.css';
 import KashLogo from './KashLogo';
 import KashAIIcon from './AIChat/KashAIIcon';
 import DotMatrixWaveBackground from './DotMatrixWaveBackground';
-import MobilePhoneShowcase from './MobilePhoneShowcase';
+const MobilePhoneShowcase = lazy(() => import('./MobilePhoneShowcase'));
 
 export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, currentTheme, onToggleTheme }) {
   const heroBgRef = useRef(null);
+  const showcaseSentinelRef = useRef(null);
   const [isWavePaused, setIsWavePaused] = useState(false);
+  const [shouldMountShowcase, setShouldMountShowcase] = useState(false);
+
+  // Defer below-the-fold phone showcase until user scrolls near it
+  useEffect(() => {
+    const el = showcaseSentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldMountShowcase(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldMountShowcase(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '260px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Smoothly fade the hero dot-matrix into solid #09090B on scroll & pause canvas off-screen
   useEffect(() => {
@@ -47,7 +70,9 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
       }
     };
 
-    syncScrollFade();
+    if ((window.scrollY || 0) > 1) {
+      syncScrollFade();
+    }
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     return () => {
@@ -289,8 +314,14 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
         </div>
       </header>
 
-      {/* Floating Dual-Phone Mobile Showcase */}
-      <MobilePhoneShowcase onTryDemo={onTryDemo} />
+      {/* Floating Dual-Phone Mobile Showcase (deferred until scrolled near viewport) */}
+      <div ref={showcaseSentinelRef} style={{ minHeight: shouldMountShowcase ? undefined : 520 }}>
+        {shouldMountShowcase && (
+          <Suspense fallback={<div style={{ minHeight: 520 }} aria-hidden="true" />}>
+            <MobilePhoneShowcase onTryDemo={onTryDemo} />
+          </Suspense>
+        )}
+      </div>
 
       {/* Feature Pillars */}
       <section id="features" className="landing-features">
@@ -420,641 +451,7 @@ export default function LandingPage({ onOpenLogin, onOpenSignup, onTryDemo, curr
         </div>
       </footer>
 
-      {/* Scoped Modern Fintech Styles */}
-      <style>{`
-        .landing-page-wrapper {
-          min-height: 100vh;
-          width: 100%;
-          background: transparent;
-          color: var(--text-main);
-          font-family: var(--font-sans);
-          overflow-x: clip;
-          overflow-y: visible;
-          position: relative;
-        }
-
-        .landing-hero,
-        .dual-phone-section,
-        .landing-features,
-        .landing-benefits,
-        .landing-cta-banner,
-        .landing-footer {
-          position: relative;
-          z-index: 1;
-        }
-
-        [data-theme="dark"] .landing-nav {
-          background: rgba(9, 9, 11, 0.64);
-        }
-
-        /* Nav */
-        .landing-nav {
-          position: sticky;
-          top: 0;
-          z-index: 100;
-          background: color-mix(in srgb, var(--bg-app) 88%, transparent);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          border-bottom: 1px solid var(--border-light);
-        }
-
-        .landing-nav-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 0.85rem 1.5rem;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .landing-nav-links {
-          display: flex;
-          align-items: center;
-          gap: 1.5rem;
-        }
-
-        .nav-link {
-          color: var(--text-muted);
-          font-weight: 600;
-          font-size: 0.9rem;
-          text-decoration: none;
-          transition: color var(--transition-fast);
-        }
-
-        .nav-link:hover {
-          color: var(--text-main);
-        }
-
-        .landing-nav-actions {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .theme-toggle-btn {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          color: var(--text-main);
-          width: 38px;
-          height: 38px;
-          border-radius: var(--radius-md);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-        }
-
-        .theme-toggle-btn:hover {
-          background: var(--bg-card-subtle);
-          border-color: var(--border-focus);
-        }
-
-        /* Hero */
-        .landing-hero {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 4.5rem 1.5rem 3rem 1.5rem;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          text-align: center;
-        }
-
-        .hero-content {
-          max-width: 800px;
-          margin: 0 auto;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        }
-
-        .hero-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          padding: 0.4rem 0.95rem;
-          border-radius: 9999px;
-          font-size: 0.82rem;
-          font-weight: 600;
-          color: var(--text-muted);
-          box-shadow: var(--shadow-sm);
-          margin-bottom: 1.5rem;
-        }
-
-        .hero-headline {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: clamp(2.4rem, 6vw, 3.8rem);
-          font-weight: 800;
-          line-height: 1.15;
-          letter-spacing: -0.03em;
-          color: var(--text-main);
-          margin-bottom: 1.25rem;
-        }
-
-        .highlight-text {
-          background: linear-gradient(135deg, var(--primary) 0%, var(--primary-badge) 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-        }
-
-        .hero-subhead {
-          font-size: clamp(1.05rem, 2vw, 1.25rem);
-          line-height: 1.6;
-          color: var(--text-muted);
-          max-width: 680px;
-          margin-bottom: 2.25rem;
-        }
-
-        .hero-cta-group {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 1rem;
-          flex-wrap: wrap;
-          margin-bottom: 1.75rem;
-        }
-
-        .hero-btn-main {
-          padding: 0.85rem 1.75rem;
-          font-size: 1.05rem;
-          font-weight: 700;
-          border-radius: var(--radius-md);
-          gap: 0.65rem;
-          box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
-        }
-
-        .hero-btn-sub {
-          padding: 0.85rem 1.5rem;
-          font-size: 1rem;
-          font-weight: 600;
-          border-radius: var(--radius-md);
-          background: var(--bg-card);
-        }
-
-        .hero-perks-row {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 1.5rem;
-          flex-wrap: wrap;
-          font-size: 0.85rem;
-          color: var(--text-muted);
-        }
-
-        .hero-perk-item {
-          display: flex;
-          align-items: center;
-          gap: 0.4rem;
-        }
-
-        .perk-icon {
-          color: var(--income);
-        }
-
-        /* Mockup */
-        .hero-mockup-wrapper {
-          width: 100%;
-          max-width: 1040px;
-          margin-top: 3.5rem;
-        }
-
-        .mockup-frame {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius-xl);
-          box-shadow: var(--shadow-modal);
-          overflow: hidden;
-          text-align: left;
-        }
-
-        .mockup-top-bar {
-          background: var(--bg-card-subtle);
-          border-bottom: 1px solid var(--border-light);
-          padding: 0.75rem 1rem;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .mockup-dots {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .dot {
-          width: 10px;
-          height: 10px;
-          border-radius: 50%;
-        }
-
-        .dot-red { background: var(--expense); }
-        .dot-yellow { background: var(--warning); }
-        .dot-green { background: var(--income); }
-
-        .mockup-search-pill {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          padding: 0.25rem 1.25rem;
-          border-radius: 9999px;
-          font-size: 0.78rem;
-          color: var(--text-muted);
-          font-family: var(--font-mono);
-        }
-
-        .mockup-badge {
-          font-size: 0.72rem;
-          font-weight: 700;
-          padding: 0.2rem 0.6rem;
-          background: rgba(16, 185, 129, 0.15);
-          color: var(--income);
-          border-radius: 9999px;
-        }
-
-        .mockup-body {
-          padding: 1.5rem;
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-          background: var(--bg-app);
-        }
-
-        .mockup-metric-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-          gap: 1rem;
-        }
-
-        .mockup-card {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius-lg);
-          padding: 1.2rem;
-          box-shadow: var(--shadow-sm);
-        }
-
-        .m-card-label {
-          font-size: 0.8rem;
-          font-weight: 600;
-          color: var(--text-muted);
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-          margin-bottom: 0.4rem;
-        }
-
-        .m-card-val {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: 1.6rem;
-          font-weight: 800;
-          color: var(--text-main);
-          font-variant-numeric: tabular-nums;
-          letter-spacing: -0.02em;
-        }
-
-        .text-primary {
-          color: var(--primary);
-        }
-
-        .m-card-sub {
-          font-size: 0.78rem;
-          color: var(--text-muted);
-          margin-top: 0.35rem;
-        }
-
-        .text-income {
-          color: var(--income);
-          font-weight: 600;
-        }
-
-        .m-progress-bar {
-          height: 8px;
-          background: var(--bg-card-subtle);
-          border-radius: 9999px;
-          margin-top: 0.65rem;
-          overflow: hidden;
-        }
-
-        .m-progress-fill {
-          height: 100%;
-          background: var(--income);
-          border-radius: 9999px;
-        }
-
-        .mockup-split-row {
-          display: grid;
-          grid-template-columns: 1fr 1.3fr;
-          gap: 1rem;
-        }
-
-        .mockup-subcard {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius-lg);
-          padding: 1.25rem;
-          box-shadow: var(--shadow-sm);
-        }
-
-        .mockup-card-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: 0.95rem;
-          font-weight: 700;
-          color: var(--text-main);
-          margin-bottom: 1rem;
-          padding-bottom: 0.65rem;
-          border-bottom: 1px solid var(--border-light);
-        }
-
-        .mockup-badge-tiny {
-          font-size: 0.7rem;
-          padding: 0.15rem 0.5rem;
-          background: var(--bg-card-subtle);
-          border-radius: 9999px;
-          color: var(--text-muted);
-        }
-
-        .mockup-interactive-link {
-          background: none;
-          border: none;
-          color: var(--primary);
-          font-size: 0.8rem;
-          font-weight: 600;
-          cursor: pointer;
-          text-decoration: underline;
-        }
-
-        .mockup-account-item,
-        .mockup-tx-item {
-          display: flex;
-          align-items: center;
-          gap: 0.85rem;
-          padding: 0.65rem 0;
-          border-bottom: 1px solid var(--border-light);
-        }
-
-        .mockup-account-item:last-child,
-        .mockup-tx-item:last-child {
-          border-bottom: none;
-        }
-
-        .acc-icon-pill,
-        .tx-icon-pill {
-          width: 36px;
-          height: 36px;
-          border-radius: var(--radius-md);
-          background: var(--bg-card-subtle);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 1.1rem;
-          flex-shrink: 0;
-        }
-
-        .acc-info,
-        .tx-info {
-          flex: 1;
-          min-width: 0;
-        }
-
-        .acc-name,
-        .tx-title {
-          font-size: 0.88rem;
-          font-weight: 600;
-          color: var(--text-main);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        .acc-type,
-        .tx-cat {
-          font-size: 0.75rem;
-          color: var(--text-muted);
-        }
-
-        .acc-bal,
-        .tx-amt {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: 0.92rem;
-          font-weight: 700;
-          font-variant-numeric: tabular-nums;
-          flex-shrink: 0;
-        }
-
-        .tx-amt.expense { color: var(--expense); }
-        .tx-amt.income { color: var(--income); }
-
-        /* Features Section */
-        .landing-features {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 5rem 1.5rem;
-        }
-
-        .features-header {
-          text-align: center;
-          max-width: 640px;
-          margin: 0 auto 3.5rem auto;
-        }
-
-        .section-pill {
-          display: inline-block;
-          font-size: 0.8rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          color: var(--primary);
-          margin-bottom: 0.75rem;
-        }
-
-        .section-title {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: clamp(1.8rem, 4vw, 2.5rem);
-          font-weight: 800;
-          color: var(--text-main);
-          letter-spacing: -0.02em;
-          margin-bottom: 1rem;
-        }
-
-        .section-subtitle {
-          font-size: 1rem;
-          color: var(--text-muted);
-          line-height: 1.6;
-        }
-
-        .features-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-          gap: 1.5rem;
-        }
-
-        .feature-card {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius-lg);
-          padding: 1.75rem;
-          box-shadow: var(--shadow-sm);
-          transition: transform var(--transition-fast), border-color var(--transition-fast);
-        }
-
-        .feature-card:hover {
-          transform: translateY(-2px);
-          border-color: var(--primary);
-        }
-
-        .feature-icon-wrapper {
-          width: 48px;
-          height: 48px;
-          border-radius: var(--radius-md);
-          background: var(--bg-card-subtle);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-bottom: 1.25rem;
-        }
-
-        .feature-card-title {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: 1.15rem;
-          font-weight: 700;
-          color: var(--text-main);
-          margin-bottom: 0.65rem;
-        }
-
-        .feature-card-desc {
-          font-size: 0.9rem;
-          color: var(--text-muted);
-          line-height: 1.6;
-        }
-
-        /* Bottom CTA */
-        .landing-cta-banner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 2rem 1.5rem 5rem 1.5rem;
-        }
-
-        .cta-banner-card {
-          background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card-subtle) 100%);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius-xl);
-          padding: 3.5rem 2rem;
-          text-align: center;
-          box-shadow: var(--shadow-card);
-        }
-
-        .cta-title {
-          font-family: 'Plus Jakarta Sans', var(--font-sans);
-          font-size: clamp(1.8rem, 4vw, 2.4rem);
-          font-weight: 800;
-          color: var(--text-main);
-          margin-bottom: 0.85rem;
-        }
-
-        .cta-desc {
-          font-size: 1.05rem;
-          color: var(--text-muted);
-          max-width: 580px;
-          margin: 0 auto 2rem auto;
-        }
-
-        .cta-buttons {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 1rem;
-          flex-wrap: wrap;
-        }
-
-        .cta-btn-demo {
-          padding: 0.85rem 1.75rem;
-          font-size: 1.05rem;
-          font-weight: 700;
-          gap: 0.65rem;
-        }
-
-        .cta-btn-signup {
-          padding: 0.85rem 1.5rem;
-          font-size: 1rem;
-          font-weight: 600;
-          background: var(--bg-card);
-        }
-
-        /* Footer */
-        .landing-footer {
-          border-top: 1px solid var(--border-light);
-          padding: 2rem 1.5rem;
-          background: var(--bg-card);
-        }
-
-        .footer-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 1rem;
-        }
-
-        .footer-tagline {
-          font-size: 0.85rem;
-          color: var(--text-muted);
-        }
-
-        .footer-actions {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .footer-link-btn {
-          background: none;
-          border: none;
-          color: var(--text-muted);
-          font-size: 0.85rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: color var(--transition-fast);
-        }
-
-        .footer-link-btn:hover {
-          color: var(--primary);
-        }
-
-        .footer-sep {
-          color: var(--border-light);
-        }
-
-        @media (max-width: 768px) {
-          .landing-nav-links {
-            display: none;
-          }
-          .nav-login-btn {
-            display: none;
-          }
-          .mockup-split-row {
-            grid-template-columns: 1fr;
-          }
-          .hero-cta-group {
-            flex-direction: column;
-            width: 100%;
-          }
-          .hero-btn-main,
-          .hero-btn-sub {
-            width: 100%;
-          }
-          .footer-inner {
-            flex-direction: column;
-            text-align: center;
-          }
-        }
-      `}</style>
+      {/* Scoped Modern Fintech Styles loaded statically via src/styles/landing.css (overflow-x: clip;) */}
     </div>
   );
 }
