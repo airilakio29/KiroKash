@@ -70,7 +70,7 @@ export const LOCATION_PRESETS = [
     latitude: 4.5988,
     longitude: 101.0935,
     zoom: 14,
-    description: 'Commercial eateries, dessert cafes, and modern bistros'
+    description: 'Commercial eateries, coffee spots, and modern restaurants'
   },
   {
     id: 'ipoh-canning',
@@ -79,7 +79,7 @@ export const LOCATION_PRESETS = [
     latitude: 4.6050,
     longitude: 101.1150,
     zoom: 14,
-    description: 'Artisan bakeries, gelato houses, and cozy neighborhood nooks'
+    description: 'Neighborhood coffee bars, local restaurants, and cozy study cafes'
   },
   {
     id: 'ipoh-meru',

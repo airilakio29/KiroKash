@@ -12,19 +12,38 @@ import { DEFAULT_LOCATION, DEFAULT_SEARCH_RADIUS_METERS } from '../config/mapCon
 export const SAVED_VOUCHERS_KEY_PREFIX = 'student_tracker_saved_vouchers_';
 
 export const ALLOWED_MAP_CATEGORIES = ['Coffee/Cafe', 'Restaurant', 'Mamak'];
+const ALLOWED_MAP_CATEGORY_SET = new Set(ALLOWED_MAP_CATEGORIES);
 
-const EXCLUDED_CATEGORY_PATTERN = /\b(convenience|supermarket|hypermarket|grocer|groceries|minimart|mini[\s_-]*mart|7-eleven|familymart|kk[\s_-]*mart|99[\s_-]*speedmart|mynews)\b/i;
+const EXCLUDED_CATEGORY_PATTERN = /\b(convenience|supermarket|hypermarket|grocer|groceries|minimart|mini[\s_-]*mart|7-eleven|familymart|kk[\s_-]*mart|99[\s_-]*speedmart|mynews|dessert|desserts|ice[\s_-]*cream|gelato|confectionery|pastry|sweet[\s_-]*shop|candy|bakery|donut|doughnut|bubble[\s_-]*tea)\b/i;
+const EXCLUDED_SHOP_TAGS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_CUISINE_ONLY_PATTERN = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
 const MAMAK_PLACE_PATTERN = /\b(mamak|nasi[\s_-]*kandar|indian[\s_-]*muslim|roti[\s_-]*canai|pelita|q[\s_-]*bistro|vanggey|bismillah|khulafa|syed[\s_-]*bistro|nasi[\s_-]*ganja)\b/i;
 
 /**
- * Returns true if a place entry represents an excluded category (such as a convenience store
- * or supermarket) or is malformed, so it can be safely hidden without crashing.
+ * Returns true if a place entry represents an excluded category (such as a convenience store,
+ * supermarket, dessert shop, or bakery) or is malformed, so it can be safely hidden without crashing.
  */
 export function isExcludedMapPlace(place) {
   if (!place || typeof place !== 'object') return true;
   const rawCat = String(place.category || '').trim();
   const rawShop = String(place.tags?.shop || place.shop || '').toLowerCase();
-  if (rawShop === 'convenience' || rawShop === 'supermarket') return true;
+  const rawAmenity = String(place.tags?.amenity || place.amenity || '').toLowerCase();
+  const rawCuisine = String(place.tags?.cuisine || place.cuisine || '').trim();
+  if (EXCLUDED_SHOP_TAGS.has(rawShop)) return true;
+  if (rawAmenity === 'ice_cream') return true;
+  if (rawCuisine && EXCLUDED_CUISINE_ONLY_PATTERN.test(rawCuisine)) return true;
   if (rawCat && EXCLUDED_CATEGORY_PATTERN.test(rawCat)) return true;
   if (!rawCat && EXCLUDED_CATEGORY_PATTERN.test(String(place.name || ''))) return true;
   return false;
@@ -32,37 +51,40 @@ export function isExcludedMapPlace(place) {
 
 /**
  * Normalizes any place's category into one of the three supported campus map categories:
- * 'Coffee/Cafe', 'Restaurant', or 'Mamak'. Returns null for excluded places.
+ * 'Coffee/Cafe', 'Restaurant', or 'Mamak'. Returns null for excluded or unrecognized places.
  */
 export function resolveMapCategory(place) {
   if (isExcludedMapPlace(place)) return null;
-  const rawCat = String(place.category || '').trim().toLowerCase();
-  const text = `${place.name || ''} ${place.cuisine || ''} ${place.category || ''}`;
+  const rawCat = String(place.category || '').trim();
+  const rawCatLower = rawCat.toLowerCase();
+  const text = `${place.name || ''} ${place.cuisine || ''} ${rawCat}`;
 
-  if (rawCat === 'mamak' || MAMAK_PLACE_PATTERN.test(text)) {
+  if (rawCatLower === 'mamak' || MAMAK_PLACE_PATTERN.test(text)) {
     return 'Mamak';
   }
   if (
-    rawCat === 'coffee/cafe' ||
-    rawCat.includes('coffee') ||
-    rawCat.includes('cafe') ||
-    rawCat.includes('study') ||
-    rawCat.includes('bakery') ||
-    rawCat.includes('dessert')
+    rawCatLower === 'coffee/cafe' ||
+    rawCatLower.includes('coffee') ||
+    rawCatLower.includes('cafe') ||
+    rawCatLower.includes('kopitiam') ||
+    rawCatLower.includes('study')
   ) {
     return 'Coffee/Cafe';
   }
   if (
-    rawCat === 'restaurant' ||
-    rawCat.includes('restaurant') ||
-    rawCat.includes('local food') ||
-    rawCat.includes('hawker') ||
-    rawCat.includes('fast food') ||
-    rawCat.includes('food court') ||
-    rawCat.includes('halal') ||
-    rawCat.includes('dining')
+    rawCatLower === 'restaurant' ||
+    rawCatLower.includes('restaurant') ||
+    rawCatLower.includes('local food') ||
+    rawCatLower.includes('hawker') ||
+    rawCatLower.includes('fast food') ||
+    rawCatLower.includes('food court') ||
+    rawCatLower.includes('halal') ||
+    rawCatLower.includes('dining')
   ) {
     return 'Restaurant';
+  }
+  if (ALLOWED_MAP_CATEGORY_SET.has(rawCat)) {
+    return rawCat;
   }
   return null;
 }

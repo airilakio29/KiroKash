@@ -12,7 +12,7 @@
 
 import { db, collection, addDoc } from '../firebase.js';
 import { normalizeOsmElement, fetchRealNearbyBusinesses } from './osmOverpassService.js';
-import { calculateDistanceKm, isExcludedMapPlace } from './exploreService.js';
+import { calculateDistanceKm, isExcludedMapPlace, resolveMapCategory, ALLOWED_MAP_CATEGORIES } from './exploreService.js';
 import { getCellKey } from '../utils/geoCell.js';
 
 const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
@@ -63,13 +63,16 @@ async function getFromCrawler(path, { latitude, longitude, getIdToken, timeoutMs
 // On-device cache: the last few areas and the deal list, so revisits render
 // instantly while a background request checks for newer data.
 // ---------------------------------------------------------------------------
-const DEVICE_CACHE_KEY = 'kk_explore_cache_v1';
+const DEVICE_CACHE_KEY = 'kk_explore_cache_v2';
+const LEGACY_DEVICE_CACHE_KEY = 'kk_explore_cache_v1';
 const MAX_CACHED_CELLS = 6;
 const DEVICE_PLACES_MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 const DEVICE_DEALS_MAX_AGE_MS = 3 * 24 * 3600 * 1000;
 
 function readDeviceCache() {
   try {
+    // Clear legacy v1 cache that may still contain supermarket/convenience/dessert entries
+    localStorage.removeItem(LEGACY_DEVICE_CACHE_KEY);
     const parsed = JSON.parse(localStorage.getItem(DEVICE_CACHE_KEY) || 'null');
     if (parsed && typeof parsed === 'object') {
       return { places: parsed.places || {}, deals: parsed.deals || null };
@@ -108,8 +111,18 @@ function saveCellToDevice(cellKey, entry) {
 function toPlaces(elements, dataSource, latitude, longitude) {
   return elements
     .map((el) => normalizeOsmElement(el, latitude, longitude))
-    .filter((p) => p && !isExcludedMapPlace(p))
-    .map((p) => ({ ...p, source: 'openstreetmap', crawled: true, dataSource }));
+    .filter((p) => {
+      if (!p || isExcludedMapPlace(p)) return false;
+      const cat = resolveMapCategory(p);
+      return Boolean(cat && ALLOWED_MAP_CATEGORIES.includes(cat));
+    })
+    .map((p) => ({
+      ...p,
+      category: resolveMapCategory(p),
+      source: 'openstreetmap',
+      crawled: true,
+      dataSource
+    }));
 }
 
 async function fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs }) {

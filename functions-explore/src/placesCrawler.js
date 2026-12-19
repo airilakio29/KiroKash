@@ -30,7 +30,20 @@ out center tags 2000;`;
 }
 
 const ALLOWED_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'food_court']);
-const EXCLUDED_SHOPS = new Set(['convenience', 'supermarket', 'general', 'department_store', 'kiosk', 'mall']);
+const EXCLUDED_SHOPS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_CUISINE_ONLY_RE = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
 
 export function compactElement(el) {
   const lat = el.lat ?? el.center?.lat;
@@ -44,7 +57,9 @@ export function compactElement(el) {
   if (!tags.name && !tags['name:en'] && !tags['name:ms'] && !tags.brand) return null;
   const shop = (tags.shop || '').toLowerCase();
   const amenity = (tags.amenity || '').toLowerCase();
+  const cuisine = (tags.cuisine || '').trim().toLowerCase();
   if (EXCLUDED_SHOPS.has(shop) || !ALLOWED_AMENITIES.has(amenity)) return null;
+  if (cuisine && EXCLUDED_CUISINE_ONLY_RE.test(cuisine)) return null;
   return {
     type: el.type,
     id: el.id,

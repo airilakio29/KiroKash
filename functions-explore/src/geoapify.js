@@ -19,7 +19,33 @@ export const GEOAPIFY_CATEGORIES = [
 ];
 
 const FOOD_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'food_court']);
-const EXCLUDED_SHOPS = new Set(['convenience', 'supermarket', 'general', 'department_store', 'kiosk', 'mall']);
+const EXCLUDED_SHOPS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_GEOAPIFY_CATEGORIES = [
+  'commercial.supermarket',
+  'commercial.convenience',
+  'commercial.food_and_drink.bakery',
+  'commercial.food_and_drink.ice_cream_and_dessert',
+  'catering.ice_cream',
+  'catering.cafe.dessert',
+  'catering.cafe.ice_cream',
+  'catering.cafe.donut',
+  'catering.cafe.crepe',
+  'catering.cafe.waffle',
+  'catering.cafe.cake'
+];
+const EXCLUDED_CUISINE_ONLY_RE = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
 
 const OSM_TYPES = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' };
 
@@ -44,6 +70,16 @@ export function featureToElement(feature) {
   // Skip anything without an OpenStreetMap id: the app links each place to OSM.
   if (!osmType || !Number.isFinite(osmId) || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
 
+  // Skip excluded Geoapify categories (supermarkets, convenience stores, dessert/ice-cream/bakery shops)
+  const rawCats = Array.isArray(p.categories) ? p.categories : [];
+  if (
+    rawCats.some((c) =>
+      EXCLUDED_GEOAPIFY_CATEGORIES.some((ex) => c === ex || c.startsWith(`${ex}.`))
+    )
+  ) {
+    return null;
+  }
+
   const merged = {
     ...categoryToOsmTag(p.categories),
     ...raw,
@@ -67,10 +103,12 @@ export function featureToElement(feature) {
     if (typeof value === 'string' && value.trim()) tags[key] = value.trim().slice(0, 160);
   }
   if (!tags.name && !tags['name:en'] && !tags['name:ms'] && !tags.brand) return null;
-  // Coffee and food venues only (strictly exclude convenience stores and supermarkets).
+  // Coffee and food venues only (strictly exclude convenience stores, supermarkets, and dessert-only shops).
   const shop = (tags.shop || '').toLowerCase();
   const amenity = (tags.amenity || '').toLowerCase();
+  const cuisine = (tags.cuisine || '').trim().toLowerCase();
   if (EXCLUDED_SHOPS.has(shop) || !FOOD_AMENITIES.has(amenity)) return null;
+  if (cuisine && EXCLUDED_CUISINE_ONLY_RE.test(cuisine)) return null;
 
   return {
     type: osmType,

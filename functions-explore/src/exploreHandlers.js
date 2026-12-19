@@ -82,14 +82,29 @@ function guardMethod(req, res) {
 }
 
 const ALLOWED_PLACE_AMENITIES = new Set(['cafe', 'restaurant', 'fast_food', 'food_court']);
-const EXCLUDED_PLACE_SHOPS = new Set(['convenience', 'supermarket', 'general', 'department_store', 'kiosk', 'mall']);
-const EXCLUDED_DEAL_CATEGORY_RE = /\b(convenience|supermarket|hypermarket|grocer|groceries|minimart)\b/i;
+const EXCLUDED_PLACE_SHOPS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_CUISINE_ONLY_RE = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
+const EXCLUDED_DEAL_CATEGORY_RE = /\b(convenience|supermarket|hypermarket|grocer|groceries|minimart|dessert|desserts|ice[\s_-]*cream|gelato|bakery|pastry|confectionery)\b/i;
 
 export function isAllowedCrawledElement(el) {
   if (!el || typeof el !== 'object' || !el.tags) return false;
   const shop = String(el.tags.shop || '').toLowerCase();
   const amenity = String(el.tags.amenity || '').toLowerCase();
+  const cuisine = String(el.tags.cuisine || '').trim().toLowerCase();
   if (EXCLUDED_PLACE_SHOPS.has(shop)) return false;
+  if (cuisine && EXCLUDED_CUISINE_ONLY_RE.test(cuisine)) return false;
   return ALLOWED_PLACE_AMENITIES.has(amenity);
 }
 

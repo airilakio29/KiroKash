@@ -150,78 +150,6 @@ export const VERIFIED_OSM_FALLBACK_DATA = [
     accentColor: '#8B5CF6'
   },
   {
-    id: 'osm-node-4819203112',
-    osmId: 4819203112,
-    osmType: 'node',
-    name: 'Ching Han Guan Biscuit Bakery',
-    area: 'Pekan Baru',
-    latitude: 4.5947200,
-    longitude: 101.0827100,
-    category: 'Coffee/Cafe',
-    cuisine: 'pastry;biscuits',
-    address: '145 Jalan Hugh Low (Sultan Iskandar), 30000 Ipoh, Perak',
-    hasWifi: false,
-    hasStudySeating: false,
-    isHalal: true,
-    openingHours: '09:00 - 18:30',
-    shortDescription: 'Traditional confectionery crafting meat floss biscuits and lotus seed pastries since 1949.',
-    source: 'openstreetmap',
-    isPartner: false,
-    rating: null,
-    minBudget: null,
-    maxBudget: null,
-    typicalAmount: null,
-    accentColor: '#F59E0B'
-  },
-  {
-    id: 'osm-node-4819203113',
-    osmId: 4819203113,
-    osmType: 'node',
-    name: 'Guan Heong Biscuit Shop',
-    area: 'Pekan Baru',
-    latitude: 4.5942100,
-    longitude: 101.0833200,
-    category: 'Coffee/Cafe',
-    cuisine: 'pastry',
-    address: '160 Jalan Hugh Low (Sultan Iskandar), 30000 Ipoh, Perak',
-    hasWifi: false,
-    hasStudySeating: false,
-    isHalal: false,
-    openingHours: '09:00 - 18:00',
-    shortDescription: 'Centennial biscuit bakery heritage store established in 1910.',
-    source: 'openstreetmap',
-    isPartner: false,
-    rating: null,
-    minBudget: null,
-    maxBudget: null,
-    typicalAmount: null,
-    accentColor: '#D97706'
-  },
-  {
-    id: 'osm-node-3920192841',
-    osmId: 3920192841,
-    osmType: 'node',
-    name: 'Funny Mountain Soya Bean & Tau Fu Fah',
-    area: 'Pekan Baru',
-    latitude: 4.5946100,
-    longitude: 101.0842100,
-    category: 'Coffee/Cafe',
-    cuisine: 'soya;dessert',
-    address: '50 Jalan Mustapha Al-Bakri, 30000 Ipoh, Perak',
-    hasWifi: false,
-    hasStudySeating: false,
-    isHalal: true,
-    openingHours: '10:00 - 19:30',
-    shortDescription: 'Popular drive-through and walk-in silky smooth warm tau fu fah and soy milk.',
-    source: 'openstreetmap',
-    isPartner: false,
-    rating: null,
-    minBudget: null,
-    maxBudget: null,
-    typicalAmount: null,
-    accentColor: '#EC4899'
-  },
-  {
     id: 'osm-node-5910283411',
     osmId: 5910283411,
     osmType: 'node',
@@ -363,20 +291,37 @@ export function buildOverpassQuery(lat, lon, radius = DEFAULT_SEARCH_RADIUS_METE
 out center 60 tags;`;
 }
 
-const EXCLUDED_SHOPS = new Set(['convenience', 'supermarket', 'general', 'department_store', 'kiosk', 'mall']);
+const EXCLUDED_SHOPS = new Set([
+  'convenience',
+  'supermarket',
+  'general',
+  'department_store',
+  'kiosk',
+  'mall',
+  'bakery',
+  'pastry',
+  'confectionery',
+  'ice_cream',
+  'chocolate'
+]);
+const EXCLUDED_CUISINE_ONLY_RE = /^(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya)(;(\s)*(dessert|desserts|ice_cream|gelato|pastry|bakery|confectionery|donut|doughnut|sweet|sweets|cake|biscuits|soya))*$/i;
 const MAMAK_PATTERN = /\b(mamak|nasi[\s_-]*kandar|indian[\s_-]*muslim|roti[\s_-]*canai|pelita|q[\s_-]*bistro|vanggey|bismillah|khulafa|syed[\s_-]*bistro|kayu[\s_-]*nasi|nz[\s_-]*curry|maju[\s_-]*curry|nasi[\s_-]*ganja)\b/i;
 
 /**
  * Maps raw OpenStreetMap element tags to one of the 3 campus map categories:
- * Coffee/Cafe, Restaurant, or Mamak. Returns null for excluded shops (e.g. convenience stores).
+ * Coffee/Cafe, Restaurant, or Mamak. Returns null for excluded shops (convenience, supermarket, dessert, bakery).
  */
 function mapOsmCategory(tags = {}) {
   const amenity = (tags.amenity || '').toLowerCase();
   const shop = (tags.shop || '').toLowerCase();
-  const cuisine = (tags.cuisine || '').toLowerCase();
+  const cuisine = (tags.cuisine || '').trim().toLowerCase();
   const combinedName = `${tags.name || ''} ${tags['name:en'] || ''} ${tags['name:ms'] || ''} ${tags.brand || ''} ${cuisine}`;
 
-  if (EXCLUDED_SHOPS.has(shop)) {
+  if (EXCLUDED_SHOPS.has(shop) || amenity === 'ice_cream') {
+    return null;
+  }
+
+  if (cuisine && EXCLUDED_CUISINE_ONLY_RE.test(cuisine)) {
     return null;
   }
 

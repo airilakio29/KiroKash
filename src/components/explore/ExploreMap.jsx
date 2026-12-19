@@ -20,7 +20,13 @@ import {
   DEFAULT_LOCATION,
   MAP_CATEGORIES
 } from '../../config/mapConfig.js';
-import { isExcludedMapPlace, resolveMapCategory } from '../../services/exploreService.js';
+import {
+  isExcludedMapPlace,
+  resolveMapCategory,
+  ALLOWED_MAP_CATEGORIES
+} from '../../services/exploreService.js';
+
+const ALLOWED_RENDER_CATEGORY_SET = new Set(ALLOWED_MAP_CATEGORIES);
 import { useAnimatedPresence, useCachedValue } from '../../hooks/useAnimatedPresence';
 import useUserLocation from '../../hooks/useUserLocation';
 import { dealAppliesToPlace } from '../../services/exploreCrawlerService';
@@ -314,7 +320,7 @@ export default function ExploreMap({
       if (cafe.latitude == null || cafe.longitude == null) return;
 
       const resolvedCategory = resolveMapCategory(cafe);
-      if (!resolvedCategory) return;
+      if (!resolvedCategory || !ALLOWED_RENDER_CATEGORY_SET.has(resolvedCategory)) return;
 
       const isSelected = cafe.id === selectedCafeId;
       const isPartner = Boolean(cafe.isPartner);
