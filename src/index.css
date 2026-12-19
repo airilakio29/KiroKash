@@ -1816,7 +1816,7 @@ input[type="date"].form-control::-webkit-date-and-time-value {
 .explore-map-element {
   width: 100%;
   height: 100%;
-  background: #181122;
+  background: #09090B;
   z-index: 1;
 }
 
@@ -2211,10 +2211,21 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   padding: 0 0.75rem;
 }
 
-/* Custom Leaflet Dark Elements */
+/* Custom Leaflet Dark Elements (Onyx #09090B canvas with crisp white street, area & country labels) */
 .leaflet-container {
-  background-color: #120B1A !important;
+  background-color: #09090B !important;
   font-family: var(--font-sans) !important;
+}
+
+/* CARTO split labels-only overlay: converts dark text + white halo into crisp white (#FFFFFF / #E4E4E7) with dark halo */
+.explore-map-labels-pane {
+  pointer-events: none;
+  filter: invert(1) brightness(1.55) contrast(1.35);
+}
+
+/* OpenStreetMap dark Onyx pane (used when no CARTO key is configured or as automatic fallback) */
+.explore-map-osm-dark-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(1.26) saturate(0.22);
 }
 
 .leaflet-bar a {

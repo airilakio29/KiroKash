@@ -13,7 +13,10 @@ import {
 } from 'lucide-react';
 import {
   TILE_LAYER_URL,
+  TILE_LABELS_URL,
+  TILE_LAYER_FALLBACK,
   TILE_ATTRIBUTION,
+  USE_CARTO_SPLIT_TILES,
   DEFAULT_LOCATION,
   MAP_CATEGORIES
 } from '../../config/mapConfig.js';
@@ -110,21 +113,58 @@ export default function ExploreMap({
       attributionControl: false
     });
 
-    // Dedicated panes so accuracy circle sits below pins and the live blue dot always sits ABOVE all place pins
+    // Dedicated panes so map tiles, white street/area labels, accuracy circle, place pins,
+    // and the live user blue dot stay strictly ordered without CSS filters leaking onto pins or controls.
+    const osmDarkBasePane = map.createPane('osmDarkBasePane');
+    osmDarkBasePane.style.zIndex = '200';
+    osmDarkBasePane.className += ' explore-map-osm-dark-pane';
+
     const userAccuracyPane = map.createPane('userAccuracyPane');
     userAccuracyPane.style.zIndex = '430';
     userAccuracyPane.style.pointerEvents = 'none';
+
+    const mapLabelsPane = map.createPane('mapLabelsPane');
+    mapLabelsPane.style.zIndex = '460';
+    mapLabelsPane.style.pointerEvents = 'none';
+    mapLabelsPane.className += ' explore-map-labels-pane';
 
     const userLocationPane = map.createPane('userLocationPane');
     userLocationPane.style.zIndex = '680';
     userLocationPane.style.pointerEvents = 'none';
 
-    // Dark CARTO Matter Tiles with OpenStreetMap attribution (rendered cleanly in page footer)
-    L.tileLayer(TILE_LAYER_URL, {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: TILE_ATTRIBUTION
-    }).addTo(map);
+    let fallbackAttached = false;
+    const attachOsmDarkFallback = () => {
+      if (fallbackAttached) return;
+      fallbackAttached = true;
+      L.tileLayer(TILE_LAYER_FALLBACK, {
+        pane: 'osmDarkBasePane',
+        maxZoom: 19,
+        attribution: TILE_ATTRIBUTION
+      }).addTo(map);
+    };
+
+    if (USE_CARTO_SPLIT_TILES && TILE_LABELS_URL) {
+      const baseLayer = L.tileLayer(TILE_LAYER_URL, {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: TILE_ATTRIBUTION
+      }).addTo(map);
+
+      const labelsLayer = L.tileLayer(TILE_LABELS_URL, {
+        pane: 'mapLabelsPane',
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: ''
+      }).addTo(map);
+
+      baseLayer.on('tileerror', () => {
+        map.removeLayer(baseLayer);
+        map.removeLayer(labelsLayer);
+        attachOsmDarkFallback();
+      });
+    } else {
+      attachOsmDarkFallback();
+    }
 
     // Compact Zoom Control at top-right so it never collides with bottom preview card or top-left pill
     L.control.zoom({ position: 'topright' }).addTo(map);

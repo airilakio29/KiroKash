@@ -143,6 +143,10 @@ describe('Explore Service & Cafe Logic', () => {
     it('should configure valid OpenStreetMap tile and Overpass endpoints', () => {
       assert.ok(TILE_LAYER_URL.includes('{z}/{x}/{y}'), 'Must have standard tile template');
       assert.ok(TILE_LAYER_FALLBACK.includes('tile.openstreetmap.org'), 'Must provide fallback OpenStreetMap tile layer');
+      const mapCfgSrc = fs.readFileSync(new URL('../src/config/mapConfig.js', import.meta.url), 'utf8');
+      const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+      assert.ok(mapCfgSrc.includes('dark_nolabels') && mapCfgSrc.includes('light_only_labels'), 'CARTO dark mode must separate base from light_only_labels so street labels are white');
+      assert.ok(cssSrc.includes('.explore-map-labels-pane') && cssSrc.includes('.explore-map-osm-dark-pane'), 'Dark map panes must render white labels over Onyx #09090B');
       assert.ok(OVERPASS_ENDPOINTS.length >= 2, 'Must have at least 2 fallback Overpass endpoints');
       assert.ok(LOCATION_PRESETS.length >= 4, 'Must include location presets');
       assert.ok(DEFAULT_LOCATION.latitude && DEFAULT_LOCATION.longitude, 'Default location set');
