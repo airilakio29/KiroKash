@@ -64,18 +64,20 @@ export default function ExploreMap({
   const markersRef = useRef({});
   const userMarkerRef = useRef(null);
   const userAccuracyCircleRef = useRef(null);
+  const hasCenteredOnUserRef = useRef(false);
   const onSelectCafeRef = useRef(onSelectCafe);
   const initialLocationRef = useRef(currentLocation);
+  const [isMapReady, setIsMapReady] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
   // Live GPS tracking via navigator.geolocation.watchPosition (enableHighAccuracy)
-  // Automatically clears watch when ExploreMap unmounts (leaving the map)
+  // Starts only once the Leaflet map instance has loaded (isMapReady) and clears watch on unmount
   const {
     position: liveUserPosition,
     errorMessage: liveLocationError,
     isRequesting: isRequestingLocation,
     locateNow
-  } = useUserLocation({ enabled: true });
+  } = useUserLocation({ enabled: isMapReady });
 
   useEffect(() => {
     if (liveLocationError) {
@@ -108,6 +110,15 @@ export default function ExploreMap({
       attributionControl: false
     });
 
+    // Dedicated panes so accuracy circle sits below pins and the live blue dot always sits ABOVE all place pins
+    const userAccuracyPane = map.createPane('userAccuracyPane');
+    userAccuracyPane.style.zIndex = '430';
+    userAccuracyPane.style.pointerEvents = 'none';
+
+    const userLocationPane = map.createPane('userLocationPane');
+    userLocationPane.style.zIndex = '680';
+    userLocationPane.style.pointerEvents = 'none';
+
     // Dark CARTO Matter Tiles with OpenStreetMap attribution (rendered cleanly in page footer)
     L.tileLayer(TILE_LAYER_URL, {
       subdomains: 'abcd',
@@ -126,6 +137,11 @@ export default function ExploreMap({
     });
 
     mapInstanceRef.current = map;
+    map.whenReady(() => {
+      if (mapInstanceRef.current === map) {
+        setIsMapReady(true);
+      }
+    });
 
     const timer = setTimeout(() => {
       map.invalidateSize();
@@ -139,6 +155,8 @@ export default function ExploreMap({
     return () => {
       clearTimeout(timer);
       resizeObserver.disconnect();
+      setIsMapReady(false);
+      hasCenteredOnUserRef.current = false;
       if (userMarkerRef.current) {
         userMarkerRef.current.remove();
         userMarkerRef.current = null;
@@ -153,9 +171,10 @@ export default function ExploreMap({
   }, []);
 
   // Render & update live user blue dot (14px #3B82F6 + 2px white border) & pulsing GPS accuracy circle
+  // Reuses the existing marker/circle on every update (never recreates) and centers once on first fix
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map) return;
+    if (!map || !isMapReady) return;
 
     if (!liveUserPosition) {
       if (userMarkerRef.current) {
@@ -169,17 +188,19 @@ export default function ExploreMap({
       return;
     }
 
+    // Leaflet expects [latitude, longitude]
     const latLng = [liveUserPosition.latitude, liveUserPosition.longitude];
     const accuracyMeters = Math.max(Number(liveUserPosition.accuracy) || 20, 10);
 
     if (!userAccuracyCircleRef.current) {
       userAccuracyCircleRef.current = L.circle(latLng, {
+        pane: 'userAccuracyPane',
         radius: accuracyMeters,
         color: '#3B82F6',
-        weight: 1,
-        opacity: 0.38,
-        fillColor: '#60A5FA',
-        fillOpacity: 0.16,
+        weight: 1.5,
+        opacity: 0.4,
+        fillColor: '#3B82F6',
+        fillOpacity: 0.12,
         interactive: false,
         className: 'user-location-accuracy-circle'
       }).addTo(map);
@@ -202,21 +223,36 @@ export default function ExploreMap({
       });
 
       userMarkerRef.current = L.marker(latLng, {
+        pane: 'userLocationPane',
         icon: userDotIcon,
         interactive: false,
         keyboard: false,
-        zIndexOffset: 900,
+        zIndexOffset: 1000,
         title: 'Your current location'
       }).addTo(map);
     } else {
       userMarkerRef.current.setLatLng(latLng);
     }
-  }, [liveUserPosition]);
 
-  // Update map center when currentLocation changes
+    // Center the map on the user ONCE on the first GPS fix (zoom ~16); never keep re-centering after that
+    if (!hasCenteredOnUserRef.current) {
+      hasCenteredOnUserRef.current = true;
+      map.flyTo(latLng, 16, { duration: 0.85, easeLinearity: 0.25 });
+    }
+  }, [liveUserPosition, isMapReady]);
+
+  // Update map center when user explicitly changes search location / preset
+  const lastLocationKeyRef = useRef(
+    initialLocationRef.current
+      ? `${initialLocationRef.current.latitude},${initialLocationRef.current.longitude}`
+      : ''
+  );
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !currentLocation) return;
+    const nextKey = `${currentLocation.latitude},${currentLocation.longitude}`;
+    if (nextKey === lastLocationKeyRef.current) return;
+    lastLocationKeyRef.current = nextKey;
 
     map.flyTo(
       [currentLocation.latitude, currentLocation.longitude],
@@ -360,22 +396,19 @@ export default function ExploreMap({
         aria-label="Interactive OpenStreetMap of nearby food and dining venues"
       />
 
-      {/* Compact Top-Left Locate Me Control (well-spaced away from Top-Right Zoom +/-) */}
-      <div className="map-overlay-controls">
-        <button
-          type="button"
-          onClick={handleLocateMe}
-          className={`map-control-pill-btn pressable ${liveUserPosition ? 'has-live-location' : ''}`}
-          disabled={locatingNow}
-          title={liveUserPosition ? 'Recenter on My Location' : 'Locate me — Center on My Location'}
-          aria-label="Locate me"
-        >
-          <LocateFixed size={15} className={locatingNow ? 'spin' : ''} />
-          <span>{locatingNow ? 'Locating…' : 'Locate Me'}</span>
-        </button>
-      </div>
+      {/* Round Bottom-Right "Locate Me" Button (#18181B dark bg, #7C3AED violet icon) */}
+      <button
+        type="button"
+        onClick={handleLocateMe}
+        className={`map-locate-fab pressable ${liveUserPosition ? 'has-live-location' : ''} ${showPreviewCard ? 'is-shifted' : ''}`}
+        disabled={locatingNow}
+        title={liveUserPosition ? 'Locate Me — Recenter on My Location' : 'Locate Me — Center on My Location'}
+        aria-label="Locate Me"
+      >
+        <LocateFixed size={20} className={locatingNow ? 'spin' : ''} />
+      </button>
 
-      {/* Friendly non-blocking notice when location permission is denied or unavailable */}
+      {/* Small dismissible toast when location permission is denied or unavailable */}
       {liveLocationError && !noticeDismissed && (
         <div className="map-location-notice" role="status" aria-live="polite">
           <Info size={14} className="map-location-notice-icon" aria-hidden="true" />

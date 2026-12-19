@@ -1,30 +1,87 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-const WATCH_OPTIONS = {
+export const LOCATION_DENIED_MESSAGE = 'Turn on location to see where you are.';
+
+export const WATCH_OPTIONS = {
   enableHighAccuracy: true,
   maximumAge: 10000,
   timeout: 15000
 };
 
+const FALLBACK_WATCH_OPTIONS = {
+  enableHighAccuracy: false,
+  maximumAge: 30000,
+  timeout: 15000
+};
+
+/**
+ * Geolocation is only available on HTTPS or localhost (secure contexts).
+ * Returns true in non-browser/SSR test contexts or valid secure origins.
+ */
+export function isSecureGeolocationContext(win = typeof window !== 'undefined' ? window : null) {
+  if (!win) return true;
+  if (typeof win.isSecureContext === 'boolean') return win.isSecureContext;
+  const loc = win.location;
+  if (!loc) return true;
+  const host = String(loc.hostname || '').toLowerCase();
+  return (
+    loc.protocol === 'https:' ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]'
+  );
+}
+
 export function formatLocationErrorMessage(err) {
-  if (!err) return 'Location is unavailable right now. Showing the campus map.';
-  if (err.code === 1) {
-    return 'Location permission is off. Map stays centered on campus.';
+  if (!err) return LOCATION_DENIED_MESSAGE;
+  if (err.code === 0 || err.code === 1 || err.code === 2 || err.code === 3) {
+    return LOCATION_DENIED_MESSAGE;
   }
-  if (err.code === 2) {
-    return 'Could not detect your GPS position. Showing the campus map.';
+  return LOCATION_DENIED_MESSAGE;
+}
+
+/**
+ * Queries navigator.permissions for 'geolocation' where supported (Chrome, Edge,
+ * Firefox, Android Chrome; gracefully returns 'unsupported' on Safari if unavailable).
+ */
+export async function queryGeolocationPermission(
+  permissions = typeof navigator !== 'undefined' ? navigator.permissions : null
+) {
+  if (!permissions || typeof permissions.query !== 'function') {
+    return { state: 'unsupported', statusObj: null };
   }
-  if (err.code === 3) {
-    return 'GPS took too long to respond. Showing the campus map.';
+  try {
+    const statusObj = await permissions.query({ name: 'geolocation' });
+    return { state: statusObj?.state || 'prompt', statusObj };
+  } catch {
+    return { state: 'unsupported', statusObj: null };
   }
-  return 'Location is unavailable right now. Showing the campus map.';
+}
+
+function normalizePosition(pos) {
+  if (!pos?.coords) return null;
+  const { latitude, longitude, accuracy, heading } = pos.coords;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  return {
+    latitude,
+    longitude,
+    accuracy: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 25,
+    heading: Number.isFinite(heading) ? heading : null,
+    timestamp: pos.timestamp || Date.now()
+  };
 }
 
 /**
  * Pure helper to start a high-accuracy geolocation watch and return a cleanup function.
- * Separated for direct unit testing and guaranteed cleanup when leaving the map.
+ * Separated for direct unit testing and guaranteed clearWatch cleanup when leaving the map.
  */
-export function startLocationWatch({ geolocation, onPosition, onError, options = WATCH_OPTIONS }) {
+export function startLocationWatch({
+  geolocation,
+  onPosition,
+  onError,
+  options = WATCH_OPTIONS,
+  allowLowAccuracyFallback = true
+}) {
   if (!geolocation || typeof geolocation.watchPosition !== 'function') {
     if (typeof onError === 'function') {
       onError({ code: 0, message: 'Geolocation unavailable' });
@@ -33,51 +90,80 @@ export function startLocationWatch({ geolocation, onPosition, onError, options =
   }
 
   let active = true;
-  const watchId = geolocation.watchPosition(
-    (pos) => {
-      if (!active || !pos?.coords) return;
-      const { latitude, longitude, accuracy, heading } = pos.coords;
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-      if (typeof onPosition === 'function') {
-        onPosition({
-          latitude,
-          longitude,
-          accuracy: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 25,
-          heading: Number.isFinite(heading) ? heading : null,
-          timestamp: pos.timestamp || Date.now()
-        });
-      }
-    },
-    (err) => {
-      if (!active) return;
-      if (typeof onError === 'function') {
-        onError(err);
-      }
-    },
-    options
-  );
+  let currentWatchId = null;
+  let usedFallback = false;
+
+  const clearActiveWatch = () => {
+    if (typeof geolocation.clearWatch === 'function' && currentWatchId != null) {
+      geolocation.clearWatch(currentWatchId);
+      currentWatchId = null;
+    }
+  };
+
+  const beginWatch = (watchOpts) => {
+    clearActiveWatch();
+    currentWatchId = geolocation.watchPosition(
+      (pos) => {
+        if (!active) return;
+        const normalized = normalizePosition(pos);
+        if (!normalized) return;
+        if (typeof onPosition === 'function') {
+          onPosition(normalized);
+        }
+      },
+      (err) => {
+        if (!active) return;
+        // On desktop / indoor devices without GPS hardware, enableHighAccuracy can time out (code 3)
+        // or report POSITION_UNAVAILABLE (code 2). Fall back to network/Wi-Fi accuracy once before surfacing error.
+        if (
+          allowLowAccuracyFallback &&
+          !usedFallback &&
+          watchOpts.enableHighAccuracy &&
+          (err?.code === 2 || err?.code === 3)
+        ) {
+          usedFallback = true;
+          beginWatch(FALLBACK_WATCH_OPTIONS);
+          return;
+        }
+        if (typeof onError === 'function') {
+          onError(err);
+        }
+      },
+      watchOpts
+    );
+  };
+
+  beginWatch(options);
 
   return () => {
     active = false;
-    if (typeof geolocation.clearWatch === 'function' && watchId != null) {
-      geolocation.clearWatch(watchId);
-    }
+    clearActiveWatch();
   };
 }
 
 /**
- * Watches the user's live GPS location while `enabled` is true, and clears
- * the geolocation watch immediately on unmount or when `enabled` becomes false.
+ * Watches the user's live GPS location once `enabled` is true (i.e. after the map has loaded),
+ * checks HTTPS/localhost secure context and navigator.permissions.query({ name: 'geolocation' }),
+ * reacts to live permission changes, and clears the geolocation watch on unmount.
  */
 export default function useUserLocation({ enabled = true } = {}) {
   const [position, setPosition] = useState(null);
+  const [permissionState, setPermissionState] = useState('prompt'); // 'granted' | 'prompt' | 'denied' | 'unsupported'
   const [status, setStatus] = useState('idle'); // 'idle' | 'watching' | 'active' | 'denied' | 'unavailable' | 'error'
   const [errorMessage, setErrorMessage] = useState(null);
   const [isRequesting, setIsRequesting] = useState(false);
   const watchCleanupRef = useRef(null);
 
+  const stopActiveWatch = useCallback(() => {
+    if (watchCleanupRef.current) {
+      watchCleanupRef.current();
+      watchCleanupRef.current = null;
+    }
+  }, []);
+
   const handlePosition = useCallback((coords) => {
     setPosition(coords);
+    setPermissionState('granted');
     setStatus('active');
     setErrorMessage(null);
     setIsRequesting(false);
@@ -87,24 +173,27 @@ export default function useUserLocation({ enabled = true } = {}) {
     setIsRequesting(false);
     if (err?.code === 0) {
       setStatus('unavailable');
+      setPosition(null);
     } else if (err?.code === 1) {
+      setPermissionState('denied');
       setStatus('denied');
+      setPosition(null);
     } else {
       setStatus('error');
     }
     setErrorMessage(formatLocationErrorMessage(err));
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return undefined;
-
+  const startWatchNow = useCallback(() => {
     const geo = typeof navigator !== 'undefined' ? navigator.geolocation : null;
     if (!geo || typeof geo.watchPosition !== 'function') {
       setStatus('unavailable');
-      setErrorMessage('Location is unavailable on this browser. Showing the campus map.');
-      return undefined;
+      setPosition(null);
+      setErrorMessage(LOCATION_DENIED_MESSAGE);
+      return;
     }
 
+    stopActiveWatch();
     setStatus('watching');
     const cleanup = startLocationWatch({
       geolocation: geo,
@@ -113,49 +202,123 @@ export default function useUserLocation({ enabled = true } = {}) {
       options: WATCH_OPTIONS
     });
     watchCleanupRef.current = cleanup;
+  }, [stopActiveWatch, handlePosition, handleError]);
 
-    return () => {
-      cleanup();
-      if (watchCleanupRef.current === cleanup) {
-        watchCleanupRef.current = null;
+  useEffect(() => {
+    if (!enabled) {
+      stopActiveWatch();
+      return undefined;
+    }
+
+    let cancelled = false;
+    let permissionStatusObj = null;
+
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : null;
+    if (!isSecureGeolocationContext() || !geo || typeof geo.watchPosition !== 'function') {
+      setStatus('unavailable');
+      setPosition(null);
+      setErrorMessage(LOCATION_DENIED_MESSAGE);
+      return undefined;
+    }
+
+    const onPermissionChange = () => {
+      if (cancelled || !permissionStatusObj) return;
+      const nextState = permissionStatusObj.state;
+      setPermissionState(nextState);
+      if (nextState === 'denied') {
+        stopActiveWatch();
+        setPosition(null);
+        setStatus('denied');
+        setErrorMessage(LOCATION_DENIED_MESSAGE);
+      } else if (nextState === 'granted' || nextState === 'prompt') {
+        setErrorMessage(null);
+        startWatchNow();
       }
     };
-  }, [enabled, handlePosition, handleError]);
+
+    queryGeolocationPermission().then(({ state, statusObj }) => {
+      if (cancelled) return;
+      setPermissionState(state);
+      permissionStatusObj = statusObj;
+      if (statusObj && typeof statusObj.addEventListener === 'function') {
+        statusObj.addEventListener('change', onPermissionChange);
+      } else if (statusObj) {
+        statusObj.onchange = onPermissionChange;
+      }
+
+      if (state === 'denied') {
+        stopActiveWatch();
+        setPosition(null);
+        setStatus('denied');
+        setErrorMessage(LOCATION_DENIED_MESSAGE);
+        return;
+      }
+
+      // 'granted', 'prompt', or 'unsupported' (e.g. older iOS Safari): start watchPosition
+      startWatchNow();
+    });
+
+    return () => {
+      cancelled = true;
+      stopActiveWatch();
+      if (permissionStatusObj) {
+        if (typeof permissionStatusObj.removeEventListener === 'function') {
+          permissionStatusObj.removeEventListener('change', onPermissionChange);
+        } else if (permissionStatusObj.onchange === onPermissionChange) {
+          permissionStatusObj.onchange = null;
+        }
+      }
+    };
+  }, [enabled, startWatchNow, stopActiveWatch]);
 
   const locateNow = useCallback(() => {
     return new Promise((resolve) => {
       const geo = typeof navigator !== 'undefined' ? navigator.geolocation : null;
-      if (!geo || typeof geo.getCurrentPosition !== 'function') {
+      if (!isSecureGeolocationContext() || !geo || typeof geo.getCurrentPosition !== 'function') {
         setStatus('unavailable');
-        setErrorMessage('Location is unavailable on this browser. Showing the campus map.');
+        setPosition(null);
+        setErrorMessage(LOCATION_DENIED_MESSAGE);
         resolve(null);
         return;
       }
 
       setIsRequesting(true);
-      geo.getCurrentPosition(
-        (pos) => {
-          const coords = {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: Number.isFinite(pos.coords.accuracy) && pos.coords.accuracy > 0 ? pos.coords.accuracy : 25,
-            heading: Number.isFinite(pos.coords.heading) ? pos.coords.heading : null,
-            timestamp: pos.timestamp || Date.now()
-          };
-          handlePosition(coords);
-          resolve(coords);
-        },
-        (err) => {
-          handleError(err);
-          resolve(null);
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
-      );
+
+      const attempt = (opts, isRetry = false) => {
+        geo.getCurrentPosition(
+          (pos) => {
+            const coords = normalizePosition(pos);
+            if (!coords) {
+              handleError({ code: 2, message: 'Invalid coordinates' });
+              resolve(null);
+              return;
+            }
+            handlePosition(coords);
+            // Ensure continuous watch is running once user grants location
+            if (!watchCleanupRef.current) {
+              startWatchNow();
+            }
+            resolve(coords);
+          },
+          (err) => {
+            if (!isRetry && opts.enableHighAccuracy && (err?.code === 2 || err?.code === 3)) {
+              attempt(FALLBACK_WATCH_OPTIONS, true);
+              return;
+            }
+            handleError(err);
+            resolve(null);
+          },
+          opts
+        );
+      };
+
+      attempt(WATCH_OPTIONS, false);
     });
-  }, [handlePosition, handleError]);
+  }, [handlePosition, handleError, startWatchNow]);
 
   return {
     position,
+    permissionState,
     status,
     errorMessage,
     isRequesting,

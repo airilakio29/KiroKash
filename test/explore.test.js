@@ -29,7 +29,13 @@ import {
 import { buildCellOverpassQuery, compactElement } from '../functions-explore/src/placesCrawler.js';
 import { GEOAPIFY_CATEGORIES, featureToElement } from '../functions-explore/src/geoapify.js';
 import { isAllowedCrawledElement } from '../functions-explore/src/exploreHandlers.js';
-import { startLocationWatch, formatLocationErrorMessage } from '../src/hooks/useUserLocation.js';
+import {
+  startLocationWatch,
+  formatLocationErrorMessage,
+  queryGeolocationPermission,
+  isSecureGeolocationContext,
+  LOCATION_DENIED_MESSAGE
+} from '../src/hooks/useUserLocation.js';
 import fs from 'node:fs';
 
 describe('Explore Service & Cafe Logic', () => {
@@ -321,19 +327,41 @@ describe('Explore Service & Cafe Logic', () => {
       stopWatch();
       assert.equal(clearedWatchId, 42, 'Must call clearWatch with the active watchId when leaving the map');
 
-      // Permission denied & unavailable produce friendly messages
-      assert.match(formatLocationErrorMessage({ code: 1 }), /campus/i);
-      assert.match(formatLocationErrorMessage({ code: 2 }), /campus/i);
+      // Permission denied & unavailable produce the exact friendly dismissible toast message
+      assert.equal(formatLocationErrorMessage({ code: 1 }), LOCATION_DENIED_MESSAGE);
+      assert.equal(formatLocationErrorMessage({ code: 2 }), LOCATION_DENIED_MESSAGE);
+      assert.equal(LOCATION_DENIED_MESSAGE, 'Turn on location to see where you are.');
 
-      // Verify ExploreMap & CSS define 14px #3B82F6 dot with 2px white border, accuracy circle, and Locate Me
+      // Secure context helper allows HTTPS and localhost, rejects plain HTTP
+      assert.equal(isSecureGeolocationContext({ location: { protocol: 'https:', hostname: 'kampuskash.vercel.app' } }), true);
+      assert.equal(isSecureGeolocationContext({ location: { protocol: 'http:', hostname: 'localhost' } }), true);
+      assert.equal(isSecureGeolocationContext({ isSecureContext: false, location: { protocol: 'http:', hostname: 'example.com' } }), false);
+
+      // Verify ExploreMap & CSS define map-ready watch, userLocationPane above pins, 14px #3B82F6 dot,
+      // pulsing scale(1->2.5) halo, accuracy circle, once-only first-fix center, and round Locate Me button
       const mapSrc = fs.readFileSync(new URL('../src/components/explore/ExploreMap.jsx', import.meta.url), 'utf8');
+      const hookSrc = fs.readFileSync(new URL('../src/hooks/useUserLocation.js', import.meta.url), 'utf8');
       const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-      assert.ok(mapSrc.includes('useUserLocation'), 'ExploreMap must use useUserLocation hook');
+      assert.ok(hookSrc.includes("permissions.query({ name: 'geolocation' })"), 'Must query geolocation permission where supported');
+      assert.ok(mapSrc.includes('useUserLocation({ enabled: isMapReady })'), 'Must start watchPosition only after map loads');
+      assert.ok(mapSrc.includes("createPane('userLocationPane')"), 'Blue dot must render in a dedicated pane above place pins');
+      assert.ok(mapSrc.includes('hasCenteredOnUserRef'), 'Must center on user only once on first fix');
       assert.ok(mapSrc.includes('L.circle(latLng'), 'ExploreMap must draw GPS accuracy circle');
       assert.ok(mapSrc.includes('Locate Me'), 'ExploreMap must include Locate Me button');
       assert.ok(cssSrc.includes('width: 14px;') && cssSrc.includes('height: 14px;'), 'User dot must be 14px');
       assert.ok(cssSrc.includes('background: #3B82F6;'), 'User dot must be #3B82F6');
       assert.ok(cssSrc.includes('border: 2px solid #FFFFFF;'), 'User dot must have white 2px border');
+      assert.ok(cssSrc.includes('rgba(59, 130, 246, 0.25)') && cssSrc.includes('scale(2.5)'), 'Pulsing halo must animate scale 1 to 2.5');
+      assert.ok(cssSrc.includes('.map-locate-fab') && cssSrc.includes('background: #18181B;') && cssSrc.includes('color: #7C3AED;'), 'Round Locate Me FAB must use #18181B background and #7C3AED icon');
+    });
+
+    it('should handle navigator.permissions.query states (granted / prompt / denied)', async () => {
+      const granted = await queryGeolocationPermission({ query: async () => ({ state: 'granted' }) });
+      assert.equal(granted.state, 'granted');
+      const denied = await queryGeolocationPermission({ query: async () => ({ state: 'denied' }) });
+      assert.equal(denied.state, 'denied');
+      const unsupported = await queryGeolocationPermission(null);
+      assert.equal(unsupported.state, 'unsupported');
     });
   });
 });
