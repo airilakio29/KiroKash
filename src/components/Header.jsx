@@ -3,13 +3,13 @@ import { useAuth } from '../context/AuthContext';
 import { Menu, ShieldCheck, FileText, LogOut, ChevronDown, User, Settings, Sparkles, Globe, Palette } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
-import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
+import { DEFAULT_PRESET_ID, PRESET_THEMES, readSavedThemeConfig, saveTheme } from '../utils/themeEngine';
 import UserAvatar from './UserAvatar';
 import KashLogoIcon from './KashLogoIcon';
 import NotificationBell from './social/NotificationBell';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
-export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigateTab }) {
+export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigateTab, tourOpenProfileMenu = false }) {
   const { user, logout } = useAuth();
   const { exportToPDF } = useFinance();
   const {
@@ -21,11 +21,16 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
   const [isThemeSectionOpen, setIsThemeSectionOpen] = useState(false);
-  const { shouldRender: renderProfileDropdown, state: profileDropdownState } = useAnimatedPresence(isProfileOpen, 200);
-  const { shouldRender: renderDesktopDropdown, state: desktopDropdownState } = useAnimatedPresence(isDesktopMenuOpen, 180);
+  const [isMobileHeaderViewport, setIsMobileHeaderViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 960 : false
+  );
+  const effectiveProfileOpen = isProfileOpen || (tourOpenProfileMenu && isMobileHeaderViewport);
+  const effectiveDesktopMenuOpen = isDesktopMenuOpen || (tourOpenProfileMenu && !isMobileHeaderViewport);
+  const { shouldRender: renderProfileDropdown, state: profileDropdownState } = useAnimatedPresence(effectiveProfileOpen, 200);
+  const { shouldRender: renderDesktopDropdown, state: desktopDropdownState } = useAnimatedPresence(effectiveDesktopMenuOpen, 180);
   const [currentThemeId, setCurrentThemeId] = useState(() => {
     if (typeof document !== 'undefined') {
-      return document.documentElement.getAttribute('data-theme-preset') || loadSavedTheme()?.presetId || DEFAULT_PRESET_ID;
+      return document.documentElement.getAttribute('data-theme-preset') || readSavedThemeConfig()?.presetId || DEFAULT_PRESET_ID;
     }
     return DEFAULT_PRESET_ID;
   });
@@ -63,9 +68,21 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
   const handleStr = publicProfile?.handle || user?.handle;
 
+  // Track header desktop/mobile breakpoint so tourOpenProfileMenu opens the active menu
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileHeaderViewport(window.innerWidth <= 960);
+    };
+    window.addEventListener('resize', syncViewport, { passive: true });
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
+
   // Handle click outside to close dropdowns
   useEffect(() => {
     const handleClickOutside = (event) => {
+      if (tourOpenProfileMenu && event.target?.closest?.('[data-tour-ui="true"]')) {
+        return;
+      }
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsProfileOpen(false);
       }
@@ -82,7 +99,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
       }
     };
 
-    if (isProfileOpen || isDesktopMenuOpen) {
+    if (effectiveProfileOpen || effectiveDesktopMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
@@ -90,7 +107,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isProfileOpen, isDesktopMenuOpen]);
+  }, [effectiveProfileOpen, effectiveDesktopMenuOpen, tourOpenProfileMenu]);
 
   const handleExportPDF = () => {
     setIsProfileOpen(false);
@@ -163,7 +180,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
             data-tour="profile-btn"
             onClick={() => setIsDesktopMenuOpen(prev => !prev)}
             className="desktop-profile-trigger"
-            aria-expanded={isDesktopMenuOpen}
+            aria-expanded={effectiveDesktopMenuOpen}
             aria-label="Account menu"
             title={`${displayName} — Account & Preferences`}
           >
@@ -173,7 +190,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
               style={{
                 color: 'var(--text-muted)',
                 transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
-                transform: isDesktopMenuOpen ? 'rotate(180deg)' : 'none'
+                transform: effectiveDesktopMenuOpen ? 'rotate(180deg)' : 'none'
               }}
             />
           </button>
@@ -356,7 +373,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
             data-tour="profile-btn"
             onClick={() => setIsProfileOpen(prev => !prev)}
             className="mobile-profile-trigger"
-            aria-expanded={isProfileOpen}
+            aria-expanded={effectiveProfileOpen}
             aria-label="User profile and quick actions menu"
           >
             <UserAvatar avatar={publicProfile?.avatarId || user?.avatar} name={displayName} size={28} showBorder={false} />
@@ -364,7 +381,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
               size={14}
               style={{
                 transition: 'transform var(--transition-fast)',
-                transform: isProfileOpen ? 'rotate(180deg)' : 'none'
+                transform: effectiveProfileOpen ? 'rotate(180deg)' : 'none'
               }}
             />
           </button>
@@ -475,6 +492,7 @@ export default function Header({ onOpenMobileMenu, onOpenProfileModal, onNavigat
 
               <button
                 type="button"
+                data-tour="export-pdf-btn"
                 onClick={handleExportPDF}
                 className="dropdown-action-btn"
                 aria-label="Export PDF"

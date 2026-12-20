@@ -212,6 +212,7 @@ export default function AccountsView({ onOpenAddAccount, onEditAccount, onNaviga
   return (
     <div className="view-fade-in">
       <div
+        data-tour="accounts-page-header"
         style={{
           display: 'flex',
           alignItems: 'center',

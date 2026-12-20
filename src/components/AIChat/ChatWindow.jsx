@@ -736,6 +736,7 @@ export default function ChatWindow({
       {/* Minimalist Top Bar (Gemini-inspired) */}
       <div
         className="chat-window-header kash-top-bar"
+        data-tour="kash-top-bar"
         style={{
           position: 'relative',
           zIndex: 5,

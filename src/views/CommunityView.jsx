@@ -632,7 +632,7 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
       )}
 
       {/* Compact Single-Row Top Header */}
-      <div className="community-header-compact">
+      <div className="community-header-compact" data-tour="spot-jimat-header">
         <div className="header-compact-left">
           <div className="community-title-row">
             <h1 className="community-page-title">{SPOT_FEED_NAME}</h1>
