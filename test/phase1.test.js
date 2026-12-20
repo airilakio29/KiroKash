@@ -50,9 +50,11 @@ import {
 
 import {
   TOUR_STEPS,
+  TOUR_THEME_NAMES,
   getTourStepById,
   getTotalTourSteps
 } from '../src/services/tutorialService.js';
+import { PRESET_THEMES } from '../src/utils/themeEngine.js';
 
 import {
   setOnboardingStatus,
@@ -511,24 +513,29 @@ describe('KampusKash Phase 1 Foundation Test Suite', () => {
   // ==================== UPGRADED TUTORIAL & ONBOARDING TESTS ====================
   describe('Upgraded Tutorial & Onboarding System', () => {
     it('should include all comprehensive feature milestones in TOUR_STEPS', () => {
-      assert.equal(getTotalTourSteps(), 14);
-      assert.equal(TOUR_STEPS.length, 14);
+      assert.equal(getTotalTourSteps(), TOUR_STEPS.length);
+      assert.equal(TOUR_STEPS.length, 19);
 
-      // Verify essential newly introduced feature step IDs
+      // Verify all updated & newly added feature step IDs
       const stepIds = TOUR_STEPS.map(s => s.id);
       assert.ok(stepIds.includes('welcome'), 'Missing welcome step');
-      assert.ok(stepIds.includes('student-identity'), 'Missing student identity & motto step');
+      assert.ok(stepIds.includes('student-identity'), 'Missing student header step');
+      assert.ok(stepIds.includes('mobile-bottom-nav'), 'Missing mobile bottom bar step');
       assert.ok(stepIds.includes('my-accounts'), 'Missing multi-accounts step');
       assert.ok(stepIds.includes('spending-breakdown'), 'Missing spending pie chart step');
       assert.ok(stepIds.includes('export-pdf'), 'Missing PDF statement step');
       assert.ok(stepIds.includes('transactions-nav'), 'Missing transactions nav step');
       assert.ok(stepIds.includes('add-transaction'), 'Missing add transaction step');
+      assert.ok(stepIds.includes('kash-ai'), 'Missing Kash AI step');
       assert.ok(stepIds.includes('budgets-nav'), 'Missing budgets step');
       assert.ok(stepIds.includes('savings-nav'), 'Missing savings step');
       assert.ok(stepIds.includes('reports-nav'), 'Missing reports step');
+      assert.ok(stepIds.includes('connect-messages'), 'Missing Connect & Messages step');
+      assert.ok(stepIds.includes('spot-jimat-explore'), 'Missing Spot Jimat & Explore step');
       assert.ok(stepIds.includes('profile-customization'), 'Missing student profile & avatar step');
       assert.ok(stepIds.includes('theme-selector'), 'Missing theme customizer step');
       assert.ok(stepIds.includes('data-backup-replay'), 'Missing data backup & tour replay step');
+      assert.ok(stepIds.includes('install-app'), 'Missing PWA install step');
       assert.ok(stepIds.includes('finish'), 'Missing finish step');
     });
 
@@ -548,15 +555,48 @@ describe('KampusKash Phase 1 Foundation Test Suite', () => {
       assert.equal(profileStep.tab, 'settings');
       assert.match(profileStep.title, /Avatar/i);
       assert.match(profileStep.description, /8 modern preset avatars/i);
+      assert.match(profileStep.description, /<2MB/i);
 
       const accountsStep = getTourStepById('my-accounts');
       assert.ok(accountsStep !== undefined);
-      assert.equal(accountsStep.tab, 'dashboard');
-      assert.match(accountsStep.description, /CIMB, MAE\/Maybank/i);
+      assert.equal(accountsStep.tab, 'accounts');
+      assert.match(accountsStep.description, /Maybank/i);
+      assert.match(accountsStep.description, /Touch 'n Go/i);
+      assert.match(accountsStep.description, /Cash/i);
+      assert.doesNotMatch(accountsStep.description, /CIMB|Bank Islam|MAE/i);
+
+      const spendingStep = getTourStepById('spending-breakdown');
+      assert.ok(spendingStep !== undefined);
+      assert.equal(spendingStep.tab, 'reports');
+      assert.match(spendingStep.description, /Spending by Category/i);
 
       const pdfStep = getTourStepById('export-pdf');
       assert.ok(pdfStep !== undefined);
+      assert.equal(pdfStep.requiresProfileDropdown, true);
       assert.match(pdfStep.title, /PDF/i);
+
+      const addTxStep = getTourStepById('add-transaction');
+      assert.ok(addTxStep !== undefined);
+      assert.match(addTxStep.description, /manual/i);
+      assert.match(addTxStep.description, /Scan Receipt/i);
+      assert.match(addTxStep.description, /Import Statement/i);
+      assert.match(addTxStep.description, /Kash/i);
+
+      const budgetStep = getTourStepById('budgets-nav');
+      assert.ok(budgetStep !== undefined);
+      assert.equal(budgetStep.requiresMobileSidebar, true);
+      assert.match(budgetStep.description, /80%\+/);
+
+      const themeStep = getTourStepById('theme-selector');
+      assert.ok(themeStep !== undefined);
+      assert.deepEqual(TOUR_THEME_NAMES, PRESET_THEMES.map(t => t.name));
+      for (const theme of PRESET_THEMES) {
+        assert.ok(themeStep.description.includes(theme.name), `Missing theme name ${theme.name}`);
+      }
+
+      const backupStep = getTourStepById('data-backup-replay');
+      assert.ok(backupStep !== undefined);
+      assert.match(backupStep.description, /JSON/i);
     });
 
     it('should configure finish step with student completion celebration and dashboard target', () => {

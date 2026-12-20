@@ -170,7 +170,7 @@ export default function ReportsView() {
       {/* Charts Row */}
       <div className="grid-dashboard-main" style={{ marginBottom: '1.75rem' }}>
         {/* Spending by Category */}
-        <div className="card">
+        <div className="card" data-tour="category-chart">
           <div className="card-title">
             <span>Spending by Category</span>
           </div>

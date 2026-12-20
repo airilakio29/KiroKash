@@ -605,7 +605,7 @@ export default function ConnectView({ onNavigateTab }) {
   return (
     <div className="kk-connect-page connect-view-container">
       {/* 1. Compact Header Row: Search Bar + 4 Core Segmented Tabs */}
-      <header className="kk-connect-topbar" aria-label="Connect navigation and search">
+      <header className="kk-connect-topbar" data-tour="connect-header" aria-label="Connect navigation and search">
         <div className="kk-connect-search-input-wrap kk-connect-topbar-search">
           <Search size={16} className="kk-connect-search-icon" />
           <input

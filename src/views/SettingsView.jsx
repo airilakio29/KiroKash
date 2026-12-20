@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocialWallet } from '../context/SocialWalletContext';
 import ConfirmModal from '../components/ConfirmModal';
-import { DEFAULT_PRESET_ID, PRESET_THEMES, loadSavedTheme, saveTheme } from '../utils/themeEngine';
+import { DEFAULT_PRESET_ID, PRESET_THEMES, readSavedThemeConfig, saveTheme } from '../utils/themeEngine';
 import { DEMO_WALLET, PITCH_MODE_ENABLED } from '../config/appConstants';
 import {
   PlusCircle,
@@ -94,7 +94,7 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
     });
   };
 
-  const [activeThemeConfig, setActiveThemeConfig] = useState(() => loadSavedTheme());
+  const [activeThemeConfig, setActiveThemeConfig] = useState(() => readSavedThemeConfig());
   const [, setUseCustomColors] = useState(() => Boolean(activeThemeConfig.customColors));
   const [customColors, setCustomColors] = useState(() => activeThemeConfig.customColors || getPresetColors(activeThemeConfig.presetId));
 
@@ -353,6 +353,7 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
 
       {/* PART 2: Student Social Profile & Financial Privacy Section */}
       <div className="card" data-tour="settings-profile-card" style={{ marginBottom: '1.5rem' }}>
+        <div data-tour="settings-profile-summary">
         <div className="card-title" style={{ marginBottom: '1.25rem' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <User size={18} color="var(--primary)" /> Social Profile, Avatar &amp; Privacy Settings
@@ -411,6 +412,7 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
               <span>🧭 <strong>Following:</strong> {publicProfile?.followingCount || 0}</span>
             </div>
           </div>
+        </div>
         </div>
 
         {/* Quick Social Handle & Bio Editor */}
@@ -516,7 +518,7 @@ export default function SettingsView({ onOpenAddCategory, onReplayTutorial, onOp
 
       {/* Theme & Appearance Section */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <div className="card-title" style={{ marginBottom: '1rem' }}>
+        <div className="card-title" data-tour="theme-selector-header" style={{ marginBottom: '1rem' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Palette size={18} color="var(--primary)" /> Appearance &amp; Theme Customization
           </span>

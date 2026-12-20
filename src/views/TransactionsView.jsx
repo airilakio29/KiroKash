@@ -374,7 +374,7 @@ export default function TransactionsView({ onOpenAddTransaction, onEditTransacti
           Transactions
         </h2>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div data-tour="transactions-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <input
             ref={cameraInputRef}
             type="file"

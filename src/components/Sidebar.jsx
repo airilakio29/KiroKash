@@ -351,6 +351,7 @@ export default function Sidebar({
 
           {!isPWAInstalled() && (!isCollapsed || isMobileViewport) && (
             <button
+              data-tour="install-app-btn"
               onClick={() => {
                 triggerInstallPrompt();
                 if (isMobileOpen) setIsMobileOpen(false);
@@ -393,7 +394,7 @@ export default function Sidebar({
 
       {/* Mobile Bottom Navigation with CIMB OCTO-Style Raised Center Scan QR Button */}
       {!hideMobileBottomNav && (
-      <nav className="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
+      <nav className="mobile-bottom-nav" data-tour="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
         <button
           type="button"
           className={`mobile-bottom-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
@@ -813,15 +814,15 @@ export default function Sidebar({
           gap: 0.5rem;
           margin-top: 0.75rem;
           padding: 0.6rem;
-          background: var(--expense-bg);
-          color: var(--expense);
-          border: 1px solid var(--border-light);
+          background: rgba(244, 63, 94, 0.2);
+          color: #FFE4E6;
+          border: 1px solid rgba(253, 164, 175, 0.34);
           border-radius: var(--radius-sm);
           font-size: 0.85rem;
           font-weight: 600;
           font-family: var(--font-sans);
           cursor: pointer;
-          transition: background var(--transition-fast);
+          transition: background var(--transition-fast), border-color var(--transition-fast);
         }
 
         .sidebar-install-btn {
@@ -833,20 +834,21 @@ export default function Sidebar({
           gap: 0.5rem;
           margin-top: 0.75rem;
           padding: 0.6rem;
-          background: color-mix(in srgb, var(--primary) 18%, transparent);
-          color: var(--accent-fg);
-          border: 1px solid var(--border-light);
+          background: rgba(var(--sidebar-overlay-rgb), 0.12);
+          color: var(--sidebar-text);
+          border: 1px solid rgba(var(--sidebar-overlay-rgb), 0.22);
           border-radius: var(--radius-sm);
           font-size: 0.85rem;
           font-weight: 600;
           font-family: var(--font-sans);
           cursor: pointer;
-          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, color 150ms ease;
+          transition: transform 150ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background-color 150ms ease, color 150ms ease, border-color 150ms ease;
         }
 
         .sidebar-install-btn:hover {
-          background: color-mix(in srgb, var(--primary) 28%, transparent);
-          color: var(--accent-fg);
+          background: var(--bg-sidebar-active);
+          color: var(--sidebar-active-text);
+          border-color: rgba(var(--sidebar-overlay-rgb), 0.3);
         }
 
         .sidebar-logout-btn:hover {

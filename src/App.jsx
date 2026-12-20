@@ -243,10 +243,15 @@ function AppLayout({
     });
   };
 
-  // Hide floating PWA install banner while inside Messages or Kash AI so it never overlaps the composer
+  // Hide floating PWA install banner while inside Messages, Kash AI, or active onboarding/tour
   useEffect(() => {
     if (typeof document === 'undefined' || !document.body) return undefined;
-    const shouldHideBanner = activeTab === 'messages' || activeTab === 'ai-chat';
+    const shouldHideBanner =
+      activeTab === 'messages' ||
+      activeTab === 'ai-chat' ||
+      isTourActive ||
+      isWelcomeIntroOpen ||
+      isOnboardingActive;
     if (shouldHideBanner) {
       document.body.setAttribute('data-hide-pwa-banner', 'true');
     } else {
@@ -255,7 +260,7 @@ function AppLayout({
     return () => {
       document.body.removeAttribute('data-hide-pwa-banner');
     };
-  }, [activeTab]);
+  }, [activeTab, isTourActive, isWelcomeIntroOpen, isOnboardingActive]);
 
   // Block route navigation during Step A profile setup & auto-collapse desktop sidebar on /messages
   const handleTabChange = (newTab, sub = null) => {
@@ -319,6 +324,7 @@ function AppLayout({
   // Floating AI Assistant State & Live Receipt Camera Modal State
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
+  const [tourProfileDropdownOpen, setTourProfileDropdownOpen] = useState(false);
 
   // Lazy-mount latches for modals & sheets (zero initial download, smooth close animation preserved)
   const mountTransactionModal = useMountOnFirstOpen(isTransactionModalOpen);
@@ -542,6 +548,7 @@ function AppLayout({
             onOpenMobileMenu={() => setIsMobileOpen(true)}
             onOpenProfileModal={handleOpenProfileModal}
             onNavigateTab={handleTabChange}
+            tourOpenProfileMenu={tourProfileDropdownOpen}
           />
         </Suspense>
 
@@ -747,6 +754,9 @@ function AppLayout({
             isProfileModalOpen={isProfileModalOpen}
             onOpenProfileModal={handleOpenProfileModal}
             onCloseProfileModal={() => setIsProfileModalOpen(false)}
+            onSetProfileDropdownOpen={setTourProfileDropdownOpen}
+            isMobileSidebarOpen={isMobileOpen}
+            onSetMobileSidebarOpen={setIsMobileOpen}
           />
         </Suspense>
       )}
