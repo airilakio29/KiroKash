@@ -1227,8 +1227,24 @@ export function sendMessage({
     setTypingIndicator(conversationId, senderId, false);
 
     if (db) {
-        setDoc(doc(db, 'conversations', conversationId, 'messages', messageId), message).catch(() => {});
-        setDoc(doc(db, 'conversations', conversationId), conv, { merge: true }).catch(() => {});
+        const convRef = doc(db, 'conversations', conversationId);
+        const msgRef = doc(db, 'conversations', conversationId, 'messages', messageId);
+        const convMetaPatch = {
+            lastMessage: conv.lastMessage,
+            lastMessageAt: conv.lastMessageAt,
+            unreadCounts: conv.unreadCounts,
+            updatedAt: conv.updatedAt
+        };
+        // Ensure parent conversation document exists BEFORE writing the message subdoc
+        // so Firestore security rules (which read conversations/{id}.participants) always pass.
+        updateDoc(convRef, convMetaPatch)
+            .catch(() => setDoc(convRef, conv, { merge: true }))
+            .then(() => setDoc(msgRef, message))
+            .catch((err) => {
+                if (typeof console !== 'undefined' && console.warn) {
+                    console.warn('[Messenger] Cloud message sync failed:', err?.message || err);
+                }
+            });
     }
 
     // Dispatch privacy-safe notifications to recipients
@@ -1864,6 +1880,22 @@ export function getDispatchedMessageNotifications(recipientId) {
     return Object.values(dispatchedMap)
         .filter((n) => n.recipientId === recipientId)
         .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+// Keep multiple tabs in the same browser synced in real time (demo & local fallback)
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (event) => {
+        if (!event || !event.key) return;
+        if (event.key === MESSENGER_STORAGE_KEYS.MESSAGES) {
+            for (const convId of conversationListeners.keys()) {
+                notifyConversationSubscribers(convId);
+            }
+        } else if (event.key === MESSENGER_STORAGE_KEYS.CONVERSATIONS) {
+            for (const uid of userInboxListeners.keys()) {
+                notifyUserInboxSubscribers(uid);
+            }
+        }
+    });
 }
 
 // Force reference to rtdbOnValue so tree-shakers keep RTDB bindings available

@@ -25,8 +25,8 @@ export function renderAvatar(profile, size = 44, showOnlineDot = false, isOnline
                         width: size,
                         height: size,
                         borderRadius: '50%',
-                        background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(167, 139, 250, 0.16))',
-                        border: '1.5px solid rgba(167, 139, 250, 0.45)',
+                        background: 'color-mix(in srgb, var(--primary) 22%, var(--bg-card-subtle))',
+                        border: '1.5px solid color-mix(in srgb, var(--primary) 45%, transparent)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -125,3 +125,9 @@ export function formatLastSeen(iso) {
         return 'Offline';
     }
 }
+
+export {
+    getMessageDateKey,
+    formatDateSeparatorLabel,
+    buildGroupedMessageItems
+} from './messageGrouping';

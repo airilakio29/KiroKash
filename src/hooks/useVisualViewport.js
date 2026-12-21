@@ -2,14 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 
 const MOBILE_MAX_WIDTH = 768;
 
-function getIsMobileViewport() {
+function getIsMobileViewport(maxWidth = MOBILE_MAX_WIDTH) {
   if (typeof window === 'undefined') return false;
-  return window.innerWidth <= MOBILE_MAX_WIDTH;
+  return window.innerWidth <= maxWidth;
 }
 
-function getIsKeyboardOpen() {
+function getIsKeyboardOpen(maxWidth = MOBILE_MAX_WIDTH) {
   if (typeof window === 'undefined') return false;
-  const isMobile = window.innerWidth <= MOBILE_MAX_WIDTH;
+  const isMobile = window.innerWidth <= maxWidth;
   if (!isMobile) return false;
   const vv = window.visualViewport;
   const height = vv ? Math.round(vv.height) : window.innerHeight;
@@ -31,11 +31,12 @@ export function useVisualViewport(options = {}) {
   const {
     targetRef = null,
     enabled = true,
-    onViewportResize = null
+    onViewportResize = null,
+    maxWidth = MOBILE_MAX_WIDTH
   } = options;
 
-  const [isMobileViewport, setIsMobileViewport] = useState(getIsMobileViewport);
-  const [isKeyboardOpen, setIsKeyboardOpen] = useState(getIsKeyboardOpen);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => getIsMobileViewport(maxWidth));
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(() => getIsKeyboardOpen(maxWidth));
 
   const onResizeRef = useRef(onViewportResize);
   useEffect(() => {
@@ -52,7 +53,7 @@ export function useVisualViewport(options = {}) {
     const applyViewportMetrics = () => {
       rafId = 0;
       const vv = window.visualViewport;
-      const mobile = window.innerWidth <= MOBILE_MAX_WIDTH;
+      const mobile = window.innerWidth <= maxWidth;
       const height = vv ? Math.round(vv.height) : window.innerHeight;
       const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
       const keyboardOpen = mobile && height > 0 && height < window.innerHeight * 0.78;
@@ -113,7 +114,7 @@ export function useVisualViewport(options = {}) {
         initialTarget.style.removeProperty('--app-offset-top');
       }
     };
-  }, [targetRef, enabled]);
+  }, [targetRef, enabled, maxWidth]);
 
   return {
     isMobileViewport,

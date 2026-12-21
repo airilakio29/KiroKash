@@ -1,0 +1,711 @@
+/* =========================================================================
+   KAMPUSKASH MESSAGES — MODERN THEME-ADAPTIVE MESSENGER UI (LIGHT & DARK)
+   Works across all 10 KampusKash themes & 320px – 1440px+ viewports
+   ========================================================================= */
+
+.ig-messages-root {
+  color: var(--text-main);
+}
+
+/* Mobile locked full-screen chat (portaled to document.body so no ancestor transform or z-index traps it) */
+.kk-mobile-chat-portal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+  transform: translate3d(0, var(--app-offset-top, 0px), 0);
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text-main);
+  box-sizing: border-box;
+}
+
+/* Desktop split shell */
+.kk-messages-split-shell {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+
+/* Left conversation pane */
+.kk-conv-pane {
+  width: 344px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-solid, var(--bg-card));
+  border-right: 1px solid var(--border-light);
+}
+
+.kk-conv-pane--mobile {
+  width: 100%;
+  border-right: none;
+  background: var(--bg-card);
+}
+
+.kk-conv-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 2px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.kk-conv-row:hover {
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-card-subtle));
+}
+
+.kk-conv-row.is-selected {
+  background: color-mix(in srgb, var(--primary) 13%, var(--bg-card-subtle));
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.kk-conv-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.kk-conv-search-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+/* Right chat pane with layered theme-aware depth + subtle micro-dot wallpaper */
+.kk-chat-pane {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(ellipse 68% 52% at 14% 10%, color-mix(in srgb, var(--primary) 13%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 48% at 88% 88%, color-mix(in srgb, var(--primary-light, var(--primary)) 10%, transparent) 0%, transparent 62%),
+    radial-gradient(color-mix(in srgb, var(--text-main) 7%, transparent) 1px, transparent 1px),
+    var(--bg-app-gradient, linear-gradient(165deg, var(--bg-app), var(--bg-card)));
+  background-size: 100% 100%, 100% 100%, 22px 22px, 100% 100%;
+  background-position: 0 0, 0 0, 11px 11px, 0 0;
+}
+
+[data-theme="light"] .kk-chat-pane {
+  background-image:
+    radial-gradient(ellipse 68% 52% at 14% 10%, color-mix(in srgb, var(--primary) 8%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 48% at 88% 88%, color-mix(in srgb, var(--primary) 6%, transparent) 0%, transparent 62%),
+    radial-gradient(color-mix(in srgb, var(--text-main) 6%, transparent) 1px, transparent 1px),
+    var(--bg-app-gradient, linear-gradient(165deg, var(--bg-app), var(--bg-card)));
+}
+
+/* Polished chat header with hairline divider */
+.kk-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 66px;
+  padding: 0 20px;
+  background: color-mix(in srgb, var(--surface-solid, var(--bg-card)) 90%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+  z-index: 6;
+}
+
+.kk-chat-header--mobile {
+  padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px;
+  min-height: 60px;
+}
+
+.kk-chat-header-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.kk-chat-header-btn:hover {
+  background: var(--bg-card-subtle);
+  border-color: var(--border-light);
+}
+
+.kk-chat-header-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kk-chat-online-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kk-chat-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--income, #10B981);
+  flex-shrink: 0;
+}
+
+/* Scrollable message history area */
+.kk-chat-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 20px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-light) transparent;
+}
+
+.kk-chat-scroll--mobile {
+  padding: 14px 12px 24px;
+}
+
+/* Centered max-width 760px message column */
+.kk-chat-column {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.kk-chat-column--fill {
+  flex: 1;
+}
+
+/* Date separator pills ("Today", "Yesterday", formatted dates) */
+.kk-chat-date-sep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 14px 0 12px;
+  width: 100%;
+}
+
+.kk-chat-date-sep::before,
+.kk-chat-date-sep::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--border-light) 75%, transparent);
+  max-width: 140px;
+}
+
+.kk-chat-date-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-solid, var(--bg-card)) 88%, transparent);
+  border: 1px solid var(--border-light);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  box-shadow: 0 1px 4px rgba(var(--shadow-rgb, 0, 0, 0), 0.1);
+  white-space: nowrap;
+}
+
+/* Message entrance animation (fade + slight lift, 200ms) */
+@keyframes kkMsgPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.kk-msg-row {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  animation: kkMsgPopIn 200ms var(--ease-snappy, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.kk-msg-row--mine {
+  align-items: flex-end;
+}
+
+.kk-msg-row--theirs {
+  align-items: flex-start;
+}
+
+.kk-msg-row--tight {
+  margin-bottom: 3px;
+}
+
+.kk-msg-row--spaced {
+  margin-bottom: 11px;
+}
+
+.kk-msg-bubble-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 100%;
+  position: relative;
+}
+
+.kk-msg-row--mine .kk-msg-bubble-wrap {
+  flex-direction: row-reverse;
+}
+
+/* Message bubble surfaces */
+.kk-msg-bubble {
+  position: relative;
+  max-width: min(68%, 500px);
+  min-width: 72px;
+  padding: 9px 14px 7px;
+  font-size: 0.915rem;
+  line-height: 1.45;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  transition: box-shadow 150ms ease;
+}
+
+.kk-msg-bubble--mobile {
+  max-width: 84%;
+}
+
+.kk-msg-bubble--mine {
+  background: linear-gradient(155deg, var(--primary) 0%, var(--primary-hover) 100%);
+  color: var(--text-on-primary, #FFFFFF);
+  border: 1px solid color-mix(in srgb, var(--primary-light, #FFFFFF) 18%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 22%, rgba(var(--shadow-rgb, 0, 0, 0), 0.16));
+}
+
+.kk-msg-bubble--theirs {
+  background: var(--surface-solid, var(--bg-card));
+  color: var(--text-main);
+  border: 1px solid var(--border-light);
+  box-shadow: 0 2px 10px rgba(var(--shadow-rgb, 0, 0, 0), 0.13);
+}
+
+.kk-msg-bubble--deleted {
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+  border: 1px dashed var(--border-light);
+  box-shadow: none;
+}
+
+/* Grouped corner radii (iMessage / Telegram style) */
+.kk-msg-bubble--mine.kk-pos-single {
+  border-radius: 20px 20px 5px 20px;
+}
+.kk-msg-bubble--mine.kk-pos-first {
+  border-radius: 20px 20px 6px 20px;
+}
+.kk-msg-bubble--mine.kk-pos-middle {
+  border-radius: 20px 6px 6px 20px;
+}
+.kk-msg-bubble--mine.kk-pos-last {
+  border-radius: 20px 6px 5px 20px;
+}
+
+.kk-msg-bubble--theirs.kk-pos-single {
+  border-radius: 20px 20px 20px 5px;
+}
+.kk-msg-bubble--theirs.kk-pos-first {
+  border-radius: 20px 20px 20px 6px;
+}
+.kk-msg-bubble--theirs.kk-pos-middle {
+  border-radius: 6px 20px 20px 6px;
+}
+.kk-msg-bubble--theirs.kk-pos-last {
+  border-radius: 6px 20px 20px 5px;
+}
+
+/* Curved bubble tail on last bubble of each sender group */
+.kk-msg-tail {
+  position: absolute;
+  bottom: -1px;
+  width: 11px;
+  height: 14px;
+  pointer-events: none;
+  display: block;
+}
+
+.kk-msg-tail--mine {
+  right: -6px;
+  color: var(--primary-hover);
+}
+
+.kk-msg-tail--theirs {
+  left: -6px;
+  color: var(--surface-solid, var(--bg-card));
+}
+
+/* Time + Delivered / Read ticks inside the bubble */
+.kk-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.67rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.kk-msg-bubble--mine .kk-msg-meta {
+  color: color-mix(in srgb, var(--text-on-primary, #FFFFFF) 82%, transparent);
+}
+
+.kk-msg-bubble--theirs .kk-msg-meta {
+  color: var(--text-muted);
+}
+
+.kk-msg-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.kk-msg-tick--read {
+  color: var(--text-on-primary, #FFFFFF);
+  opacity: 1;
+}
+
+/* Hover-revealed quick actions beside bubble (always subtly reachable on touch devices) */
+.kk-msg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-solid, var(--bg-card)) 92%, transparent);
+  border: 1px solid var(--border-light);
+  box-shadow: 0 2px 8px rgba(var(--shadow-rgb, 0, 0, 0), 0.14);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  flex-shrink: 0;
+}
+
+.kk-msg-row:hover .kk-msg-actions,
+.kk-msg-row:focus-within .kk-msg-actions,
+.kk-msg-actions.is-open {
+  opacity: 1;
+}
+
+@media (hover: none), (max-width: 859px) {
+  .kk-msg-actions {
+    opacity: 0.72;
+    margin-top: 4px;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding: 0;
+    gap: 6px;
+  }
+}
+
+.kk-msg-action-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.kk-msg-action-btn:hover {
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+}
+
+.kk-msg-action-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* Friendly empty conversation card ("Say hi to Airil 👋") */
+.kk-chat-empty-state {
+  margin: auto;
+  padding: 28px 24px;
+  max-width: 360px;
+  width: 100%;
+  text-align: center;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface-solid, var(--bg-card)) 92%, transparent);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.kk-chat-empty-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.kk-chat-empty-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gradient-primary, var(--primary));
+  color: var(--text-on-primary, #FFFFFF);
+  border: 2.5px solid var(--surface-solid, var(--bg-card));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(var(--shadow-rgb, 0, 0, 0), 0.2);
+}
+
+.kk-chat-empty-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.015em;
+}
+
+.kk-chat-empty-sub {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+
+.kk-chat-empty-cta {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  background: color-mix(in srgb, var(--primary) 14%, var(--bg-card-subtle));
+  color: var(--accent-fg, var(--primary));
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 140ms ease;
+}
+
+.kk-chat-empty-cta:hover {
+  background: color-mix(in srgb, var(--primary) 22%, var(--bg-card-subtle));
+}
+
+/* Floating pill composer dock */
+.kk-chat-composer-dock {
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  padding: 8px 18px 18px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--bg-app) 82%, transparent) 30%,
+    color-mix(in srgb, var(--bg-app) 96%, transparent) 100%
+  );
+}
+
+.kk-chat-composer-dock--mobile {
+  padding: 8px 10px max(12px, env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--surface-solid, var(--bg-card)) 96%, transparent);
+  border-top: 1px solid var(--border-light);
+}
+
+.kk-chat-composer-dock--keyboard {
+  padding-bottom: 8px;
+}
+
+.kk-chat-composer-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 14px;
+  border-radius: 999px;
+  background: var(--surface-solid, var(--bg-card));
+  border: 1px solid var(--border-light);
+  box-shadow:
+    0 8px 26px rgba(var(--shadow-rgb, 0, 0, 0), 0.18),
+    0 1px 3px rgba(var(--shadow-rgb, 0, 0, 0), 0.08);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.kk-chat-composer-pill:focus-within {
+  border-color: var(--primary);
+  box-shadow:
+    0 8px 28px rgba(var(--shadow-rgb, 0, 0, 0), 0.2),
+    0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.kk-chat-composer-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+}
+
+.kk-chat-composer-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+.kk-chat-icon-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.kk-chat-icon-btn:hover {
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+}
+
+.kk-chat-icon-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kk-chat-send-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: var(--gradient-primary, var(--primary));
+  color: var(--text-on-primary, #FFFFFF);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 35%, transparent);
+  transition: transform 140ms ease, opacity 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.kk-chat-send-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.kk-chat-send-btn:disabled {
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+  opacity: 0.5;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.kk-chat-send-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 859px) {
+  .kk-chat-icon-btn,
+  .kk-chat-send-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .kk-chat-composer-pill {
+    padding: 4px 5px 4px 12px;
+    gap: 2px;
+  }
+}
+
+/* Reduced-motion support */
+@media (prefers-reduced-motion: reduce) {
+  .kk-msg-row {
+    animation: none !important;
+  }
+}

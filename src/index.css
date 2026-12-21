@@ -273,6 +273,17 @@ textarea,
     display: flex;
     flex-direction: column;
   }
+}
+
+/* Keep fixed mobile chat free from page-transition transform containing blocks on all viewports */
+.app-container.messages-edge-mode .page-transition-stage,
+.app-container.messages-edge-mode .page-transition-wrapper {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto !important;
+}
+
+@media (min-width: 901px) {
 
   .main-wrapper::-webkit-scrollbar {
     width: 8px;
