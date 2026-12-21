@@ -21,7 +21,12 @@ import { useDeferredMount } from '../hooks/useAnimatedPresence';
 import { loadExploreMap } from '../utils/viewPreloader';
 import { USE_STATIC_MAP, DEFAULT_LOCATION } from '../config/mapConfig';
 import { auth } from '../firebase';
-import { loadCrawledPlaces, loadCrawledDeals, attachDealsToPlaces } from '../services/exploreCrawlerService';
+import {
+  loadCrawledPlacesPage,
+  loadCrawledDealsPage,
+  attachDealsToPlaces,
+  EXPLORE_PAGE_SIZE
+} from '../services/exploreCrawlerService';
 import { searchLocation } from '../services/geocodeService';
 import {
   MapPin,
@@ -137,12 +142,18 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState(null);
 
-  // Async data states
+  // Async data states & pagination (loads first 15 items, then loads more on demand)
   const [cafes, setCafes] = useState([]);
   const [rawDeals, setRawDeals] = useState([]);
   const [savedVoucherIds, setSavedVoucherIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [dealsLoading, setDealsLoading] = useState(true);
+  const [visiblePlacesCount, setVisiblePlacesCount] = useState(EXPLORE_PAGE_SIZE);
+  const [hasMoreRemotePlaces, setHasMoreRemotePlaces] = useState(false);
+  const [totalRemotePlaces, setTotalRemotePlaces] = useState(0);
+  const [isLoadingMorePlaces, setIsLoadingMorePlaces] = useState(false);
+  const [hasMoreRemoteDeals, setHasMoreRemoteDeals] = useState(false);
+  const [isLoadingMoreDeals, setIsLoadingMoreDeals] = useState(false);
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [suggestPlace, setSuggestPlace] = useState(null);
   const [fetchError, setFetchError] = useState(null);
@@ -185,22 +196,45 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
     const { latitude, longitude } = currentLocation;
     const getIdToken = auth?.currentUser ? () => auth.currentUser.getIdToken(false) : null;
 
+    const forceRefresh = retryCount > 0;
+    setVisiblePlacesCount(EXPLORE_PAGE_SIZE);
+
     async function loadPlaces() {
       try {
         setIsLoading(true);
         setFetchError(null);
-        const loadedCafes = isDemo
-          ? await getExplorePlaces({ latitude, longitude })
-          : await loadCrawledPlaces({
+        if (isDemo) {
+          const loadedCafes = await getExplorePlaces({ latitude, longitude, forceRefresh });
+          if (isMounted) {
+            setCafes(loadedCafes);
+            setHasMoreRemotePlaces(false);
+            setTotalRemotePlaces(loadedCafes.length);
+            if (userId) {
+              setSavedVoucherIds(getSavedVoucherIds(userId));
+            }
+          }
+        } else {
+          const page = await loadCrawledPlacesPage({
             latitude,
             longitude,
             getIdToken,
-            onUpdate: (fresh) => { if (isMounted) setCafes(fresh); }
+            limit: EXPLORE_PAGE_SIZE,
+            offset: 0,
+            forceRefresh,
+            onUpdate: (fresh, meta) => {
+              if (!isMounted) return;
+              setCafes(fresh);
+              setHasMoreRemotePlaces(Boolean(meta?.hasMore));
+              setTotalRemotePlaces(Number(meta?.totalCount || fresh.length));
+            }
           });
-        if (isMounted) {
-          setCafes(loadedCafes);
-          if (userId) {
-            setSavedVoucherIds(getSavedVoucherIds(userId));
+          if (isMounted) {
+            setCafes(page.places);
+            setHasMoreRemotePlaces(Boolean(page.hasMore));
+            setTotalRemotePlaces(Number(page.totalCount || page.places.length));
+            if (userId) {
+              setSavedVoucherIds(getSavedVoucherIds(userId));
+            }
           }
         }
       } catch (err) {
@@ -218,18 +252,37 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
     async function loadDeals() {
       setDealsLoading(true);
       try {
-        const loadedDeals = isDemo
-          ? await getVouchers()
-          : await loadCrawledDeals({
+        if (isDemo) {
+          const loadedDeals = await getVouchers({ forceRefresh });
+          if (isMounted) {
+            setRawDeals(loadedDeals);
+            setHasMoreRemoteDeals(false);
+          }
+        } else {
+          const page = await loadCrawledDealsPage({
             latitude,
             longitude,
             getIdToken,
-            onUpdate: (fresh) => { if (isMounted) setRawDeals(fresh); }
+            limit: EXPLORE_PAGE_SIZE,
+            offset: 0,
+            forceRefresh,
+            onUpdate: (fresh, meta) => {
+              if (!isMounted) return;
+              setRawDeals(fresh);
+              setHasMoreRemoteDeals(Boolean(meta?.hasMore));
+            }
           });
-        if (isMounted) setRawDeals(loadedDeals);
+          if (isMounted) {
+            setRawDeals(page.deals);
+            setHasMoreRemoteDeals(Boolean(page.hasMore));
+          }
+        }
       } catch (err) {
         console.warn('Explore deals load error', err);
-        if (isMounted) setRawDeals([]);
+        if (isMounted) {
+          setRawDeals([]);
+          setHasMoreRemoteDeals(false);
+        }
       } finally {
         if (isMounted) setDealsLoading(false);
       }
@@ -353,6 +406,67 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
       vouchers
     );
   }, [cafes, vouchers, searchQuery, category, budgetPreset, hasVoucher, studyFriendly, sortBy, currentLocation]);
+
+  // Reset visible slice back to first page when filters change
+  useEffect(() => {
+    setVisiblePlacesCount(EXPLORE_PAGE_SIZE);
+  }, [searchQuery, category, budgetPreset, hasVoucher, studyFriendly, sortBy]);
+
+  const paginatedCafes = useMemo(
+    () => filteredCafes.slice(0, visiblePlacesCount),
+    [filteredCafes, visiblePlacesCount]
+  );
+
+  const hasMorePlacesToShow = filteredCafes.length > visiblePlacesCount || (!isDemo && hasMoreRemotePlaces);
+
+  const handleLoadMorePlaces = async () => {
+    if (isLoadingMorePlaces) return;
+    if (filteredCafes.length > visiblePlacesCount) {
+      setVisiblePlacesCount((prev) => prev + EXPLORE_PAGE_SIZE);
+      return;
+    }
+    if (isDemo || !hasMoreRemotePlaces || !currentLocation) return;
+    setIsLoadingMorePlaces(true);
+    try {
+      const getIdToken = auth?.currentUser ? () => auth.currentUser.getIdToken(false) : null;
+      const page = await loadCrawledPlacesPage({
+        latitude: currentLocation.latitude,
+        longitude: currentLocation.longitude,
+        getIdToken,
+        limit: EXPLORE_PAGE_SIZE,
+        offset: cafes.length
+      });
+      setCafes(page.places);
+      setHasMoreRemotePlaces(Boolean(page.hasMore));
+      setTotalRemotePlaces(Number(page.totalCount || page.places.length));
+      setVisiblePlacesCount((prev) => prev + EXPLORE_PAGE_SIZE);
+    } catch (err) {
+      console.warn('Explore load more places error', err);
+    } finally {
+      setIsLoadingMorePlaces(false);
+    }
+  };
+
+  const handleLoadMoreDeals = async () => {
+    if (isLoadingMoreDeals || isDemo || !hasMoreRemoteDeals || !currentLocation) return;
+    setIsLoadingMoreDeals(true);
+    try {
+      const getIdToken = auth?.currentUser ? () => auth.currentUser.getIdToken(false) : null;
+      const page = await loadCrawledDealsPage({
+        latitude: currentLocation.latitude,
+        longitude: currentLocation.longitude,
+        getIdToken,
+        limit: EXPLORE_PAGE_SIZE,
+        offset: rawDeals.length
+      });
+      setRawDeals(page.deals);
+      setHasMoreRemoteDeals(Boolean(page.hasMore));
+    } catch (err) {
+      console.warn('Explore load more deals error', err);
+    } finally {
+      setIsLoadingMoreDeals(false);
+    }
+  };
 
   // Reset Filters Handler
   const handleResetFilters = () => {
@@ -558,18 +672,44 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
       );
     }
 
-    return filteredCafes.map((cafe) => (
-      <CafeCard
-        key={cafe.id}
-        cafe={cafe}
-        isSelected={cafe.id === selectedCafeId}
-        onSelect={(id) => setSelectedCafeId(id)}
-        onOpenDetails={(c) => setDetailsModalCafe(c)}
-        onAddToExpenses={handleAddToExpenses}
-        vouchers={vouchers}
-        foodBudgetStatus={foodBudgetStatus}
-      />
-    ));
+    const remainingCount = Math.max(
+      filteredCafes.length - paginatedCafes.length,
+      totalRemotePlaces > cafes.length ? totalRemotePlaces - cafes.length : 0
+    );
+
+    return (
+      <>
+        {paginatedCafes.map((cafe) => (
+          <CafeCard
+            key={cafe.id}
+            cafe={cafe}
+            isSelected={cafe.id === selectedCafeId}
+            onSelect={(id) => setSelectedCafeId(id)}
+            onOpenDetails={(c) => setDetailsModalCafe(c)}
+            onAddToExpenses={handleAddToExpenses}
+            vouchers={vouchers}
+            foodBudgetStatus={foodBudgetStatus}
+          />
+        ))}
+        {hasMorePlacesToShow && (
+          <div className="explore-load-more-row" style={{ display: 'flex', justifyContent: 'center', padding: '0.5rem 0 0.25rem' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm explore-load-more-btn"
+              onClick={handleLoadMorePlaces}
+              disabled={isLoadingMorePlaces}
+              style={{ minHeight: '44px', width: '100%', maxWidth: '320px' }}
+            >
+              {isLoadingMorePlaces
+                ? 'Loading more places...'
+                : remainingCount > 0
+                  ? `Load more (${remainingCount} more)`
+                  : 'Load more places'}
+            </button>
+          </div>
+        )}
+      </>
+    );
   };
 
   const renderAttributionFooter = () => (
@@ -591,6 +731,34 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
       </span>
     </footer>
   );
+
+  const renderExploreFilters = () => (
+    <ExploreFilters
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      category={category}
+      onCategoryChange={setCategory}
+      budgetPreset={budgetPreset}
+      onBudgetPresetChange={setBudgetPreset}
+      hasVoucher={hasVoucher}
+      onHasVoucherToggle={() => setHasVoucher((prev) => !prev)}
+      studyFriendly={studyFriendly}
+      onStudyFriendlyToggle={() => setStudyFriendly((prev) => !prev)}
+      sortBy={sortBy}
+      onSortByChange={setSortBy}
+      onResetFilters={handleResetFilters}
+      totalResults={filteredCafes.length}
+      currentLocation={currentLocation}
+      onLocationChange={setCurrentLocation}
+      onUseCurrentLocation={handleUseCurrentLocation}
+      isLocating={isLocating}
+      onSearchLocation={handleSearchLocation}
+      isSearchingLocation={isSearchingLocation}
+      resetIncludesLocation={isDemo}
+    />
+  );
+
+  const isMobileMapMode = !isDesktopLayout && Boolean(currentLocation) && activeSectionTab === 'nearby' && nearbyViewMode === 'map';
 
   return (
     <div className="explore-page-wrapper">
@@ -703,32 +871,8 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
         )
       )}
 
-      {/* Filters & Location Controls (always visible on Desktop, or on Nearby tab / empty location on Mobile) */}
-      {(isDesktopLayout || !currentLocation || activeSectionTab === 'nearby') && (
-        <ExploreFilters
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          category={category}
-          onCategoryChange={setCategory}
-          budgetPreset={budgetPreset}
-          onBudgetPresetChange={setBudgetPreset}
-          hasVoucher={hasVoucher}
-          onHasVoucherToggle={() => setHasVoucher((prev) => !prev)}
-          studyFriendly={studyFriendly}
-          onStudyFriendlyToggle={() => setStudyFriendly((prev) => !prev)}
-          sortBy={sortBy}
-          onSortByChange={setSortBy}
-          onResetFilters={handleResetFilters}
-          totalResults={filteredCafes.length}
-          currentLocation={currentLocation}
-          onLocationChange={setCurrentLocation}
-          onUseCurrentLocation={handleUseCurrentLocation}
-          isLocating={isLocating}
-          onSearchLocation={handleSearchLocation}
-          isSearchingLocation={isSearchingLocation}
-          resetIncludesLocation={isDemo}
-        />
-      )}
+      {/* Filters & Location Controls (above content on Desktop/List/Empty; below map on Mobile Map mode so map is immediately visible above the fold) */}
+      {(isDesktopLayout || !currentLocation || (activeSectionTab === 'nearby' && !isMobileMapMode)) && renderExploreFilters()}
 
       {!currentLocation ? (
         <div className="card explore-empty-state" style={{ padding: '2.5rem 1.25rem', textAlign: 'center', marginBottom: '2rem' }}>
@@ -804,6 +948,9 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
             onSelectCafe={handleFocusCafeOnMap}
             copiedCode={copiedCode}
             isLoading={dealsLoading}
+            hasMoreRemote={hasMoreRemoteDeals}
+            isLoadingMore={isLoadingMoreDeals}
+            onLoadMore={handleLoadMoreDeals}
             {...(isDemo ? {} : {
               title: 'Deals Near You',
               subtitle: 'Current promotions from restaurant websites, linked to outlets near your search, plus deals suggested by students.'
@@ -820,9 +967,12 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
               {renderBudgetBanner()}
 
               {nearbyViewMode === 'map' ? (
-                <div className="explore-mobile-map-stage">
-                  {renderMapBlock()}
-                </div>
+                <>
+                  <div className="explore-mobile-map-stage">
+                    {renderMapBlock()}
+                  </div>
+                  {renderExploreFilters()}
+                </>
               ) : (
                 <div className="explore-mobile-list-stage">
                   {renderNearbyListBody()}
@@ -841,6 +991,9 @@ export default function ExploreView({ onOpenAddTransaction, onNavigateToBudgets 
                 onSelectCafe={handleFocusCafeOnMap}
                 copiedCode={copiedCode}
                 isLoading={dealsLoading}
+                hasMoreRemote={hasMoreRemoteDeals}
+                isLoadingMore={isLoadingMoreDeals}
+                onLoadMore={handleLoadMoreDeals}
                 hideSectionHeader={true}
                 {...(isDemo ? {} : {
                   title: 'Deals Near You',

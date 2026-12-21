@@ -34,6 +34,9 @@ function readGeoapifyKey() {
 }
 
 let deps = null;
+const APPROVED_SUBMISSIONS_CACHE = new Map();
+const APPROVED_SUBMISSIONS_TTL_MS = 5 * 60 * 1000;
+
 function getExploreDeps() {
   if (deps) return deps;
   if (getApps().length === 0) initializeApp();
@@ -42,16 +45,44 @@ function getExploreDeps() {
     store: createFirestoreStore(db, 'exploreCache'),
     geoapifyKey: readGeoapifyKey,
     verifyIdToken: (token) => getAuth().verifyIdToken(token),
-    listApprovedSubmissions: async (cellKeys) => {
-      const snap = await db
+    listApprovedSubmissions: async (cellKeys, { limit = 15, offset = 0, since = null } = {}) => {
+      const safeCells = cellKeys.slice(0, 30);
+      const safeLimit = Math.min(Math.max(1, Number(limit) || 15), 50);
+      const safeOffset = Math.max(0, Number(offset) || 0);
+      const cacheKey = `${[...safeCells].sort().join('|')}:${safeLimit}:${safeOffset}`;
+      const cached = APPROVED_SUBMISSIONS_CACHE.get(cacheKey);
+      if (cached && Date.now() - cached.savedAt < APPROVED_SUBMISSIONS_TTL_MS) {
+        if (since) {
+          return cached.rows.filter(({ data }) => {
+            const ts = data?.updatedAt || data?.createdAt || '';
+            return ts && ts > since;
+          });
+        }
+        return cached.rows;
+      }
+
+      let q = db
         .collection('dealSubmissions')
         .where('status', '==', 'approved')
-        .where('cellKey', 'in', cellKeys.slice(0, 30))
-        .limit(100)
-        .get();
-      return snap.docs
+        .where('cellKey', 'in', safeCells);
+      if (safeOffset > 0 && typeof q.offset === 'function') {
+        q = q.offset(safeOffset);
+      }
+      const snap = await q.limit(safeLimit).get();
+      const rows = snap.docs
         .map((d) => ({ id: d.id, data: d.data() }))
         .filter(({ data }) => !/\b(convenience|supermarket|grocer)\b/i.test(String(data?.category || data?.placeCategory || '')));
+
+      if (APPROVED_SUBMISSIONS_CACHE.size > 100) APPROVED_SUBMISSIONS_CACHE.clear();
+      APPROVED_SUBMISSIONS_CACHE.set(cacheKey, { rows, savedAt: Date.now() });
+
+      if (since) {
+        return rows.filter(({ data }) => {
+          const ts = data?.updatedAt || data?.createdAt || '';
+          return ts && ts > since;
+        });
+      }
+      return rows;
     }
   };
   return deps;

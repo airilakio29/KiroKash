@@ -1318,8 +1318,12 @@ input[type="date"].form-control::-webkit-date-and-time-value {
 }
 
 .explore-mobile-map-stage {
+  display: block;
+  position: relative;
   width: 100%;
   min-width: 0;
+  min-height: 380px;
+  margin-bottom: 0.85rem;
 }
 
 /* Floating Toast */
@@ -3303,9 +3307,39 @@ input[type="date"].form-control::-webkit-date-and-time-value {
    ========================================================================== */
 
 @media (max-width: 1024px) {
+  .hide-mobile {
+    display: none !important;
+  }
+
   /* Remove heavy outer box-inside-a-box wrappers on mobile & tablet */
   .explore-page-wrapper {
     padding-bottom: 7rem;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .explore-filters-card {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .mobile-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .explore-filters-body {
+    display: none;
+  }
+
+  .explore-filters-body.mobile-visible {
+    display: block;
+    animation: fadeInDown 0.25s ease-out;
   }
 
   .explore-split-layout {
@@ -3333,10 +3367,21 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   .explore-map-container,
   .explore-map-skeleton,
   .map-view-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 55vh;
     height: 55dvh;
     min-height: 380px;
     border-radius: 16px;
     overflow: hidden;
+  }
+
+  .explore-map-element {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 380px;
   }
 
   .cafe-list-scrollable {
@@ -3394,10 +3439,21 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   .explore-map-container,
   .explore-map-skeleton,
   .map-view-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 55vh;
     height: 55dvh;
     min-height: 380px;
     border-radius: 16px;
     overflow: hidden;
+  }
+
+  .explore-map-element {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 380px;
   }
 
   .vouchers-header-row {
@@ -3434,20 +3490,41 @@ input[type="date"].form-control::-webkit-date-and-time-value {
   }
 }
 
-@media (max-width: 375px) {
+@media (max-width: 480px) {
   .explore-mobile-tabs-bar {
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
 
-  .explore-seg-tab {
-    font-size: 0.76rem;
-    padding: 0 0.4rem;
+  .explore-segmented-tabs {
+    flex: 1 1 200px;
+    max-width: 100%;
+  }
+
+  .explore-view-toggle {
+    flex: 1 1 140px;
+    max-width: 100%;
   }
 
   .explore-view-toggle-btn {
-    font-size: 0.72rem;
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 375px) {
+  .explore-mobile-tabs-bar {
+    gap: 0.4rem;
+  }
+
+  .explore-seg-tab {
+    font-size: 0.78rem;
     padding: 0 0.45rem;
-    gap: 0.2rem;
+  }
+
+  .explore-view-toggle-btn {
+    font-size: 0.76rem;
+    padding: 0 0.5rem;
+    gap: 0.25rem;
   }
 }
 

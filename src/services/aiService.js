@@ -40,6 +40,22 @@ export const SUGGESTED_QUESTIONS = [
 ];
 
 const LOCAL_STORAGE_CONVERSATIONS_PREFIX = 'kampuskash_ai_conversations_';
+export const AI_REQUEST_TIMEOUT_MS = 30000;
+const FIRESTORE_SAVE_TIMEOUT_MS = 8000;
+
+function createTimeoutError(timeoutMs = AI_REQUEST_TIMEOUT_MS) {
+  const seconds = Math.round(timeoutMs / 1000);
+  const err = new Error(`Kash took too long to respond (${seconds}s timeout). Please try again.`);
+  err.code = 'REQUEST_TIMEOUT';
+  return err;
+}
+
+function createAbortError() {
+  const err = new Error('Request cancelled.');
+  err.name = 'AbortError';
+  err.code = 'REQUEST_ABORTED';
+  return err;
+}
 
 /**
  * Determine API Base URL for a given subpath
@@ -70,47 +86,91 @@ async function resolveAuthToken(getIdToken) {
 }
 
 /**
- * Helper to execute POST request against backend AI endpoints
+ * Helper to execute POST request against backend AI endpoints with timeout & cancellation support
  */
-async function postToAiEndpoint(subpath, bodyPayload, getIdToken, userData = {}) {
+async function postToAiEndpoint(subpath, bodyPayload, getIdToken, userData = {}, options = {}) {
   const token = await resolveAuthToken(getIdToken, userData);
   const endpoint = getApiEndpoint(subpath);
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : AI_REQUEST_TIMEOUT_MS;
+  const externalSignal = options.signal || null;
 
-  let res;
+  if (externalSignal?.aborted) {
+    throw createAbortError();
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let didTimeout = false;
+  let didExternalAbort = false;
+
+  const handleExternalAbort = () => {
+    didExternalAbort = true;
+    controller?.abort();
+  };
+
+  if (externalSignal && controller) {
+    externalSignal.addEventListener('abort', handleExternalAbort, { once: true });
+  }
+
+  const timeoutId = controller
+    ? setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, timeoutMs)
+    : null;
+
   try {
-    res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify(bodyPayload)
-    });
-  } catch (networkErr) {
-    if (endpoint.startsWith('/')) {
-      try {
-        res = await fetch(`http://localhost:3001${endpoint}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(bodyPayload)
-        });
-      } catch {
-        throw new Error('Unable to connect to Kash backend. Please ensure the server is running on port 3001.');
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(bodyPayload),
+        ...(controller ? { signal: controller.signal } : {})
+      });
+    } catch (networkErr) {
+      if (didTimeout) throw createTimeoutError(timeoutMs);
+      if (didExternalAbort || externalSignal?.aborted) throw createAbortError();
+
+      if (endpoint.startsWith('/')) {
+        try {
+          res = await fetch(`http://localhost:3001${endpoint}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(bodyPayload),
+            ...(controller ? { signal: controller.signal } : {})
+          });
+        } catch {
+          if (didTimeout) throw createTimeoutError(timeoutMs);
+          if (didExternalAbort || externalSignal?.aborted) throw createAbortError();
+          throw new Error('Unable to connect to Kash backend. Please ensure the server is running on port 3001.');
+        }
+      } else {
+        throw new Error(`Connection to AI backend failed: ${networkErr.message}`);
       }
-    } else {
-      throw new Error(`Connection to AI backend failed: ${networkErr.message}`);
+    }
+
+    if (!res.ok) {
+      const errorBody = await res.json().catch(() => ({}));
+      throw new Error(errorBody.error || `Server responded with status ${res.status}`);
+    }
+
+    return await res.json();
+  } catch (err) {
+    if (didTimeout) throw createTimeoutError(timeoutMs);
+    if (didExternalAbort || externalSignal?.aborted) throw createAbortError();
+    throw err;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    if (externalSignal && controller) {
+      externalSignal.removeEventListener('abort', handleExternalAbort);
     }
   }
-
-  if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({}));
-    throw new Error(errorBody.error || `Server responded with status ${res.status}`);
-  }
-
-  return res.json();
 }
 
 /**
@@ -178,27 +238,41 @@ export async function saveConversation(userId, conversation) {
     })
   };
 
-  // 1. Sync to Firestore
+  // 1. Update LocalStorage cache immediately without re-reading Firestore
+  try {
+    const rawCached = typeof localStorage !== 'undefined'
+      ? localStorage.getItem(`${LOCAL_STORAGE_CONVERSATIONS_PREFIX}${userId}`)
+      : null;
+    const cachedList = rawCached ? JSON.parse(rawCached) : [];
+    const list = Array.isArray(cachedList) ? cachedList : [];
+    const existingIndex = list.findIndex(c => c.conversationId === conversation.conversationId);
+    if (existingIndex >= 0) {
+      list[existingIndex] = dataToSave;
+    } else {
+      list.unshift(dataToSave);
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${LOCAL_STORAGE_CONVERSATIONS_PREFIX}${userId}`, JSON.stringify(list));
+    }
+  } catch {}
+
+  // 2. Sync to Firestore with a bounded timeout so stalled writes never hang chat UI
+  let saveTimeoutId = null;
   try {
     if (db) {
       const docRef = doc(db, 'users', userId, 'aiConversations', conversation.conversationId);
-      await setDoc(docRef, dataToSave, { merge: true });
+      await Promise.race([
+        setDoc(docRef, dataToSave, { merge: true }),
+        new Promise((_, reject) => {
+          saveTimeoutId = setTimeout(() => reject(new Error('Firestore save timed out')), FIRESTORE_SAVE_TIMEOUT_MS);
+        })
+      ]);
     }
   } catch (err) {
     console.warn('[AI Service] Firestore conversation save failed:', err.message);
+  } finally {
+    if (saveTimeoutId !== null) clearTimeout(saveTimeoutId);
   }
-
-  // 2. Sync to LocalStorage cache
-  try {
-    const cachedList = await getConversations(userId);
-    const existingIndex = cachedList.findIndex(c => c.conversationId === conversation.conversationId);
-    if (existingIndex >= 0) {
-      cachedList[existingIndex] = dataToSave;
-    } else {
-      cachedList.unshift(dataToSave);
-    }
-    localStorage.setItem(`${LOCAL_STORAGE_CONVERSATIONS_PREFIX}${userId}`, JSON.stringify(cachedList));
-  } catch {}
 }
 
 /**
@@ -256,7 +330,9 @@ export async function sendMessageToAI({
   conversationId,
   history = [],
   userData = {},
-  getIdToken
+  getIdToken,
+  signal = null,
+  timeoutMs = AI_REQUEST_TIMEOUT_MS
 }) {
   const cleanMessage = sanitizeAIChatInput(message, MAX_AI_CHAT_CHARS);
   if (!cleanMessage) {
@@ -331,7 +407,7 @@ export async function sendMessageToAI({
     userData: scopedUserData
   };
 
-  const data = await postToAiEndpoint('chat', bodyPayload, getIdToken, userData);
+  const data = await postToAiEndpoint('chat', bodyPayload, getIdToken, userData, { signal, timeoutMs });
   return {
     reply: data.reply,
     conversationId: data.conversationId || conversationId,

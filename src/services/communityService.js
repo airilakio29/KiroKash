@@ -34,6 +34,9 @@ import {
   onSnapshot,
   query,
   where,
+  orderBy,
+  limit,
+  startAfter,
   increment
 } from '../firebase.js';
 
@@ -662,24 +665,196 @@ export function buildReplyPayload(arg1, arg2) {
 
 export const createReplyObject = buildReplyPayload;
 
+export const COMMUNITY_PAGE_SIZE = 15;
+export const COMMUNITY_REPLIES_LIMIT = 30;
+const COMMUNITY_SESSION_TTL_MS = 10 * 60 * 1000;
+
+let communitySessionCache = {
+  threads: [],
+  lastDoc: null,
+  hasMore: true,
+  fetchedAt: 0,
+  latestCreatedAt: null,
+  hydrated: false
+};
+
+export function getCommunitySessionCache() {
+  return {
+    ...communitySessionCache,
+    threads: [...communitySessionCache.threads]
+  };
+}
+
+export function clearCommunitySessionCache() {
+  communitySessionCache = {
+    threads: [],
+    lastDoc: null,
+    hasMore: true,
+    fetchedAt: 0,
+    latestCreatedAt: null,
+    hydrated: false
+  };
+}
+
+function mergeCommunityThreadsById(primary = [], secondary = []) {
+  const map = new Map();
+  for (const item of [...primary, ...secondary]) {
+    if (item && item.id) {
+      map.set(item.id, migrateLegacyThreadToSpot(item));
+    }
+  }
+  return Array.from(map.values()).sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+}
+
+export function upsertCommunitySessionThread(thread) {
+  if (!thread || !thread.id) return;
+  const migrated = migrateLegacyThreadToSpot(thread);
+  communitySessionCache.threads = mergeCommunityThreadsById([migrated], communitySessionCache.threads);
+  if (
+    migrated.createdAt &&
+    (!communitySessionCache.latestCreatedAt || migrated.createdAt > communitySessionCache.latestCreatedAt)
+  ) {
+    communitySessionCache.latestCreatedAt = migrated.createdAt;
+  }
+  communitySessionCache.hydrated = true;
+}
+
+export function removeCommunitySessionThread(threadId) {
+  if (!threadId) return;
+  communitySessionCache.threads = communitySessionCache.threads.filter((t) => t.id !== threadId);
+}
+
 /**
- * Subscribes to active community spots/threads from live Firestore,
- * automatically running non-destructive Makan Murah -> Spot Jimat migration on each record.
+ * Fetches a paginated page of active community spots/threads using one-shot getDocs
+ * with orderBy('createdAt', 'desc') + limit(pageSize) + startAfter(cursor).
+ * Uses an in-session cache so revisiting Spot Jimat does NOT re-read the whole collection;
+ * only fetches newly created posts (`createdAt > latestCreatedAt`) when checking for updates.
  */
-export function subscribeToCommunityThreads(onUpdate, onError) {
+export async function fetchCommunityThreadsPage({
+  pageSize = COMMUNITY_PAGE_SIZE,
+  cursor = null,
+  forceRefresh = false,
+  checkDelta = true
+} = {}) {
+  if (!db) {
+    return { threads: [], hasMore: false, lastDoc: null, fromCache: true, reads: 0 };
+  }
+
+  const safeLimit = Math.min(Math.max(1, Number(pageSize) || COMMUNITY_PAGE_SIZE), 50);
+  const threadsRef = collection(db, 'communityThreads');
+
+  // Revisit within active session: serve cached pages immediately and only fetch brand-new posts if stale
+  if (!cursor && !forceRefresh && communitySessionCache.hydrated) {
+    const isFresh = Date.now() - communitySessionCache.fetchedAt < COMMUNITY_SESSION_TTL_MS;
+    if (isFresh || !checkDelta || !communitySessionCache.latestCreatedAt) {
+      return {
+        threads: [...communitySessionCache.threads],
+        hasMore: communitySessionCache.hasMore,
+        lastDoc: communitySessionCache.lastDoc,
+        fromCache: true,
+        reads: 0
+      };
+    }
+
+    // Delta-only query: fetch ONLY spots created strictly after the latest cached timestamp
+    try {
+      const deltaQuery = query(
+        threadsRef,
+        where('createdAt', '>', communitySessionCache.latestCreatedAt),
+        orderBy('createdAt', 'desc'),
+        limit(safeLimit)
+      );
+      const deltaSnap = await getDocs(deltaQuery);
+      const newItems = [];
+      deltaSnap.forEach((docSnap) => {
+        const raw = { id: docSnap.id, ...docSnap.data() };
+        if (raw.status !== 'hidden') newItems.push(migrateLegacyThreadToSpot(raw));
+      });
+      if (newItems.length > 0) {
+        communitySessionCache.threads = mergeCommunityThreadsById(newItems, communitySessionCache.threads);
+        communitySessionCache.latestCreatedAt = communitySessionCache.threads[0]?.createdAt || communitySessionCache.latestCreatedAt;
+      }
+      communitySessionCache.fetchedAt = Date.now();
+      return {
+        threads: [...communitySessionCache.threads],
+        hasMore: communitySessionCache.hasMore,
+        lastDoc: communitySessionCache.lastDoc,
+        fromCache: true,
+        reads: deltaSnap.docs.length
+      };
+    } catch {
+      return {
+        threads: [...communitySessionCache.threads],
+        hasMore: communitySessionCache.hasMore,
+        lastDoc: communitySessionCache.lastDoc,
+        fromCache: true,
+        reads: 0
+      };
+    }
+  }
+
+  // Cold initial page or explicit Load More page (`startAfter(cursor)`)
+  const constraints = [orderBy('createdAt', 'desc')];
+  if (cursor) constraints.push(startAfter(cursor));
+  constraints.push(limit(safeLimit));
+
+  const snap = await getDocs(query(threadsRef, ...constraints));
+  const pageItems = [];
+  snap.forEach((docSnap) => {
+    const raw = { id: docSnap.id, ...docSnap.data() };
+    if (raw.status !== 'hidden') {
+      pageItems.push(migrateLegacyThreadToSpot(raw));
+    }
+  });
+
+  const lastDoc = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : (cursor || null);
+  const hasMore = snap.docs.length === safeLimit;
+
+  if (cursor) {
+    communitySessionCache.threads = mergeCommunityThreadsById(communitySessionCache.threads, pageItems);
+  } else {
+    communitySessionCache.threads = pageItems;
+  }
+  communitySessionCache.lastDoc = lastDoc;
+  communitySessionCache.hasMore = hasMore;
+  communitySessionCache.fetchedAt = Date.now();
+  communitySessionCache.latestCreatedAt =
+    communitySessionCache.threads[0]?.createdAt || communitySessionCache.latestCreatedAt;
+  communitySessionCache.hydrated = true;
+
+  return {
+    threads: [...communitySessionCache.threads],
+    pageItems,
+    hasMore,
+    lastDoc,
+    fromCache: false,
+    reads: snap.docs.length
+  };
+}
+
+/**
+ * Bounded real-time listener (capped with limit(pageSize) so it never reads the whole collection).
+ * Prefer `fetchCommunityThreadsPage` for feed views to avoid unnecessary real-time read churn.
+ */
+export function subscribeToCommunityThreads(onUpdate, onError, { pageSize = 20 } = {}) {
   if (!db) {
     if (onError) onError(new Error('Firestore is not configured.'));
     return () => {};
   }
+  const safeLimit = Math.min(Math.max(1, Number(pageSize) || 20), 50);
   const threadsRef = collection(db, 'communityThreads');
-  const q = query(threadsRef, where('status', '==', 'active'));
+  const q = query(threadsRef, orderBy('createdAt', 'desc'), limit(safeLimit));
   return onSnapshot(
     q,
     (snapshot) => {
       const items = [];
       snapshot.forEach((docSnap) => {
         const raw = { id: docSnap.id, ...docSnap.data() };
-        items.push(migrateLegacyThreadToSpot(raw));
+        if (raw.status !== 'hidden') {
+          items.push(migrateLegacyThreadToSpot(raw));
+        }
       });
       if (onUpdate) onUpdate(items);
     },
@@ -691,19 +866,13 @@ export function subscribeToCommunityThreads(onUpdate, onError) {
 }
 
 /**
- * Fetches active community spots/threads from Firestore once, migrating legacy Makan Murah posts.
+ * Fetches a bounded page of active community spots/threads from Firestore once.
  */
-export async function fetchFirestoreCommunityThreads() {
+export async function fetchFirestoreCommunityThreads({ pageSize = COMMUNITY_PAGE_SIZE } = {}) {
   if (!db) return null;
   try {
-    const threadsRef = collection(db, 'communityThreads');
-    const q = query(threadsRef, where('status', '==', 'active'));
-    const snap = await getDocs(q);
-    const items = [];
-    snap.forEach((docSnap) => {
-      items.push(migrateLegacyThreadToSpot({ id: docSnap.id, ...docSnap.data() }));
-    });
-    return items;
+    const res = await fetchCommunityThreadsPage({ pageSize });
+    return res.threads;
   } catch {
     return null;
   }
@@ -860,13 +1029,15 @@ export async function addFirestoreCommunityReply(threadId, user, replyText) {
 }
 
 /**
- * Subscribes to replies/comments for a single community spot.
+ * Subscribes to replies/comments for a single community spot (bounded to latest 30 replies).
  */
-export function subscribeToCommunityReplies(threadId, onUpdate, onError) {
+export function subscribeToCommunityReplies(threadId, onUpdate, onError, { pageSize = COMMUNITY_REPLIES_LIMIT } = {}) {
   if (!db || !threadId) return () => {};
+  const safeLimit = Math.min(Math.max(1, Number(pageSize) || COMMUNITY_REPLIES_LIMIT), 50);
   const repliesRef = collection(db, 'communityThreads', threadId, 'replies');
+  const q = query(repliesRef, orderBy('createdAt', 'desc'), limit(safeLimit));
   return onSnapshot(
-    repliesRef,
+    q,
     (snapshot) => {
       const items = [];
       snapshot.forEach((docSnap) => {

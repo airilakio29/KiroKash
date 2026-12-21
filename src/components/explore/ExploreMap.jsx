@@ -186,21 +186,46 @@ export default function ExploreMap({
     map.whenReady(() => {
       if (mapInstanceRef.current === map) {
         setIsMapReady(true);
+        map.invalidateSize({ animate: false });
       }
     });
 
+    const handleInvalidateSize = () => {
+      if (mapInstanceRef.current === map) {
+        map.invalidateSize({ animate: false });
+      }
+    };
+
+    // Re-measure after initial paint and after mobile tab panel entrance transition (220ms)
+    const rafId = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame(handleInvalidateSize)
+      : null;
+    const earlyTimer = setTimeout(handleInvalidateSize, 120);
     const timer = setTimeout(() => {
       map.invalidateSize();
-    }, 220);
+    }, 320);
 
-    const resizeObserver = new ResizeObserver(() => {
-      map.invalidateSize();
-    });
-    resizeObserver.observe(mapContainerRef.current);
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          map.invalidateSize();
+        })
+      : null;
+    if (resizeObserver && mapContainerRef.current) {
+      resizeObserver.observe(mapContainerRef.current);
+    }
+
+    window.addEventListener('resize', handleInvalidateSize, { passive: true });
+    window.addEventListener('orientationchange', handleInvalidateSize, { passive: true });
 
     return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      clearTimeout(earlyTimer);
       clearTimeout(timer);
-      resizeObserver.disconnect();
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener('resize', handleInvalidateSize);
+      window.removeEventListener('orientationchange', handleInvalidateSize);
       setIsMapReady(false);
       hasCenteredOnUserRef.current = false;
       if (userMarkerRef.current) {

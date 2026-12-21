@@ -375,8 +375,11 @@ export default function OnboardingWizard({ onCompleteProfile }) {
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 1.25rem;
+          padding: max(0.75rem, env(safe-area-inset-top, 0px)) 1rem max(0.75rem, env(safe-area-inset-bottom, 0px));
           overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          overscroll-behavior: contain;
+          touch-action: pan-y;
           box-sizing: border-box;
           animation: onboardingFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
@@ -391,8 +394,13 @@ export default function OnboardingWizard({ onCompleteProfile }) {
           padding: 2.25rem 2rem;
           color: var(--text-main, #FFFFFF);
           box-sizing: border-box;
-          max-height: 94vh;
+          margin: auto 0;
+          max-height: calc(100vh - 1.5rem);
+          max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
           overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          overscroll-behavior: contain;
+          touch-action: pan-y;
         }
 
         .onboarding-header {

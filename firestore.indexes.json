@@ -23,6 +23,14 @@
         { "fieldPath": "campus", "order": "ASCENDING" },
         { "fieldPath": "pricePerMeal", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "communityThreads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

@@ -21,7 +21,8 @@ import {
   sendMessageToAI,
   executeAIAction,
   cancelAIAction,
-  scanReceiptImage
+  scanReceiptImage,
+  AI_REQUEST_TIMEOUT_MS
 } from '../../services/aiService';
 
 import ChatMessage from './ChatMessage';
@@ -77,6 +78,32 @@ export default function ChatWindow({
 
   const messageListRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const inFlightRef = useRef(false);
+  const activeRequestIdRef = useRef(0);
+  const abortControllerRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const lastFailedMessageRef = useRef(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      activeRequestIdRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      inFlightRef.current = false;
+    };
+  }, []);
+
+  const cancelInFlightRequest = () => {
+    activeRequestIdRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    inFlightRef.current = false;
+    setIsLoading(false);
+  };
 
   // Determine the user's last-used account (or primary first account) as smart default for transaction proposals
   const financeAccounts = financeData?.accounts;
@@ -151,18 +178,22 @@ export default function ChatWindow({
 
   // Start a new conversation
   const handleNewConversation = () => {
+    cancelInFlightRequest();
     const newId = `conv-${Date.now()}`;
     setConversationId(newId);
     setMessages([]);
     setError(null);
+    lastFailedMessageRef.current = null;
   };
 
   // Select a past conversation
   const handleSelectConversation = (conv) => {
     if (!conv) return;
+    cancelInFlightRequest();
     setConversationId(conv.conversationId);
     setMessages(conv.messages && conv.messages.length > 0 ? conv.messages : []);
     setError(null);
+    lastFailedMessageRef.current = null;
   };
 
   // Delete single conversation
@@ -181,20 +212,33 @@ export default function ChatWindow({
     handleNewConversation();
   };
 
-  // Send a user message
-  const handleSendMessage = async (userText) => {
+  // Send a user message (synchronous in-flight guard guarantees 1 message = 1 request)
+  const handleSendMessage = async (userText, { isRetry = false } = {}) => {
     const cleanText = sanitizeAIChatInput(userText, MAX_AI_CHAT_CHARS);
-    if (!cleanText || isLoading) return;
+    if (!cleanText || inFlightRef.current || isLoading) return;
+
+    inFlightRef.current = true;
+    const requestId = ++activeRequestIdRef.current;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortControllerRef.current = controller;
 
     setError(null);
+    lastFailedMessageRef.current = null;
+
+    const lastMsg = messages[messages.length - 1];
+    const shouldReuseLastUserBubble = isRetry && lastMsg?.role === 'user' && lastMsg.content === cleanText;
     const userMessageObj = {
       role: 'user',
       content: cleanText,
       timestamp: new Date().toISOString()
     };
 
-    const newMessages = [...messages, userMessageObj];
-    setMessages(newMessages);
+    const newMessages = shouldReuseLastUserBubble ? [...messages] : [...messages, userMessageObj];
+    const priorHistory = newMessages.slice(0, -1);
+
+    if (!shouldReuseLastUserBubble) {
+      setMessages(newMessages);
+    }
     setIsLoading(true);
 
     try {
@@ -205,7 +249,7 @@ export default function ChatWindow({
       const response = await sendMessageToAI({
         message: cleanText,
         conversationId,
-        history: newMessages,
+        history: priorHistory,
         userData: {
           user,
           accounts: financeData?.accounts || [],
@@ -214,8 +258,14 @@ export default function ChatWindow({
           savingsGoals: financeData?.savingsGoals || [],
           categories: financeData?.categories || []
         },
-        getIdToken: getIdTokenFn
+        getIdToken: getIdTokenFn,
+        signal: controller?.signal || null,
+        timeoutMs: AI_REQUEST_TIMEOUT_MS
       });
+
+      if (!isMountedRef.current || activeRequestIdRef.current !== requestId) {
+        return;
+      }
 
       const strippedReply = extractAndStripActionBlocks(response.reply || '');
       let resolvedActions = Array.isArray(response.proposedActions) && response.proposedActions.length > 0
@@ -245,23 +295,26 @@ export default function ChatWindow({
       };
 
       const finalMessages = [...newMessages, aiMessageObj];
+      // Clear thinking state in the same batch as Kash's reply so a new
+      // "Kash is thinking..." bubble can never appear after the answer renders.
+      inFlightRef.current = false;
+      setIsLoading(false);
       setMessages(finalMessages);
 
       // Derive title for new conversation
-      const convTitle = messages.length === 0
-        ? (userText.length > 32 ? `${userText.slice(0, 32)}...` : userText)
-        : (conversations.find(c => c.conversationId === conversationId)?.title || userText.slice(0, 32));
+      const convTitle = priorHistory.length === 0
+        ? (cleanText.length > 32 ? `${cleanText.slice(0, 32)}...` : cleanText)
+        : (conversations.find(c => c.conversationId === conversationId)?.title || cleanText.slice(0, 32));
 
-      // Save conversation to Firestore
+      // Update local conversation list immediately and persist to Firestore in background
       if (userId) {
         const updatedConv = {
           conversationId,
           title: convTitle,
-          createdAt: messages[0]?.timestamp || new Date().toISOString(),
+          createdAt: newMessages[0]?.timestamp || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           messages: finalMessages
         };
-        await saveConversation(userId, updatedConv);
         setConversations(prev => {
           const idx = prev.findIndex(c => c.conversationId === conversationId);
           if (idx >= 0) {
@@ -271,12 +324,28 @@ export default function ChatWindow({
           }
           return [updatedConv, ...prev];
         });
+        saveConversation(userId, updatedConv).catch((saveErr) => {
+          console.warn('[Kash Chat] Background conversation save failed:', saveErr?.message || saveErr);
+        });
       }
     } catch (err) {
+      if (!isMountedRef.current || activeRequestIdRef.current !== requestId) {
+        return;
+      }
+      if (err?.code === 'REQUEST_ABORTED' || err?.name === 'AbortError') {
+        return;
+      }
       console.error('[Kash Chat Error]', err);
+      lastFailedMessageRef.current = cleanText;
       setError(err.message || 'Failed to reach Kash. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (activeRequestIdRef.current === requestId) {
+        abortControllerRef.current = null;
+        inFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsLoading(false);
+        }
+      }
     }
   };
 
@@ -1081,18 +1150,21 @@ export default function ChatWindow({
             </div>
             <button
               type="button"
+              disabled={isLoading}
               onClick={() => {
-                const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
-                if (lastUserMsg) handleSendMessage(lastUserMsg.content);
+                const retryText = lastFailedMessageRef.current
+                  || [...messages].reverse().find(m => m.role === 'user')?.content;
+                if (retryText) handleSendMessage(retryText, { isRetry: true });
               }}
               style={{
-                background: 'none',
-                border: 'none',
-                textDecoration: 'underline',
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1px solid rgba(252, 165, 165, 0.35)',
+                borderRadius: '999px',
+                padding: '0.3rem 0.7rem',
                 color: 'inherit',
                 fontWeight: 600,
                 fontSize: '0.78rem',
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
                 flexShrink: 0
               }}
             >

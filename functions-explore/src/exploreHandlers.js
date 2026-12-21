@@ -24,7 +24,32 @@ import { computeDealStatus, detectDiscount } from './dealParsing.js';
 export const PLACES_TTL_MS = 30 * 24 * 3600 * 1000; // OSM data changes slowly
 export const DEALS_TTL_MS = 20 * 3600 * 1000; // scheduled job: refresh if older than 20 h
 export const DEALS_INLINE_TTL_MS = 50 * 3600 * 1000; // user request: crawl only if the job stopped
+export const DEFAULT_EXPLORE_PAGE_SIZE = 15;
+export const MAX_EXPLORE_PAGE_SIZE = 50;
 const DEALS_CACHE_KEY = 'deals_chains';
+
+export function readPaginationParams(req) {
+  const rawLimit = req.query?.limit;
+  const rawOffset = req.query?.offset;
+  const rawSince = typeof req.query?.since === 'string' ? req.query.since.trim() : '';
+  const hasExplicitLimit = rawLimit !== undefined && rawLimit !== null && rawLimit !== '';
+  const parsedLimit = hasExplicitLimit ? Number(rawLimit) : DEFAULT_EXPLORE_PAGE_SIZE;
+  const limit = Number.isFinite(parsedLimit)
+    ? Math.min(MAX_EXPLORE_PAGE_SIZE, Math.max(1, Math.floor(parsedLimit)))
+    : DEFAULT_EXPLORE_PAGE_SIZE;
+  const parsedOffset = Number(rawOffset);
+  const offset = Number.isFinite(parsedOffset) && parsedOffset > 0 ? Math.floor(parsedOffset) : 0;
+  let sinceMs = NaN;
+  if (rawSince) {
+    sinceMs = /^\d+$/.test(rawSince) ? Number(rawSince) : Date.parse(rawSince);
+  }
+  return {
+    limit,
+    offset,
+    since: Number.isFinite(sinceMs) ? rawSince : null,
+    sinceMs: Number.isFinite(sinceMs) ? sinceMs : null
+  };
+}
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 30;
@@ -135,16 +160,49 @@ export async function handleExplorePlaces(req, res, deps) {
 
     const rawElements = Array.isArray(result.data.elements) ? result.data.elements : [];
     const safeElements = rawElements.filter(isAllowedCrawledElement);
+    const { limit, offset, sinceMs } = readPaginationParams(req);
+    const fetchedAtMs = Number(result.data.fetchedAt || 0);
+    const fetchedAtIso = new Date(fetchedAtMs).toISOString();
+    const totalCount = safeElements.length;
+
+    // Conditional delta check: if client already has this snapshot for page 0, skip re-sending payload
+    if (offset === 0 && sinceMs !== null && fetchedAtMs > 0 && fetchedAtMs <= sinceMs) {
+      res.set?.('Cache-Control', 'private, max-age=600');
+      res.status(200).json({
+        cellKey,
+        center,
+        box,
+        fetchedAt: fetchedAtIso,
+        state: 'not_modified',
+        notModified: true,
+        source: result.data.source || 'overpass',
+        totalCount,
+        offset: 0,
+        limit,
+        hasMore: totalCount > limit,
+        elements: []
+      });
+      return;
+    }
+
+    const pagedElements = safeElements.slice(offset, offset + limit);
+    const hasMore = offset + pagedElements.length < totalCount;
 
     res.set?.('Cache-Control', 'private, max-age=600');
     res.status(200).json({
       cellKey,
       center,
       box,
-      fetchedAt: new Date(result.data.fetchedAt).toISOString(),
+      fetchedAt: fetchedAtIso,
       state: result.state,
+      notModified: false,
       source: result.data.source || 'overpass',
-      elements: safeElements
+      totalCount,
+      offset,
+      limit,
+      hasMore,
+      nextOffset: hasMore ? offset + pagedElements.length : null,
+      elements: pagedElements
     });
   } catch (err) {
     console.error('[explorePlaces] failed', err);
@@ -289,14 +347,18 @@ export async function handleExploreDeals(req, res, deps) {
       chain.state = 'error';
     }
 
-    const deals = chain.deals
+    const { limit, offset, since, sinceMs } = readPaginationParams(req);
+    const allDeals = chain.deals
       .map((d) => ({ ...d, status: computeDealStatus(d.expiryDate, nowDate) }))
       .filter((d) => d.status !== 'expired');
 
     let communityDeals = [];
     if (coords && deps.listApprovedSubmissions) {
       try {
-        const rows = await deps.listApprovedSubmissions(getNeighbourCellKeys(coords.lat, coords.lon));
+        const rows = await deps.listApprovedSubmissions(
+          getNeighbourCellKeys(coords.lat, coords.lon),
+          { limit, offset, since }
+        );
         communityDeals = rows
           .filter(({ data }) => isAllowedCommunitySubmission(data))
           .map(({ id, data }) => toCommunityDeal(id, data, nowDate))
@@ -306,11 +368,44 @@ export async function handleExploreDeals(req, res, deps) {
       }
     }
 
+    const chainFetchedMs = chain.fetchedAt ? Date.parse(chain.fetchedAt) : NaN;
+    if (
+      offset === 0 &&
+      sinceMs !== null &&
+      Number.isFinite(chainFetchedMs) &&
+      chainFetchedMs <= sinceMs &&
+      communityDeals.length === 0
+    ) {
+      res.set?.('Cache-Control', 'private, max-age=600');
+      res.status(200).json({
+        fetchedAt: chain.fetchedAt,
+        state: 'not_modified',
+        notModified: true,
+        totalDeals: allDeals.length,
+        offset: 0,
+        limit,
+        hasMore: allDeals.length > limit,
+        deals: [],
+        communityDeals: [],
+        sources: chain.sources.map(({ id, ok, count, lastSuccessAt }) => ({ id, ok, count, lastSuccessAt }))
+      });
+      return;
+    }
+
+    const pagedDeals = allDeals.slice(offset, offset + limit);
+    const hasMore = offset + pagedDeals.length < allDeals.length || communityDeals.length >= limit;
+
     res.set?.('Cache-Control', 'private, max-age=600');
     res.status(200).json({
       fetchedAt: chain.fetchedAt,
       state: chain.state,
-      deals,
+      notModified: false,
+      totalDeals: allDeals.length,
+      offset,
+      limit,
+      hasMore,
+      nextOffset: hasMore ? offset + limit : null,
+      deals: pagedDeals,
       communityDeals,
       sources: chain.sources.map(({ id, ok, count, lastSuccessAt }) => ({ id, ok, count, lastSuccessAt }))
     });

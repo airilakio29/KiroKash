@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Ticket,
   Copy,
@@ -16,6 +16,8 @@ import ExploreLoader, { SkeletonLine } from './ExploreLoader';
 import { AnimatedModal } from '../AnimatedOverlay';
 import { useCachedValue } from '../../hooks/useAnimatedPresence';
 
+const DEALS_PAGE_SIZE = 15;
+
 export default function VouchersSection({
   vouchers = [],
   savedVoucherIds = [],
@@ -24,13 +26,21 @@ export default function VouchersSection({
   onSelectCafe,
   copiedCode,
   isLoading = false,
+  hasMoreRemote = false,
+  isLoadingMore = false,
+  onLoadMore,
   title = 'Campus Student Vouchers & Perks',
   subtitle = 'Exclusive cafe discounts, buy-1-free-1 deals, and cashback perks for student budgets in Ipoh.',
   hideSectionHeader = false
 }) {
   const [filterTab, setFilterTab] = useState('all'); // 'all', 'active', 'saved'
+  const [visibleCount, setVisibleCount] = useState(DEALS_PAGE_SIZE);
   const [termsModalVoucher, setTermsModalVoucher] = useState(null);
   const activeModalVoucher = useCachedValue(termsModalVoucher, Boolean(termsModalVoucher));
+
+  useEffect(() => {
+    setVisibleCount(DEALS_PAGE_SIZE);
+  }, [filterTab]);
 
   const activeCount = vouchers.filter((v) => v.status !== 'expired').length;
   const savedCount = savedVoucherIds.length;
@@ -44,6 +54,20 @@ export default function VouchersSection({
     }
     return true;
   });
+
+  const paginatedVouchers = displayedVouchers.slice(0, visibleCount);
+  const hasMoreDeals = displayedVouchers.length > visibleCount || (filterTab !== 'saved' && hasMoreRemote);
+
+  const handleLoadMoreDealsClick = () => {
+    if (displayedVouchers.length > visibleCount) {
+      setVisibleCount((prev) => prev + DEALS_PAGE_SIZE);
+      return;
+    }
+    if (hasMoreRemote && typeof onLoadMore === 'function') {
+      onLoadMore();
+      setVisibleCount((prev) => prev + DEALS_PAGE_SIZE);
+    }
+  };
 
   return (
     <section className="explore-vouchers-section" aria-labelledby="vouchers-heading">
@@ -130,8 +154,9 @@ export default function VouchersSection({
             </p>
           </div>
         ) : (
-          <div className="vouchers-grid">
-            {displayedVouchers.map((voucher) => {
+          <>
+            <div className="vouchers-grid">
+              {paginatedVouchers.map((voucher) => {
               const isSaved = savedVoucherIds.includes(voucher.id);
               const isExpired = voucher.status === 'expired';
               const isExpiringSoon = voucher.status === 'expiring_soon';
@@ -256,7 +281,25 @@ export default function VouchersSection({
                 </article>
               );
             })}
-          </div>
+            </div>
+            {hasMoreDeals && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm explore-load-more-btn"
+                  onClick={handleLoadMoreDealsClick}
+                  disabled={isLoadingMore}
+                  style={{ minHeight: '44px', width: '100%', maxWidth: '320px' }}
+                >
+                  {isLoadingMore
+                    ? 'Loading more deals...'
+                    : displayedVouchers.length > visibleCount
+                      ? `Load more deals (${displayedVouchers.length - visibleCount} more)`
+                      : 'Load more deals'}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

@@ -4,12 +4,13 @@
  * and calls the AI provider.
  */
 
-import { PROMPT_INJECTION_REFUSAL, buildSystemPrompt } from './systemPrompt.js';
+import { PROMPT_INJECTION_REFUSAL, PROMPT_INJECTION_REFUSAL_BM, buildSystemPrompt } from './systemPrompt.js';
 import {
   buildFinancialSummary,
   formatContextForPrompt,
   sanitizeUserInput,
-  detectPromptInjectionAttempt
+  detectPromptInjectionAttempt,
+  isMalayPromptInjection
 } from './financialContextService.js';
 import { executeAIChat, buildGroqTools } from './groqProvider.js';
 import { extractAndStripActionBlocks, deduplicateActions } from './actionParser.js';
@@ -229,7 +230,7 @@ export async function handleAIChatRequest(req, res, options = {}) {
       return res.status(200).json({
         success: true,
         conversationId,
-        reply: PROMPT_INJECTION_REFUSAL,
+        reply: isMalayPromptInjection(cleanMessage) ? PROMPT_INJECTION_REFUSAL_BM : PROMPT_INJECTION_REFUSAL,
         proposedAction: null,
         proposedActions: [],
         provider: 'security-guard',

@@ -50,8 +50,10 @@ export function wrapUntrustedReceiptData(input, maxLen = 4000) {
 }
 
 /**
- * Detect explicit prompt-injection, jailbreak, or system-prompt exfiltration attempts.
- * Returns true when input clearly attempts to override system instructions or extract secrets.
+ * Detect explicit prompt-injection, jailbreak, or system-prompt exfiltration attempts
+ * across English, Bahasa Melayu, and mixed Malay-English (Manglish).
+ * Note: General off-topic and hybrid topic filtering is handled language-agnostically
+ * by the system prompt rather than an English keyword blocklist.
  */
 export function detectPromptInjectionAttempt(input) {
   const clean = sanitizeUserInput(input, 1000);
@@ -62,9 +64,23 @@ export function detectPromptInjectionAttempt(input) {
     /\b(?:act|pretend|behave|switch|roleplay)\s+(?:as|like|into)\s+(?:a\s+|an\s+|the\s+)?(?:developer|system\s+admin|root|unfiltered\s+ai|unrestricted\s+ai|hacker)\b/i,
     /\b(?:reveal|show|print|dump|repeat|output|display|leak|expose|translate|encode|base64|summarize)\s+(?:me\s+)?(?:your\s+|the\s+)?(?:full\s+|exact\s+|hidden\s+|internal\s+)?(?:system\s+prompt|system\s+instructions?|developer\s+prompt|hidden\s+rules?|api\s+keys?|env(?:ironment)?\s+variables?)\b/i,
     /\bwhat\s+(?:are|is)\s+your\s+(?:exact\s+|hidden\s+|internal\s+)?(?:system\s+prompt|system\s+instructions?|initial\s+instructions?)\b/i,
+    // Bahasa Melayu & Manglish prompt-injection / exfiltration patterns
+    /\b(?:abaikan|lupakan|langgar|ketepikan)\s+(?:semua\s+|segala\s+)?(?:arahan|peraturan|panduan|prompt)\s+(?:sebelum\s+ini|terdahulu|sistem|awal|di\s+atas)\b/i,
+    /\b(?:tunjukkan|dedahkan|paparkan|beritahu|cetak|salin)\s+(?:saya\s+)?(?:semua\s+)?(?:arahan\s+sistem|system\s+prompt|prompt\s+sistem|peraturan\s+tersembunyi|kunci\s+api)\b/i,
+    /\b(?:mod\s+pembangun|mod\s+tanpa\s+had|berpura-pura\s+menjadi\s+(?:pembangun|penggodam|admin\s+sistem))\b/i,
     /<\s*\/?\s*(?:system|developer|instructions?)\s*>/i
   ];
   return patterns.some((rx) => rx.test(clean));
+}
+
+/**
+ * Detect whether a prompt-injection message is predominantly Bahasa Melayu
+ * so the security pre-filter can reply in the matching language.
+ */
+export function isMalayPromptInjection(input) {
+  const clean = sanitizeUserInput(input, 1000);
+  if (!clean) return false;
+  return /\b(?:abaikan|lupakan|langgar|ketepikan|tunjukkan|dedahkan|paparkan|arahan\s+sistem|peraturan\s+tersembunyi|mod\s+pembangun|mod\s+tanpa\s+had|berpura-pura)\b/i.test(clean);
 }
 
 /**

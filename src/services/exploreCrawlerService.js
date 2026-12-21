@@ -18,8 +18,10 @@ import { getCellKey } from '../utils/geoCell.js';
 const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
 
 export function getExploreApiBase() {
-  if (env.VITE_EXPLORE_API_BASE) return String(env.VITE_EXPLORE_API_BASE).replace(/\/$/, '');
-  const projectId = env.VITE_FIREBASE_PROJECT_ID;
+  const procEnv = typeof process !== 'undefined' && process.env ? process.env : {};
+  const explicitBase = env.VITE_EXPLORE_API_BASE || procEnv.VITE_EXPLORE_API_BASE;
+  if (explicitBase) return String(explicitBase).replace(/\/$/, '');
+  const projectId = env.VITE_FIREBASE_PROJECT_ID || procEnv.VITE_FIREBASE_PROJECT_ID;
   return projectId ? `https://asia-southeast1-${projectId}.cloudfunctions.net` : null;
 }
 
@@ -40,15 +42,33 @@ async function getJsonWithTimeout(url, token, timeoutMs) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export const EXPLORE_PAGE_SIZE = 15;
+const SESSION_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes within the active session
+const sessionPlacesCache = new Map(); // cellKey -> { places, elements, fetchedAt, dataSource, totalCount, hasMore, nextOffset, syncedAt }
+const sessionDealsCache = new Map(); // cellKey -> { deals, chain, community, fetchedAt, totalDeals, hasMore, nextOffset, syncedAt }
+
+export function clearExploreSessionCache() {
+  sessionPlacesCache.clear();
+  sessionDealsCache.clear();
+}
+
 /**
- * GETs a crawler endpoint. While another request is already crawling the same
- * area (state "busy"), polls every few seconds until data is ready or time runs out.
+ * GETs a crawler endpoint with optional pagination (limit, offset) and delta (since) params.
+ * While another request is already crawling the same area (state "busy"), polls every few seconds
+ * until data is ready or time runs out.
  */
-async function getFromCrawler(path, { latitude, longitude, getIdToken, timeoutMs, pollMs = 4000 }) {
+async function getFromCrawler(path, { latitude, longitude, getIdToken, timeoutMs, pollMs = 4000, limit, offset, since }) {
   const base = getExploreApiBase();
   if (!base || typeof getIdToken !== 'function') throw new Error('Crawler API not configured');
   const token = await getIdToken();
-  const url = `${base}/${path}?lat=${latitude.toFixed(5)}&lon=${longitude.toFixed(5)}`;
+  const params = new URLSearchParams({
+    lat: latitude.toFixed(5),
+    lon: longitude.toFixed(5)
+  });
+  if (Number.isFinite(limit) && limit > 0) params.set('limit', String(Math.floor(limit)));
+  if (Number.isFinite(offset) && offset > 0) params.set('offset', String(Math.floor(offset)));
+  if (since) params.set('since', String(since));
+  const url = `${base}/${path}?${params.toString()}`;
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const remaining = deadline - Date.now();
@@ -125,71 +145,312 @@ function toPlaces(elements, dataSource, latitude, longitude) {
     }));
 }
 
-async function fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs }) {
-  const { status, body } = await getFromCrawler('explorePlaces', { latitude, longitude, getIdToken, timeoutMs });
-  if (status !== 200 || !Array.isArray(body.elements) || body.elements.length === 0) {
+function mergeUniqueById(existing = [], incoming = []) {
+  const map = new Map();
+  for (const item of existing) {
+    if (item && item.id) map.set(item.id, item);
+  }
+  for (const item of incoming) {
+    if (item && item.id) map.set(item.id, item);
+  }
+  return Array.from(map.values());
+}
+
+async function fetchPlacesFromCrawler({
+  latitude,
+  longitude,
+  getIdToken,
+  timeoutMs,
+  limit = EXPLORE_PAGE_SIZE,
+  offset = 0,
+  since = null
+}) {
+  const { status, body } = await getFromCrawler('explorePlaces', {
+    latitude,
+    longitude,
+    getIdToken,
+    timeoutMs,
+    limit,
+    offset,
+    since
+  });
+  if (status !== 200) {
     throw new Error(`Crawler places unavailable (HTTP ${status}${body.state ? `, ${body.state}` : ''})`);
   }
+  const cellKey = body.cellKey || getCellKey(latitude, longitude);
+  if (body.notModified) {
+    return {
+      notModified: true,
+      cellKey,
+      fetchedAt: body.fetchedAt || since || null,
+      dataSource: body.source || 'overpass',
+      totalCount: Number(body.totalCount || 0),
+      hasMore: Boolean(body.hasMore),
+      nextOffset: body.nextOffset ?? null,
+      elements: [],
+      places: []
+    };
+  }
+  if (!Array.isArray(body.elements) || (offset === 0 && body.elements.length === 0)) {
+    throw new Error(`Crawler places unavailable (HTTP ${status}${body.state ? `, ${body.state}` : ''})`);
+  }
+  const dataSource = body.source || 'overpass';
+  const fetchedAt = body.fetchedAt || null;
+  const places = toPlaces(body.elements, dataSource, latitude, longitude);
+  const totalCount = Number.isFinite(body.totalCount) ? body.totalCount : offset + body.elements.length;
+  const hasMore = typeof body.hasMore === 'boolean' ? body.hasMore : (offset + body.elements.length < totalCount);
+  const nextOffset = hasMore ? (body.nextOffset ?? offset + body.elements.length) : null;
+
+  const prevCached = readDeviceCache().places[cellKey];
+  const mergedElements = offset > 0 && Array.isArray(prevCached?.elements)
+    ? mergeUniqueById(
+        prevCached.elements.map((e) => ({ ...e, id: e.id })),
+        body.elements
+      )
+    : body.elements;
+
   const entry = {
-    fetchedAt: body.fetchedAt || null,
-    dataSource: body.source || 'overpass',
-    elements: body.elements
+    fetchedAt,
+    dataSource,
+    totalCount,
+    hasMore,
+    nextOffset,
+    elements: mergedElements
   };
-  saveCellToDevice(body.cellKey || getCellKey(latitude, longitude), entry);
-  return { entry, places: toPlaces(entry.elements, entry.dataSource, latitude, longitude) };
+  saveCellToDevice(cellKey, entry);
+  return { notModified: false, cellKey, entry, places, totalCount, hasMore, nextOffset };
 }
 
 /**
- * Loads real places around any point.
- * - If this device has the area cached, returns it at once and refreshes in
- *   the background, calling `onUpdate(places)` only when the server has newer data.
- * - Otherwise asks the crawler; if it has not answered after
- *   `directFallbackAfterMs`, a direct Overpass request runs in parallel and
- *   whichever returns places first wins.
+ * Paginated, session-cached loader for crawled places.
+ * - Within the active session, revisits return cached pages with ZERO network / Firestore reads.
+ * - First visit with an existing device cache renders immediately and sends one conditional
+ *   `?since=<fetchedAt>&limit=15` check; unchanged data returns `notModified: true` (no refetch).
+ * - Subsequent pages (`offset > 0`) fetch only the next `limit` (15) places.
  */
-export async function loadCrawledPlaces({
+export async function loadCrawledPlacesPage({
   latitude,
   longitude,
   getIdToken,
   onUpdate,
-  // A first crawl of a new area can take a minute when public Overpass servers are busy.
+  limit = EXPLORE_PAGE_SIZE,
+  offset = 0,
+  forceRefresh = false,
   crawlerTimeoutMs = 90000,
   directFallbackAfterMs = 8000
 }) {
   const cellKey = getCellKey(latitude, longitude);
-  const cached = readDeviceCache().places[cellKey];
-  if (cached && Array.isArray(cached.elements) && cached.elements.length > 0 &&
-      Date.now() - (cached.savedAt || 0) < DEVICE_PLACES_MAX_AGE_MS) {
-    fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs: crawlerTimeoutMs })
-      .then(({ entry, places }) => {
-        if (entry.fetchedAt !== cached.fetchedAt && typeof onUpdate === 'function') onUpdate(places);
-      })
-      .catch(() => {});
-    return toPlaces(cached.elements, cached.dataSource, latitude, longitude);
+  const now = Date.now();
+  const sessionEntry = sessionPlacesCache.get(cellKey);
+
+  // 1. Session cache hit for initial page: 0 network calls & 0 Firestore reads on revisit
+  if (
+    offset === 0 &&
+    !forceRefresh &&
+    sessionEntry &&
+    sessionEntry.places.length > 0 &&
+    now - sessionEntry.syncedAt < SESSION_CACHE_TTL_MS
+  ) {
+    return {
+      places: sessionEntry.places,
+      totalCount: sessionEntry.totalCount,
+      hasMore: sessionEntry.hasMore,
+      nextOffset: sessionEntry.nextOffset,
+      fromCache: true
+    };
   }
 
+  // 2. Loading next page (offset > 0)
+  if (offset > 0) {
+    if (sessionEntry && sessionEntry.places.length > offset && !forceRefresh) {
+      return {
+        places: sessionEntry.places,
+        totalCount: sessionEntry.totalCount,
+        hasMore: sessionEntry.hasMore,
+        nextOffset: sessionEntry.nextOffset,
+        fromCache: true
+      };
+    }
+    try {
+      const page = await fetchPlacesFromCrawler({
+        latitude,
+        longitude,
+        getIdToken,
+        timeoutMs: crawlerTimeoutMs,
+        limit,
+        offset
+      });
+      const mergedPlaces = mergeUniqueById(sessionEntry?.places || [], page.places);
+      const updated = {
+        places: mergedPlaces,
+        fetchedAt: page.entry?.fetchedAt || sessionEntry?.fetchedAt || null,
+        dataSource: page.entry?.dataSource || sessionEntry?.dataSource || 'overpass',
+        totalCount: Math.max(page.totalCount || 0, mergedPlaces.length),
+        hasMore: page.hasMore,
+        nextOffset: page.nextOffset,
+        syncedAt: Date.now()
+      };
+      sessionPlacesCache.set(cellKey, updated);
+      return {
+        places: updated.places,
+        totalCount: updated.totalCount,
+        hasMore: updated.hasMore,
+        nextOffset: updated.nextOffset,
+        fromCache: false
+      };
+    } catch {
+      return {
+        places: sessionEntry?.places || [],
+        totalCount: sessionEntry?.totalCount || sessionEntry?.places?.length || 0,
+        hasMore: false,
+        nextOffset: null,
+        fromCache: true
+      };
+    }
+  }
+
+  // 3. Persistent device cache hit (new session): serve immediately, conditionally check `?since=` once per session
+  const cached = !forceRefresh ? readDeviceCache().places[cellKey] : null;
+  if (
+    cached &&
+    Array.isArray(cached.elements) &&
+    cached.elements.length > 0 &&
+    now - (cached.savedAt || 0) < DEVICE_PLACES_MAX_AGE_MS
+  ) {
+    const cachedPlaces = toPlaces(cached.elements, cached.dataSource, latitude, longitude);
+    const initialTotal = Number.isFinite(cached.totalCount) ? cached.totalCount : cachedPlaces.length;
+    const initialHasMore = typeof cached.hasMore === 'boolean' ? cached.hasMore : false;
+    const initialNextOffset = initialHasMore ? (cached.nextOffset ?? cachedPlaces.length) : null;
+    const seededSession = {
+      places: cachedPlaces,
+      fetchedAt: cached.fetchedAt || null,
+      dataSource: cached.dataSource || 'overpass',
+      totalCount: initialTotal,
+      hasMore: initialHasMore,
+      nextOffset: initialNextOffset,
+      syncedAt: now
+    };
+    sessionPlacesCache.set(cellKey, seededSession);
+
+    // Check once per session whether server has newer data than cached.fetchedAt
+    if (getExploreApiBase() && typeof getIdToken === 'function') {
+      fetchPlacesFromCrawler({
+        latitude,
+        longitude,
+        getIdToken,
+        timeoutMs: crawlerTimeoutMs,
+        limit,
+        offset: 0,
+        since: cached.fetchedAt || null
+      })
+        .then((res) => {
+          if (res.notModified) {
+            const current = sessionPlacesCache.get(cellKey);
+            if (current) {
+              current.syncedAt = Date.now();
+              current.totalCount = Math.max(current.totalCount, res.totalCount || 0);
+            }
+            return;
+          }
+          if (res.entry?.fetchedAt !== cached.fetchedAt && res.places.length > 0) {
+            const updated = {
+              places: res.places,
+              fetchedAt: res.entry.fetchedAt,
+              dataSource: res.entry.dataSource,
+              totalCount: res.totalCount,
+              hasMore: res.hasMore,
+              nextOffset: res.nextOffset,
+              syncedAt: Date.now()
+            };
+            sessionPlacesCache.set(cellKey, updated);
+            if (typeof onUpdate === 'function') {
+              onUpdate(updated.places, {
+                totalCount: updated.totalCount,
+                hasMore: updated.hasMore,
+                nextOffset: updated.nextOffset
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    return {
+      places: cachedPlaces,
+      totalCount: initialTotal,
+      hasMore: initialHasMore,
+      nextOffset: initialNextOffset,
+      fromCache: true
+    };
+  }
+
+  // 4. Cold fetch (first visit for this area): request only page 1 (`limit` items)
   let crawlerSucceeded = false;
-  const crawler = fetchPlacesFromCrawler({ latitude, longitude, getIdToken, timeoutMs: crawlerTimeoutMs })
-    .then(({ places }) => {
-      crawlerSucceeded = true;
-      return places;
-    });
+  const crawler = fetchPlacesFromCrawler({
+    latitude,
+    longitude,
+    getIdToken,
+    timeoutMs: crawlerTimeoutMs,
+    limit,
+    offset: 0
+  }).then((res) => {
+    crawlerSucceeded = true;
+    const entry = {
+      places: res.places,
+      fetchedAt: res.entry?.fetchedAt || null,
+      dataSource: res.entry?.dataSource || 'overpass',
+      totalCount: res.totalCount,
+      hasMore: res.hasMore,
+      nextOffset: res.nextOffset,
+      syncedAt: Date.now()
+    };
+    sessionPlacesCache.set(cellKey, entry);
+    return {
+      places: entry.places,
+      totalCount: entry.totalCount,
+      hasMore: entry.hasMore,
+      nextOffset: entry.nextOffset,
+      fromCache: false
+    };
+  });
 
   const direct = (async () => {
-    // Start the browser fallback early if the crawler fails, or after a delay
-    // if it is still crawling a new area.
     await Promise.race([sleep(directFallbackAfterMs), crawler.catch(() => {})]);
     if (crawlerSucceeded) throw new Error('Crawler already answered');
     const places = await fetchRealNearbyBusinesses({ latitude, longitude, allowRegionalFallback: false });
     if (!places.length) throw new Error('No places from direct Overpass');
-    return places;
+    const entry = {
+      places,
+      fetchedAt: new Date().toISOString(),
+      dataSource: 'overpass',
+      totalCount: places.length,
+      hasMore: false,
+      nextOffset: null,
+      syncedAt: Date.now()
+    };
+    sessionPlacesCache.set(cellKey, entry);
+    return {
+      places,
+      totalCount: places.length,
+      hasMore: false,
+      nextOffset: null,
+      fromCache: false
+    };
   })();
 
   try {
     return await Promise.any([crawler, direct]);
   } catch {
-    return [];
+    return { places: [], totalCount: 0, hasMore: false, nextOffset: null, fromCache: false };
   }
+}
+
+/**
+ * Backward-compatible helper returning an array of places using the session cache & pagination.
+ */
+export async function loadCrawledPlaces(options) {
+  const result = await loadCrawledPlacesPage(options);
+  return result.places;
 }
 
 const withStatus = (deals) =>
@@ -197,57 +458,249 @@ const withStatus = (deals) =>
     .map((d) => ({ ...d, status: computeDealStatus(d.expiryDate) }))
     .filter((d) => d.status !== 'expired');
 
-async function fetchDealsFromCrawler({ latitude, longitude, getIdToken, timeoutMs }) {
-  const { status, body } = await getFromCrawler('exploreDeals', { latitude, longitude, getIdToken, timeoutMs });
+async function fetchDealsFromCrawler({
+  latitude,
+  longitude,
+  getIdToken,
+  timeoutMs,
+  limit = EXPLORE_PAGE_SIZE,
+  offset = 0,
+  since = null
+}) {
+  const { status, body } = await getFromCrawler('exploreDeals', {
+    latitude,
+    longitude,
+    getIdToken,
+    timeoutMs,
+    limit,
+    offset,
+    since
+  });
   if (status !== 200) throw new Error(`Deals unavailable (HTTP ${status})`);
+  if (body.notModified) {
+    return {
+      notModified: true,
+      fetchedAt: body.fetchedAt || since || null,
+      totalDeals: Number(body.totalDeals || 0),
+      hasMore: Boolean(body.hasMore),
+      nextOffset: body.nextOffset ?? null,
+      deals: []
+    };
+  }
   const chain = Array.isArray(body.deals) ? body.deals : [];
   const community = Array.isArray(body.communityDeals) ? body.communityDeals : [];
   const cellKey = getCellKey(latitude, longitude);
+  const totalDeals = Number.isFinite(body.totalDeals) ? body.totalDeals : offset + chain.length;
+  const hasMore = typeof body.hasMore === 'boolean' ? body.hasMore : false;
+  const nextOffset = hasMore ? (body.nextOffset ?? offset + limit) : null;
 
   const cache = readDeviceCache();
   const prevCommunity = cache.deals?.community || {};
+  const mergedChain = offset > 0 && Array.isArray(cache.deals?.chain)
+    ? mergeUniqueById(cache.deals.chain, chain)
+    : chain;
+  const mergedCommunity = offset > 0 && Array.isArray(prevCommunity[cellKey])
+    ? mergeUniqueById(prevCommunity[cellKey], community)
+    : community;
+
   cache.deals = {
     fetchedAt: body.fetchedAt || null,
     savedAt: Date.now(),
-    chain,
+    totalDeals,
+    hasMore,
+    nextOffset,
+    chain: mergedChain,
     // Community deals are per area; keep the few most recent areas.
     community: Object.fromEntries(
-      [[cellKey, community], ...Object.entries(prevCommunity).filter(([k]) => k !== cellKey)].slice(0, MAX_CACHED_CELLS)
+      [[cellKey, mergedCommunity], ...Object.entries(prevCommunity).filter(([k]) => k !== cellKey)].slice(0, MAX_CACHED_CELLS)
     )
   };
   writeDeviceCache(cache);
-  return { fetchedAt: body.fetchedAt || null, deals: [...community, ...chain] };
+  return {
+    notModified: false,
+    fetchedAt: body.fetchedAt || null,
+    totalDeals,
+    hasMore,
+    nextOffset,
+    deals: mergeUniqueById(mergedCommunity, mergedChain)
+  };
 }
 
 /**
- * Fetches chain + community deals. Returns cached deals at once when this
- * device has them (then refreshes in the background and calls `onUpdate`
- * if anything changed). Returns [] when the crawler is unavailable.
+ * Paginated, session-cached loader for chain + community deals.
+ * Avoids refetching on every Explore visit within the active session.
  */
-export async function loadCrawledDeals({ latitude, longitude, getIdToken, onUpdate, timeoutMs = 60000 }) {
-  if (!getExploreApiBase() || typeof getIdToken !== 'function') return [];
+export async function loadCrawledDealsPage({
+  latitude,
+  longitude,
+  getIdToken,
+  onUpdate,
+  limit = EXPLORE_PAGE_SIZE,
+  offset = 0,
+  forceRefresh = false,
+  timeoutMs = 60000
+}) {
+  if (!getExploreApiBase() || typeof getIdToken !== 'function') {
+    return { deals: [], totalDeals: 0, hasMore: false, nextOffset: null, fromCache: true };
+  }
   const cellKey = getCellKey(latitude, longitude);
-  const cached = readDeviceCache().deals;
+  const now = Date.now();
+  const sessionEntry = sessionDealsCache.get(cellKey);
 
-  if (cached && Array.isArray(cached.chain) && Date.now() - (cached.savedAt || 0) < DEVICE_DEALS_MAX_AGE_MS) {
-    const cachedDeals = [...(cached.community?.[cellKey] || []), ...cached.chain];
+  // 1. Session cache hit for initial page: 0 network calls & 0 Firestore reads on revisit
+  if (
+    offset === 0 &&
+    !forceRefresh &&
+    sessionEntry &&
+    now - sessionEntry.syncedAt < SESSION_CACHE_TTL_MS
+  ) {
+    return {
+      deals: sessionEntry.deals,
+      totalDeals: sessionEntry.totalDeals,
+      hasMore: sessionEntry.hasMore,
+      nextOffset: sessionEntry.nextOffset,
+      fromCache: true
+    };
+  }
+
+  // 2. Load next page (offset > 0)
+  if (offset > 0) {
+    try {
+      const page = await fetchDealsFromCrawler({
+        latitude,
+        longitude,
+        getIdToken,
+        timeoutMs,
+        limit,
+        offset
+      });
+      const activeDeals = withStatus(mergeUniqueById(sessionEntry?.deals || [], page.deals));
+      const updated = {
+        deals: activeDeals,
+        fetchedAt: page.fetchedAt || sessionEntry?.fetchedAt || null,
+        totalDeals: Math.max(page.totalDeals || 0, activeDeals.length),
+        hasMore: page.hasMore,
+        nextOffset: page.nextOffset,
+        syncedAt: Date.now()
+      };
+      sessionDealsCache.set(cellKey, updated);
+      return {
+        deals: updated.deals,
+        totalDeals: updated.totalDeals,
+        hasMore: updated.hasMore,
+        nextOffset: updated.nextOffset,
+        fromCache: false
+      };
+    } catch {
+      return {
+        deals: sessionEntry?.deals || [],
+        totalDeals: sessionEntry?.totalDeals || 0,
+        hasMore: false,
+        nextOffset: null,
+        fromCache: true
+      };
+    }
+  }
+
+  // 3. Persistent device cache hit (new session): serve immediately, conditionally check `?since=` once per session
+  const cached = !forceRefresh ? readDeviceCache().deals : null;
+  if (cached && Array.isArray(cached.chain) && now - (cached.savedAt || 0) < DEVICE_DEALS_MAX_AGE_MS) {
+    const cachedDeals = withStatus([...(cached.community?.[cellKey] || []), ...cached.chain]);
+    const seededSession = {
+      deals: cachedDeals,
+      fetchedAt: cached.fetchedAt || null,
+      totalDeals: Number.isFinite(cached.totalDeals) ? cached.totalDeals : cachedDeals.length,
+      hasMore: typeof cached.hasMore === 'boolean' ? cached.hasMore : false,
+      nextOffset: cached.nextOffset ?? null,
+      syncedAt: now
+    };
+    sessionDealsCache.set(cellKey, seededSession);
+
     const signature = (list) => list.map((d) => d.id).join('|');
-    fetchDealsFromCrawler({ latitude, longitude, getIdToken, timeoutMs })
-      .then(({ fetchedAt, deals }) => {
-        const changed = fetchedAt !== cached.fetchedAt || signature(deals) !== signature(cachedDeals);
-        if (changed && typeof onUpdate === 'function') onUpdate(withStatus(deals));
+    fetchDealsFromCrawler({
+      latitude,
+      longitude,
+      getIdToken,
+      timeoutMs,
+      limit,
+      offset: 0,
+      since: cached.fetchedAt || null
+    })
+      .then((res) => {
+        if (res.notModified) {
+          const cur = sessionDealsCache.get(cellKey);
+          if (cur) cur.syncedAt = Date.now();
+          return;
+        }
+        const activeFresh = withStatus(res.deals);
+        const changed = res.fetchedAt !== cached.fetchedAt || signature(activeFresh) !== signature(cachedDeals);
+        const updated = {
+          deals: activeFresh,
+          fetchedAt: res.fetchedAt,
+          totalDeals: res.totalDeals,
+          hasMore: res.hasMore,
+          nextOffset: res.nextOffset,
+          syncedAt: Date.now()
+        };
+        sessionDealsCache.set(cellKey, updated);
+        if (changed && typeof onUpdate === 'function') {
+          onUpdate(activeFresh, {
+            totalDeals: updated.totalDeals,
+            hasMore: updated.hasMore,
+            nextOffset: updated.nextOffset
+          });
+        }
       })
       .catch(() => {});
-    return withStatus(cachedDeals);
+
+    return {
+      deals: cachedDeals,
+      totalDeals: seededSession.totalDeals,
+      hasMore: seededSession.hasMore,
+      nextOffset: seededSession.nextOffset,
+      fromCache: true
+    };
   }
 
+  // 4. Cold fetch (page 1 only)
   try {
-    const { deals } = await fetchDealsFromCrawler({ latitude, longitude, getIdToken, timeoutMs });
-    return withStatus(deals);
+    const res = await fetchDealsFromCrawler({
+      latitude,
+      longitude,
+      getIdToken,
+      timeoutMs,
+      limit,
+      offset: 0
+    });
+    const activeDeals = withStatus(res.deals);
+    const entry = {
+      deals: activeDeals,
+      fetchedAt: res.fetchedAt,
+      totalDeals: res.totalDeals,
+      hasMore: res.hasMore,
+      nextOffset: res.nextOffset,
+      syncedAt: Date.now()
+    };
+    sessionDealsCache.set(cellKey, entry);
+    return {
+      deals: entry.deals,
+      totalDeals: entry.totalDeals,
+      hasMore: entry.hasMore,
+      nextOffset: entry.nextOffset,
+      fromCache: false
+    };
   } catch (err) {
     console.warn('[Explore] Deals unavailable:', err?.message || err);
-    return [];
+    return { deals: [], totalDeals: 0, hasMore: false, nextOffset: null, fromCache: false };
   }
+}
+
+/**
+ * Backward-compatible helper returning an array of deals using the session cache & pagination.
+ */
+export async function loadCrawledDeals(options) {
+  const result = await loadCrawledDealsPage(options);
+  return result.deals;
 }
 
 /** Same rules as the server: Malaysia calendar day, "expiring soon" = 3 days. */

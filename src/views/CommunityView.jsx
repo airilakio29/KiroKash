@@ -12,7 +12,11 @@ import {
 import {
   filterAndSortThreads,
   migrateLegacyThreadToSpot,
-  subscribeToCommunityThreads,
+  fetchCommunityThreadsPage,
+  getCommunitySessionCache,
+  upsertCommunitySessionThread,
+  removeCommunitySessionThread,
+  COMMUNITY_PAGE_SIZE,
   createFirestoreCommunityThread,
   updateFirestoreCommunityThread,
   deleteFirestoreCommunityThread,
@@ -78,10 +82,15 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
   const isDemo = Boolean(finance.isDemoMode);
   const isFeedReady = useDeferredMount(true);
 
-  // Live Firestore State (when not in demo mode)
-  const [liveThreads, setLiveThreads] = useState([]);
+  // Live Firestore State (paginated & session-cached instead of whole-collection onSnapshot)
+  const initialSessionCache = useMemo(() => getCommunitySessionCache(), []);
+  const [liveThreads, setLiveThreads] = useState(() => (isDemo ? [] : initialSessionCache.threads));
   const [liveUserUpvotes, setLiveUserUpvotes] = useState(() => new Set());
-  const [isLoadingLive, setIsLoadingLive] = useState(!isDemo);
+  const [isLoadingLive, setIsLoadingLive] = useState(() => !isDemo && !initialSessionCache.hydrated);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMoreLive, setHasMoreLive] = useState(() => initialSessionCache.hasMore);
+  const [visibleItemCount, setVisibleItemCount] = useState(COMMUNITY_PAGE_SIZE);
+  const lastDocCursorRef = useRef(initialSessionCache.lastDoc);
   const [liveError, setLiveError] = useState(null);
   const [isSeeding, setIsSeeding] = useState(false);
 
@@ -121,32 +130,49 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
     );
   }, []);
 
-  // Subscribe to live Firestore threads when not in demo mode
+  // Fetch paginated Firestore threads with session caching (replaces whole-collection onSnapshot)
   useEffect(() => {
     if (isDemo) {
       setIsLoadingLive(false);
-      return;
+      return undefined;
     }
 
-    setIsLoadingLive(true);
+    let isMounted = true;
+    const cached = getCommunitySessionCache();
+    if (cached.hydrated) {
+      setLiveThreads(cached.threads);
+      setHasMoreLive(cached.hasMore);
+      lastDocCursorRef.current = cached.lastDoc;
+      setIsLoadingLive(false);
+    } else {
+      setIsLoadingLive(true);
+    }
     setLiveError(null);
 
-    const unsubscribe = subscribeToCommunityThreads(
-      (threads) => {
-        setLiveThreads(threads);
+    fetchCommunityThreadsPage({ pageSize: COMMUNITY_PAGE_SIZE })
+      .then((res) => {
+        if (!isMounted) return;
+        setLiveThreads(res.threads);
+        setHasMoreLive(Boolean(res.hasMore));
+        lastDocCursorRef.current = res.lastDoc;
         setIsLoadingLive(false);
-      },
-      (err) => {
+      })
+      .catch((err) => {
+        if (!isMounted) return;
         console.error('Failed to load community threads from Firestore:', err);
         setLiveError('Gagal memuat turun ulasan komuniti.');
         setIsLoadingLive(false);
-      }
-    );
+      });
 
     return () => {
-      if (typeof unsubscribe === 'function') unsubscribe();
+      isMounted = false;
     };
   }, [isDemo]);
+
+  // Reset visible slice on filter/sort changes
+  useEffect(() => {
+    setVisibleItemCount(COMMUNITY_PAGE_SIZE);
+  }, [feedTab, category, budgetTag, campus, searchQuery, maxPrice, selectedTags, sortBy]);
 
   // Combine demo/live threads with Pitch Mode spots if loaded, preserving all existing Makan Murah posts
   const allThreads = useMemo(() => {
@@ -256,6 +282,31 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
     return liveUserUpvotes;
   }, [isDemo, finance.communityUserUpvotes, liveUserUpvotes]);
 
+  const handleLoadMoreThreads = useCallback(async () => {
+    if (isLoadingMore) return;
+    if (isDemo || isShowingStarterFallbacks || filteredThreads.length > visibleItemCount) {
+      setVisibleItemCount((prev) => prev + COMMUNITY_PAGE_SIZE);
+      return;
+    }
+    if (!hasMoreLive || !lastDocCursorRef.current) return;
+    setIsLoadingMore(true);
+    try {
+      const res = await fetchCommunityThreadsPage({
+        pageSize: COMMUNITY_PAGE_SIZE,
+        cursor: lastDocCursorRef.current
+      });
+      setLiveThreads(res.threads);
+      setHasMoreLive(Boolean(res.hasMore));
+      lastDocCursorRef.current = res.lastDoc;
+      setVisibleItemCount((prev) => prev + COMMUNITY_PAGE_SIZE);
+    } catch (err) {
+      console.error('Failed to load more community threads:', err);
+      showError('Gagal memuatkan lagi spot. Sila cuba semula.');
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, isDemo, isShowingStarterFallbacks, filteredThreads.length, visibleItemCount, hasMoreLive, showError]);
+
   // Toggle Upvote Handler
   const handleToggleUpvote = useCallback(
     async (threadId) => {
@@ -355,7 +406,11 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
                 prev.map((t) => (t.id === editingSpotId ? migrateLegacyThreadToSpot({ ...t, ...formData }) : t))
               );
             },
-            syncRemote: () => updateFirestoreCommunityThread(editingSpotId, user, formData),
+            syncRemote: async () => {
+              const updated = await updateFirestoreCommunityThread(editingSpotId, user, formData);
+              upsertCommunitySessionThread(updated);
+              return updated;
+            },
             rollback: () => {
               setLiveThreads(prevThreads);
             },
@@ -392,7 +447,15 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
         applyOptimistic: () => {
           setLiveThreads((prev) => [optimisticSpot, ...prev]);
         },
-        syncRemote: () => createFirestoreCommunityThread(user, formData),
+        syncRemote: async () => {
+          const created = await createFirestoreCommunityThread(user, formData);
+          upsertCommunitySessionThread(created);
+          setLiveThreads((prev) => [
+            migrateLegacyThreadToSpot(created),
+            ...prev.filter((t) => t.id !== tempId && t.id !== created.id)
+          ]);
+          return created;
+        },
         rollback: () => {
           setLiveThreads(prevThreads);
         },
@@ -421,7 +484,10 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
           applyOptimistic: () => {
             setLiveThreads((prev) => prev.filter((t) => t.id !== spot.id));
           },
-          syncRemote: () => deleteFirestoreCommunityThread(spot.id, user),
+          syncRemote: async () => {
+            await deleteFirestoreCommunityThread(spot.id, user);
+            removeCommunitySessionThread(spot.id);
+          },
           rollback: () => {
             setLiveThreads(prevThreads);
           },
@@ -441,8 +507,9 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
     }
     try {
       setIsSeeding(true);
+      const seeded = [];
       for (const starter of starterCuratedThreads) {
-        await createFirestoreCommunityThread(user, {
+        const created = await createFirestoreCommunityThread(user, {
           placeName: starter.placeName,
           category: starter.category || 'makan',
           title: starter.title,
@@ -453,6 +520,11 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
           tags: starter.tags,
           address: starter.address || null
         });
+        upsertCommunitySessionThread(created);
+        seeded.push(migrateLegacyThreadToSpot(created));
+      }
+      if (seeded.length > 0) {
+        setLiveThreads((prev) => [...seeded, ...prev]);
       }
       showToast(`6 ${SPOT_FEED_NAME} starter berjaya dimuatkan ke komuniti live!`);
     } catch (err) {
@@ -590,9 +662,18 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
     setSelectedThread(t);
   }, []);
 
+  const paginatedThreads = useMemo(
+    () => filteredThreads.slice(0, visibleItemCount),
+    [filteredThreads, visibleItemCount]
+  );
+
+  const hasMoreToLoad =
+    filteredThreads.length > visibleItemCount ||
+    (!isDemo && !isShowingStarterFallbacks && hasMoreLive && Boolean(lastDocCursorRef.current));
+
   const feedRows = useMemo(
-    () => chunkIntoRows(filteredThreads, gridColumns),
-    [filteredThreads, gridColumns]
+    () => chunkIntoRows(paginatedThreads, gridColumns),
+    [paginatedThreads, gridColumns]
   );
 
   const renderFeedRow = useCallback(
@@ -782,16 +863,31 @@ export default function CommunityView({ onNavigateToExplore, initialSearchQuery 
             </div>
           </div>
         ) : (
-          <VirtualList
-            items={feedRows}
-            estimateItemHeight={260}
-            overscan={4}
-            virtualizeThreshold={8}
-            gap={16}
-            getItemKey={(row) => row.map((t) => t.id).join('_')}
-            renderItem={renderFeedRow}
-            ariaLabel={`${SPOT_FEED_NAME} feed`}
-          />
+          <>
+            <VirtualList
+              items={feedRows}
+              estimateItemHeight={260}
+              overscan={4}
+              virtualizeThreshold={8}
+              gap={16}
+              getItemKey={(row) => row.map((t) => t.id).join('_')}
+              renderItem={renderFeedRow}
+              ariaLabel={`${SPOT_FEED_NAME} feed`}
+            />
+            {hasMoreToLoad && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary community-load-more-btn"
+                  onClick={handleLoadMoreThreads}
+                  disabled={isLoadingMore}
+                  style={{ minHeight: '44px', width: '100%', maxWidth: '320px' }}
+                >
+                  {isLoadingMore ? 'Memuatkan lagi...' : 'Load more'}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

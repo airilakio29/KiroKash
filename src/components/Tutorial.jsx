@@ -627,9 +627,17 @@ export default function Tutorial({
     handleFinish
   ]);
 
-  // Keep spotlight & card aligned on scroll or resize
+  // Keep spotlight & card aligned on scroll or resize (ignore scrolling inside the tour card itself)
   useEffect(() => {
-    const handleScrollOrResize = () => {
+    const handleScrollOrResize = (event) => {
+      if (
+        event?.type === 'scroll' &&
+        cardRef.current &&
+        event.target instanceof Node &&
+        cardRef.current.contains(event.target)
+      ) {
+        return;
+      }
       requestAnimationFrame(() => {
         if (!step) return;
         if (!step.targetSelector) {
@@ -804,6 +812,14 @@ export default function Tutorial({
           right: isMobile ? '1rem' : 'auto',
           width: isMobile ? 'auto' : 'clamp(300px, 88vw, 368px)',
           maxWidth: isMobile ? 'calc(100vw - 2rem)' : '368px',
+          maxHeight: isMobile
+            ? 'calc(100dvh - 5.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))'
+            : 'calc(100dvh - 2rem)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
+          overscrollBehavior: 'contain',
+          touchAction: 'pan-y',
           background: 'var(--surface-solid, var(--bg-card))',
           borderRadius: isMobile ? '18px' : '14px',
           border: '1px solid var(--border-light)',
@@ -826,7 +842,7 @@ export default function Tutorial({
         {!isMobile && <div style={getCaretStyles()} />}
 
         {/* Card Header: Step counter and exit X */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <div
               style={{
@@ -893,7 +909,8 @@ export default function Tutorial({
             height: '5px',
             background: 'var(--bg-card-subtle)',
             borderRadius: '999px',
-            overflow: 'hidden'
+            overflow: 'hidden',
+            flexShrink: 0
           }}
         >
           <div
@@ -907,8 +924,19 @@ export default function Tutorial({
           />
         </div>
 
-        {/* Title & Description */}
-        <div>
+        {/* Title & Description (scrollable when content exceeds viewport height) */}
+        <div
+          className="tutorial-card-body"
+          style={{
+            flex: '0 1 auto',
+            minHeight: 0,
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            WebkitOverflowScrolling: 'touch',
+            overscrollBehavior: 'contain',
+            touchAction: 'pan-y'
+          }}
+        >
           <h4
             style={{
               fontSize: '1.03rem',
@@ -932,12 +960,13 @@ export default function Tutorial({
           </p>
         </div>
 
-        {/* Action Buttons & Skip link */}
+        {/* Action Buttons & Skip link (pinned so Next/Skip are always reachable) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexShrink: 0,
             marginTop: isMobile ? '0.15rem' : '0.35rem',
             paddingTop: isMobile ? '0.55rem' : '0.72rem',
             borderTop: '1px solid var(--border-light)'
@@ -1024,6 +1053,13 @@ export default function Tutorial({
       </div>
 
       <style>{`
+        .tutorial-sheet-mobile {
+          max-height: calc(100vh - 5.25rem);
+          max-height: calc(100dvh - 5.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+        }
         .tutorial-icon-btn:hover {
           background: var(--bg-card-subtle);
           color: var(--text-main);

@@ -144,19 +144,45 @@ export async function getCafes(options = {}) {
   }
 }
 
-/**
- * Fetch all venues for Explore page (verified partners + real OSM businesses).
- */
-export async function getExplorePlaces(options = {}) {
-  return getCafes({ ...options, includeOsm: true });
+// Session cache for demo/OSM Explore places so revisits don't refetch on every tab switch
+const explorePlacesSessionCache = new Map();
+let vouchersSessionCache = null;
+
+export function clearExplorePlacesSessionCache() {
+  explorePlacesSessionCache.clear();
+  vouchersSessionCache = null;
 }
 
 /**
- * Fetch list of campus vouchers asynchronously.
+ * Fetch all venues for Explore page (verified partners + real OSM businesses).
+ * Cached in memory for the active session unless forceRefresh is true.
  */
-export async function getVouchers() {
+export async function getExplorePlaces(options = {}) {
+  const {
+    latitude = IPOH_CENTER.latitude,
+    longitude = IPOH_CENTER.longitude,
+    radiusMeters = DEFAULT_SEARCH_RADIUS_METERS,
+    forceRefresh = false
+  } = options;
+  const cacheKey = `${Number(latitude).toFixed(3)}_${Number(longitude).toFixed(3)}_${radiusMeters}`;
+  if (!forceRefresh && explorePlacesSessionCache.has(cacheKey)) {
+    return [...explorePlacesSessionCache.get(cacheKey)];
+  }
+  const places = await getCafes({ ...options, includeOsm: true });
+  explorePlacesSessionCache.set(cacheKey, places);
+  return [...places];
+}
+
+/**
+ * Fetch list of campus vouchers asynchronously (cached for the session).
+ */
+export async function getVouchers({ forceRefresh = false } = {}) {
+  if (!forceRefresh && Array.isArray(vouchersSessionCache)) {
+    return [...vouchersSessionCache];
+  }
   await new Promise((resolve) => setTimeout(resolve, 80));
-  return [...MOCK_VOUCHERS];
+  vouchersSessionCache = [...MOCK_VOUCHERS];
+  return [...vouchersSessionCache];
 }
 
 /**

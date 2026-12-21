@@ -105,10 +105,14 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '1.25rem',
+        padding: 'max(0.75rem, env(safe-area-inset-top, 0px)) 0.75rem max(0.75rem, env(safe-area-inset-bottom, 0px))',
         background: 'var(--scrim, rgba(10, 8, 20, 0.78))',
         backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)'
+        WebkitBackdropFilter: 'blur(10px)',
+        overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+        overscrollBehavior: 'contain'
       }}
       contentClassName="modal-content welcome-intro-card"
       contentStyle={{
@@ -116,26 +120,36 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
         background: 'transparent',
         boxShadow: 'none',
         maxWidth: '520px',
-        overflow: 'visible'
+        maxHeight: 'calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+        overflow: 'visible',
+        display: 'flex',
+        flexDirection: 'column',
+        margin: 'auto 0'
       }}
     >
       <div
-        className="modal-content"
+        className="welcome-intro-surface"
         style={{
           width: '100%',
           maxWidth: '560px',
+          maxHeight: 'calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
           background: 'var(--surface-solid, var(--bg-card))',
           border: '1px solid var(--border-light)',
           borderRadius: '20px',
           boxShadow: 'var(--shadow-modal)',
-          padding: '1.85rem',
           color: 'var(--text-main)',
           position: 'relative',
-          overflow: 'hidden'
+          display: 'flex',
+          flexDirection: 'column',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
+          overscrollBehavior: 'contain',
+          touchAction: 'pan-y'
         }}
       >
-        {/* Top Header: Logo + Skip Button */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.35rem' }}>
+        {/* Top Header: Logo + Skip Button (always reachable) */}
+        <div className="welcome-intro-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <KashLogo size={36} showWordmark={true} glow={true} />
 
           <button
@@ -157,7 +171,7 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
         </div>
 
         {/* Step Progress Bars */}
-        <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1.35rem' }}>
+        <div className="welcome-intro-progress" style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
           {slides.map((s, idx) => (
             <div
               key={s.step}
@@ -172,8 +186,21 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
           ))}
         </div>
 
-        {/* Slide Content */}
-        <div key={current.step} style={{ animation: 'slideFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards' }}>
+        {/* Scrollable Slide Content */}
+        <div
+          key={current.step}
+          className="welcome-intro-scroll-body"
+          style={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            WebkitOverflowScrolling: 'touch',
+            overscrollBehavior: 'contain',
+            touchAction: 'pan-y',
+            animation: 'slideFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+          }}
+        >
           {/* Icon Badge */}
           <div
             style={{
@@ -269,8 +296,17 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
           </div>
         </div>
 
-        {/* Action Controls: Back, Next, Start Tour */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.4rem' }}>
+        {/* Action Controls: Back, Next, Start Tour (pinned & always reachable) */}
+        <div
+          className="welcome-intro-footer"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexShrink: 0,
+            borderTop: '1px solid var(--border-light)'
+          }}
+        >
           {currentSlide > 0 ? (
             <button
               type="button"
@@ -320,6 +356,40 @@ export default function WelcomeIntroModal({ isOpen, onComplete, onSkip }) {
       </div>
 
       <style>{`
+        .welcome-intro-surface {
+          padding: 1.75rem;
+          max-height: calc(100vh - 1.5rem);
+          max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        }
+        .welcome-intro-header {
+          margin-bottom: 1.15rem;
+        }
+        .welcome-intro-progress {
+          margin-bottom: 1.15rem;
+        }
+        .welcome-intro-scroll-body {
+          padding-right: 2px;
+        }
+        .welcome-intro-footer {
+          margin-top: 0.75rem;
+          padding-top: 0.85rem;
+        }
+        @media (max-width: 640px) {
+          .welcome-intro-surface {
+            padding: 1.15rem 1.1rem;
+            border-radius: 18px;
+          }
+          .welcome-intro-header {
+            margin-bottom: 0.85rem;
+          }
+          .welcome-intro-progress {
+            margin-bottom: 0.9rem;
+          }
+          .welcome-intro-footer {
+            margin-top: 0.65rem;
+            padding-top: 0.75rem;
+          }
+        }
         @keyframes slideFadeIn {
           from {
             opacity: 0;
